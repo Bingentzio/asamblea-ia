@@ -527,7 +527,7 @@ table.ballot tbody th { font-weight: 700; }
 
   .phases { flex-wrap: wrap; }
   .phases li { flex: 1 1 40%; }
-  .hall { padding: 14px; display: grid; gap: 14px; background: var(--hall-1); }
+  .hall { height: auto; padding: 14px; display: grid; gap: 14px; background: var(--hall-1); }
   .seats { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
   /* Relative, so the raised hand sits on the face; no desktop coordinates here. */
   .seat { position: relative; left: auto; top: auto; transform: none; width: 74px; }

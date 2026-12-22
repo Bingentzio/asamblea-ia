@@ -205,12 +205,17 @@ def test_new_project_from_the_menu(app_page, tmp_path):
 
 
 def test_narrow_screen(app_page, server):
-    review_id = convene_by_api(app_page, server)
+    five = ["senior-developer", "security", "qa", "support", "devils-advocate"]
+    review_id = convene_by_api(app_page, server, speaker_ids=five)
     app_page.set_viewport_size({"width": 390, "height": 844})
     app_page.goto(f"{server.url}/#/revision/{review_id}")
     expect(app_page.get_by_role("link", name="Ver el acta")).to_be_visible()
     width = app_page.evaluate("document.documentElement.scrollWidth")
     assert width <= 390, "Nothing should overflow sideways on a phone"
+    # The hall grows with its seats: nothing of it covers the statements below.
+    rounds = app_page.locator("details.round")
+    rounds.first.locator("summary").click(timeout=3000)
+    expect(rounds.first).to_have_attribute("open", "")
 
 
 def test_the_speaker_picker_keeps_its_size(app_page):
