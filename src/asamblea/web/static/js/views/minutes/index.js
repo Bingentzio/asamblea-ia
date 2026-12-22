@@ -116,7 +116,7 @@ function header(reviewId, approved, actions, view) {
       h("span", { class: "strong" }, t("ui.minutes.title")),
       h(
         "span",
-        { class: `badge ${approved ? "outcome-agreement" : "draft"}` },
+        { class: `stamp ${approved ? "approved" : "draft"}` },
         approved ? t("minutes.status_approved") : t("minutes.status_draft"),
       ),
     ),

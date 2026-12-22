@@ -225,6 +225,7 @@ ui:
     theme_dark: Oscuro
     label: Principal
     workspace: "Espacio: {name}"
+    motto: La decisión es tuya
     project: Proyecto
     participants: Participantes
     libraries: Bibliotecas

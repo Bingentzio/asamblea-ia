@@ -119,7 +119,9 @@ main { padding: 22px clamp(16px, 3vw, 40px) 28px; max-width: 1280px; width: 100%
 
 /* The header: its text takes the room; buttons and badges stay beside it. */
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
-.page-header h1 { margin: 4px 0 0; font-size: clamp(1.3rem, 2.2vw, 1.75rem); }
+/* The signature of every screen: a short yellow rule under the title. */
+.page-header h1 { margin: 4px 0 0; font-size: clamp(1.3rem, 2.2vw, 1.75rem); padding-bottom: 10px;
+  background: linear-gradient(var(--yellow), var(--yellow)) left bottom / 44px 4px no-repeat; }
 .page-header > div:first-child { flex: 1 1 320px; min-width: 0; }
 .page-header > div:not(:first-child) { flex: none; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .page-header > button, .page-header > .badge { flex: none; }
@@ -136,6 +138,9 @@ main { padding: 22px clamp(16px, 3vw, 40px) 28px; max-width: 1280px; width: 100%
   position: sticky; top: 0; height: 100vh; overflow: auto; z-index: 5; }
 .brand { font-size: 1.5rem; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 10px; letter-spacing: -.02em; }
 .brand-mark { flex: none; }
+.brand-name { display: grid; }
+/* The motto, as on a letterhead: small, in italics, under the name. */
+.brand-motto { font: italic 500 .74rem/1.2 var(--text); color: var(--muted); letter-spacing: 0; margin-top: 2px; }
 .brand-bg { fill: var(--blue); }
 .brand-seat { fill: #fff; }
 .brand-lectern { fill: var(--yellow); stroke: var(--comic-ink); stroke-width: 1.4; }
@@ -247,6 +252,11 @@ textarea { resize: vertical; }
 .badge.stance-support, .badge.vote-for, .badge.outcome-agreement { background: var(--support-soft); }
 .badge.stance-qualify, .badge.vote-abstain, .badge.outcome-no_majority { background: var(--qualify-soft); }
 .badge.stance-rebut, .badge.vote-against, .badge.outcome-disagreement, .badge.outcome-rejected { background: var(--rebut-soft); }
+/* The state of the minutes, as the rubber stamp on an official paper. */
+.stamp { display: inline-block; font: 800 .78rem/1 var(--head); text-transform: uppercase; letter-spacing: .14em;
+  padding: 6px 10px 5px; border: 3px double currentColor; border-radius: 6px; transform: rotate(-4deg); }
+.stamp.draft { color: var(--qualify); }
+.stamp.approved { color: var(--support); }
 .badge.demo, .badge.draft { color: var(--qualify); background: var(--qualify-soft); }
 .badge.archived { color: var(--muted); background: var(--surface-2); }
 .text-muted { color: var(--muted); }   /* built in side.js: text-${colour} */

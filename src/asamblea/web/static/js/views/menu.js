@@ -26,7 +26,12 @@ export function renderMenu() {
   };
   mount(
     nav,
-    h("div", { class: "brand" }, brandMark(), h("span", {}, t("app.name"))),
+    h(
+      "div",
+      { class: "brand" },
+      brandMark(),
+      h("span", { class: "brand-name" }, t("app.name"), h("small", { class: "brand-motto" }, t("ui.menu.motto"))),
+    ),
     h("div", { class: "workspace" }, t("ui.menu.workspace", { name: app.workspace.name })),
     h(
       "ul",
