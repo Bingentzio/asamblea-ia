@@ -1,0 +1,209 @@
+"""Claude Code connection: runs the official ``claude -p``, already installed and signed in.
+
+The app never asks for, reads, copies or stores Claude credentials. Whoever uses
+the app signs in from their own terminal with the official program; the
+connection only stores the folder of that session (``CLAUDE_CONFIG_DIR``).
+
+Each call runs read only:
+
+* in a temporary folder that holds a copy of the files the review sent, and
+  nothing else: what the model reads is exactly what the citations are checked
+  against, never the real project folder;
+* with ``--restricted`` (file tools confined to that folder, no commands) and
+  only the Read, Grep and Glob tools;
+* with a settings file that also denies reading secret files;
+* with the prompt on standard input and the system prompt in a file, so no long
+  text goes through the command line (on Windows, ``claude.cmd`` runs in ``cmd``).
+
+``ANTHROPIC_API_KEY``, ``ANTHROPIC_AUTH_TOKEN`` and ``CLAUDE_CODE_OAUTH_TOKEN``
+are removed from the environment: with ``-p`` they would take priority over the
+subscription the person signed in with.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+from asamblea.engine.connections.base import CompletionRequest, CompletionResult, ProviderError
+from asamblea.engine.context import SECRET_FILE_PATTERNS
+
+# The model Claude Code chooses by itself; any other value goes to ``--model``.
+DEFAULT_MODEL = "default"
+CALL_TIMEOUT_SECONDS = 600
+STATUS_TIMEOUT_SECONDS = 30
+TOOLS = "Read,Grep,Glob"
+_CREDENTIAL_VARIABLES = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")
+
+
+class ClaudeCodeMissing(Exception):
+    """The ``claude`` program is not installed, or not where the connection says."""
+
+
+def settings() -> dict:
+    """Denied: writing anything, and reading files that usually hold secrets."""
+    deny = [f"Read(**/{pattern})" for pattern in SECRET_FILE_PATTERNS]
+    return {"permissions": {"deny": [*deny, "Edit", "Write", "NotebookEdit"]}}
+
+
+def environment(config_dir: str | None) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k not in _CREDENTIAL_VARIABLES}
+    if config_dir:
+        env["CLAUDE_CONFIG_DIR"] = str(Path(config_dir).expanduser())
+    return env
+
+
+def login_command(config_dir: str | None, windows: bool = os.name == "nt") -> str:
+    """What the person types in their own terminal to sign in. The app never runs it.
+
+    The folder goes expanded (``~`` would not expand inside quotes) and quoted:
+    for PowerShell on Windows, for a POSIX shell elsewhere.
+    """
+    if not config_dir:
+        return "claude auth login"
+    folder = str(Path(config_dir).expanduser())
+    if windows:
+        escaped = folder.replace("'", "''")
+        return f"$env:CLAUDE_CONFIG_DIR = '{escaped}'; claude auth login"
+    return f"CLAUDE_CONFIG_DIR={shlex.quote(folder)} claude auth login"
+
+
+def find_program(executable: str = "claude") -> str:
+    found = shutil.which(executable)
+    if not found:
+        raise ClaudeCodeMissing(executable)
+    return found
+
+
+def _write_files(folder: Path, files: dict[str, str]) -> None:
+    """Copy the review's files. Paths come from the review, but are checked again."""
+    for path, content in files.items():
+        relative = PurePosixPath(path)
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+            continue
+        target = folder.joinpath(*relative.parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+
+@dataclass(frozen=True)
+class AccountStatus:
+    logged_in: bool
+    email: str | None = None
+    organization: str | None = None
+    method: str | None = None
+    plan: str | None = None
+
+
+class ClaudeCodeProvider:
+    kind = "claude_code"
+
+    def __init__(
+        self,
+        model: str = DEFAULT_MODEL,
+        config_dir: str | None = None,
+        executable: str = "claude",
+        timeout: float = CALL_TIMEOUT_SECONDS,
+    ) -> None:
+        self.model = model
+        self.config_dir = config_dir
+        self.executable = executable
+        self.timeout = timeout
+
+    # --- one call -------------------------------------------------------------------
+
+    def complete(self, request: CompletionRequest) -> CompletionResult:
+        program = find_program(self.executable)
+        files = request.review.files if request.review else {}
+        with tempfile.TemporaryDirectory(prefix="asamblea-") as temp:
+            root = Path(temp)
+            work = root / "files"
+            work.mkdir()
+            _write_files(work, files)
+            settings_file = root / "settings.json"
+            settings_file.write_text(json.dumps(settings()), encoding="utf-8")
+            system_file = root / "system.txt"
+            system_file.write_text(request.system, encoding="utf-8")
+            command = [
+                program, "-p",
+                "--output-format", "json",
+                "--restricted",
+                "--strict-mcp-config",
+                "--tools", TOOLS,
+                "--no-session-persistence",
+                "--settings", str(settings_file),
+                "--system-prompt-file", str(system_file),
+            ]
+            if self.model and self.model != DEFAULT_MODEL:
+                command += ["--model", self.model]
+            try:
+                done = subprocess.run(
+                    command,
+                    input=request.prompt,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    cwd=work,
+                    env=environment(self.config_dir),
+                    timeout=self.timeout,
+                )
+            except subprocess.TimeoutExpired:
+                raise ProviderError(f"Claude Code did not answer in {self.timeout:.0f} s") from None
+        return self._result(done)
+
+    def _result(self, done: subprocess.CompletedProcess) -> CompletionResult:
+        try:
+            data = json.loads(done.stdout)
+        except json.JSONDecodeError:
+            # Shown as is: usage limits, an organization policy, a session that expired...
+            message = (done.stderr or done.stdout).strip() or f"claude exited with code {done.returncode}"
+            raise ProviderError(message) from None
+        if data.get("is_error") or done.returncode != 0:
+            raise ProviderError(str(data.get("result") or data.get("subtype") or "error"))
+        usage = data.get("usage") or {}
+        input_tokens = sum(
+            int(usage.get(key) or 0)
+            for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+        )
+        models = list((data.get("modelUsage") or {}).keys())
+        return CompletionResult(
+            text=str(data.get("result") or ""),
+            model=models[0] if models else self.model,
+            input_tokens=input_tokens,
+            output_tokens=int(usage.get("output_tokens") or 0),
+            cost=None,  # A subscription is not paid per call: its cap counts calls.
+        )
+
+    # --- who is signed in -------------------------------------------------------------
+
+    def account(self) -> AccountStatus:
+        """The account and organization that will be used, as ``claude auth status`` says."""
+        program = find_program(self.executable)
+        try:
+            done = subprocess.run(
+                [program, "auth", "status", "--json"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=environment(self.config_dir),
+                timeout=STATUS_TIMEOUT_SECONDS,
+            )
+        except subprocess.TimeoutExpired:
+            raise ProviderError("claude auth status did not answer") from None
+        try:
+            data = json.loads(done.stdout)
+        except json.JSONDecodeError:
+            return AccountStatus(logged_in=False)
+        return AccountStatus(
+            logged_in=bool(data.get("loggedIn")),
+            email=data.get("email"),
+            organization=data.get("orgName"),
+            method=data.get("authMethod"),
+            plan=data.get("subscriptionType"),
+        )

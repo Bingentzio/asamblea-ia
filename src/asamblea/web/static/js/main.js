@@ -3,10 +3,12 @@
 //   #/proyecto/3          project: convene an assembly
 //   #/revision/7          the room, with the live debate
 //   #/revision/7/acta     the minutes
+//   #/conexiones          connections to the AI
 import { api } from "./api.js";
 import { errorBox } from "./components.js";
 import { mount } from "./dom.js";
 import { loadTexts, t } from "./texts.js";
+import { showConnections } from "./views/connections.js";
 import { renderMenu } from "./views/menu.js";
 import { showMinutes } from "./views/minutes/index.js";
 import { showProject } from "./views/project/index.js";
@@ -16,6 +18,7 @@ export const app = {
   workspace: null,
   projects: [],
   projectId: null,
+  section: "project", // Menu section of the current screen.
   // Closes what the current screen opened, and stops it drawing once the person has left.
   cleanup: null,
 };
@@ -36,7 +39,11 @@ function route() {
   const main = document.getElementById("main");
   const hash = location.hash;
   let match;
-  if ((match = hash.match(/^#\/revision\/(\d+)\/acta$/))) {
+  app.section = hash === "#/conexiones" ? "connections" : "project";
+  renderMenu();
+  if (hash === "#/conexiones") {
+    app.cleanup = showConnections(main);
+  } else if ((match = hash.match(/^#\/revision\/(\d+)\/acta$/))) {
     app.cleanup = showMinutes(main, Number(match[1]));
   } else if ((match = hash.match(/^#\/revision\/(\d+)$/))) {
     app.cleanup = showRoom(main, Number(match[1]));

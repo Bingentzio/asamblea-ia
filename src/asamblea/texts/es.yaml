@@ -75,6 +75,11 @@ errors:
   profile_not_found: No existe esa ficha.
   connection_not_found: No existe esa conexión.
   connection_not_available: Este tipo de conexión todavía no está disponible.
+  claude_code_missing: "No se encuentra el programa claude. Instala Claude Code y vuelve a probar."
+  connection:
+    name_missing: Ponle un nombre a la conexión.
+    name_taken: Ya hay una conexión con ese nombre.
+    demo_stays: La conexión demo no se quita. La usa el proyecto de ejemplo.
 
 review_types:
   validate_decision: Validar una decisión
@@ -232,14 +237,60 @@ ui:
     pause: Parar entre rondas para que puedas pedir la palabra
     max_calls: Tope de llamadas
     max_calls_hint: Vacío para no poner tope.
+    max_calls_default_hint: "Vacío: se para en {count} llamadas, un poco más de lo previsto. Después puedes seguir."
     quick_mode: "Modo rápido: 3 ponentes y 1 ronda"
-    estimate: "Unas {calls} llamadas a la IA"
+    estimate: "Unas {calls} llamadas y unos {tokens} tokens"
+    thousands: "{count} mil"
+    connection: Conexión
+    account: "Cuenta: {who}"
+    account_checking: Comprobando la cuenta…
+    not_logged_in: Sin sesión iniciada. Mira en Conexiones cómo entrar.
+    account_failed: "No se pudo comprobar la cuenta: {message}"
     convene: Convocar la asamblea
     missing_viewpoints: "Nadie va a mirar: {labels}."
     add_someone: Convocar a alguien
     recent: Últimas asambleas
     no_reviews: Todavía no hay ninguna asamblea en este proyecto.
     write_question: Escribe qué llevas a la asamblea.
+  connections:
+    title: Conexiones
+    intro: "Con qué IA debaten los participantes. La demo no gasta nada. Claude Code usa tu suscripción, con la sesión que inicias tú en tu terminal."
+    kinds:
+      demo: Demo
+      claude_code: Claude Code
+      claude_api: API de Claude
+      openai_api: API de OpenAI
+    demo_explained: Respuestas de ejemplo, sin cuenta ni gasto. Sirve para ver cómo funciona.
+    model: Modelo
+    models:
+      default: El que elija Claude Code
+      sonnet: Sonnet
+      opus: Opus
+      haiku: Haiku
+    folder: Carpeta de la sesión
+    folder_default: La sesión habitual de Claude Code
+    login: "Para iniciar sesión, escribe esto en tu terminal:"
+    login_note: La app nunca pide, lee ni guarda tus credenciales. Entras con el programa oficial.
+    copy: Copiar
+    copied: Copiado
+    test: Probar
+    testing: Probando…
+    test_ok: "Responde. Modelo: {model}."
+    account: "Cuenta: {who}"
+    plan: "plan {plan}"
+    not_logged_in: Sin sesión iniciada en esta carpeta.
+    checking: Comprobando la cuenta…
+    remove: Quitar
+    remove_confirm: "¿Quitar la conexión «{name}»? Las asambleas hechas con ella se conservan."
+    add_title: Añadir Claude Code
+    add_intro: "Necesitas Claude Code instalado. Si usas varias cuentas, da a cada una su carpeta."
+    name: Nombre
+    name_placeholder: Por ejemplo, Claude personal
+    folder_placeholder: "Por ejemplo, ~/.claude-personal"
+    folder_hint: Vacío para usar tu sesión habitual. Cada carpeta guarda una sesión distinta; la app solo guarda la ruta.
+    add: Añadir conexión
+    read_only: "Trabaja en solo lectura: lee una copia de los ficheros enviados, no puede ejecutar nada ni salir de esa carpeta, y tiene prohibido abrir ficheros con secretos."
+    cap: "Con suscripción no se paga por llamada: cada asamblea tiene un tope de llamadas y se para al llegar."
   picker:
     title: Elige quién debate
     all: Todas
@@ -283,6 +334,8 @@ ui:
     item_number: "Punto {n}"
     proposal: Propuesta sobre la mesa
     no_proposal: La secretaria la redactará después de los informes previos.
+    proposal_whole: Leer la propuesta entera
+    proposal_less: Leer menos
     legend_incorporated: enmienda incorporada
     legend_old: texto que se quiere cambiar
     legend_new: enmienda pendiente
@@ -352,6 +405,7 @@ ui:
     approved: Acta aprobada. Ya no se puede cambiar.
     edit: Corregir el borrador
     edited_note: "Has corregido el acta a mano: este texto es la versión válida y ya no se regenera."
+    final_proposal: Propuesta final
     full_minutes: El acta completa
     confidence: "Confianza {level}"
     agreements: Acuerdos

@@ -23,8 +23,15 @@ export function minutesSummary(view, minutes) {
   ];
 }
 
+/** The first sentence, as a headline, and the rest. A dot inside a word (notifications.py) does not end it. */
+export function splitHeadline(text) {
+  const match = text.trim().match(/^(.+?[.!?])\s+(\S[\s\S]*)$/);
+  return match ? [match[1], match[2]] : [text.trim(), ""];
+}
+
 function resultCard(view, secretary) {
   const colour = CONFIDENCE_COLOUR[secretary.confidence] ?? "qualify";
+  const [headline, rest] = splitHeadline(secretary.summary ?? "");
   return h(
     "section",
     { class: "result-card" },
@@ -32,8 +39,11 @@ function resultCard(view, secretary) {
       "div",
       {},
       view.connection_kind === "demo" ? h("p", { class: "small muted" }, t("minutes.demo_warning")) : null,
-      h("h1", {}, secretary.summary),
-      secretary.final_proposal ? h("p", { class: "lead" }, secretary.final_proposal) : null,
+      h("h1", {}, headline),
+      rest ? h("p", { class: "lead" }, rest) : null,
+      secretary.final_proposal
+        ? h("div", { class: "final-proposal" }, h("div", { class: "label" }, t("ui.minutes.final_proposal")), h("p", {}, secretary.final_proposal))
+        : null,
     ),
     h(
       "div",

@@ -5,13 +5,20 @@ import { app, reloadProjects } from "../main.js";
 import { t } from "../texts.js";
 import { openProjectDialog } from "./project-dialog.js";
 
-// Only "Proyecto" works for now; the rest arrive in later phases.
 const SECTIONS = ["project", "participants", "libraries", "minutes_book", "connections"];
+// Sections that work; the rest arrive in later phases.
+const ADDRESSES = { connections: "#/conexiones" };
 
 export function renderMenu() {
   const nav = document.getElementById("menu");
   if (!nav || !app.workspace) return;
   const projectHref = app.projectId ? `#/proyecto/${app.projectId}` : "#/";
+  const href = (key) => (key === "project" ? projectHref : ADDRESSES[key]);
+  const link = (key) => {
+    const current = key === app.section;
+    return h("a", { href: href(key), class: current ? "section active" : "section", "aria-current": current ? "page" : null },
+      icon(key, 20), h("span", {}, t(`ui.menu.${key}`)));
+  };
   mount(
     nav,
     h("div", { class: "brand" }, t("app.name")),
@@ -23,9 +30,8 @@ export function renderMenu() {
         h(
           "li",
           {},
-          key === "project"
-            ? h("a", { href: projectHref, class: "section active", "aria-current": "page" }, icon(key, 20),
-                h("span", {}, t(`ui.menu.${key}`)))
+          href(key)
+            ? link(key)
             : h("span", { class: "section disabled", "aria-disabled": "true" }, icon(key, 20),
                 h("span", {}, t(`ui.menu.${key}`), h("small", {}, t("ui.menu.later")))),
         ),

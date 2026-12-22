@@ -11,6 +11,7 @@ from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 
 from asamblea.engine import minutes, profiles, reviews, tags
+from asamblea.engine.connections import get_connection
 from asamblea.engine.export import export_call_log
 from asamblea.texts import text
 from asamblea.web.deps import Db, Jobs, conflict, not_found
@@ -42,6 +43,9 @@ class PreviewInput(BaseModel):
     review_type: reviews.ReviewType
     speaker_ids: list[str]
     rounds: int = reviews.DEFAULT_ROUNDS
+    # Characters of code and documents ticked, to estimate tokens.
+    context_chars: int = 0
+    connection_id: int | None = None
 
 
 class MissingViewpoint(BaseModel):
@@ -51,6 +55,9 @@ class MissingViewpoint(BaseModel):
 
 class Preview(BaseModel):
     estimated_calls: int
+    estimated_tokens: int
+    # The cap a review gets if the person sets none (None: no cap, as in the demo).
+    default_max_calls: int | None = None
     missing_viewpoints: list[MissingViewpoint]
     recommended_speakers: tuple[int, int] = reviews.RECOMMENDED_SPEAKERS
     max_speakers: int = reviews.MAX_SPEAKERS
@@ -66,8 +73,19 @@ def preview(db: Db, data: PreviewInput) -> Preview:
         except profiles.ProfileNotFound:
             continue
     labels = {t.slug: t.label for t in tags.list_tags(db)}
+    calls = reviews.estimate_calls(len(found), data.rounds, data.review_type)
+    kind = "demo"
+    if data.connection_id is not None:
+        try:
+            kind = get_connection(db, data.connection_id).kind
+        except LookupError:
+            pass
     return Preview(
-        estimated_calls=reviews.estimate_calls(len(found), data.rounds, data.review_type),
+        estimated_calls=calls,
+        estimated_tokens=reviews.estimate_tokens(
+            len(found), data.rounds, data.review_type, data.context_chars, kind
+        ),
+        default_max_calls=reviews.default_call_cap(kind, calls),
         missing_viewpoints=[
             MissingViewpoint(slug=s, label=labels.get(s, s))
             for s in reviews.quorum_warnings(data.review_type, found)

@@ -9,20 +9,23 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - La base de datos local, que se crea y se actualiza sola al arrancar.
 - El catálogo de 21 fichas de serie y sus etiquetas. Cada una tiene un nombre de pila inventado, en euskera, y su rol en una o dos palabras (Edurne, Seguridad). Al pasar el ratón por su cara o pulsarla se ve qué es, qué le preocupa y qué revisa. Las fichas de serie no se editan: se duplican, y la copia es tuya.
 - Los paquetes de fichas por proyecto (almacén, juegos): una ficha de un paquete solo aparece en los proyectos que lo activan.
-- **El motor completo de una revisión, de momento solo con la conexión demo:**
-  - Convocatoria con orden del día (de uno a tres puntos), ponentes (de 2 a 8), estimación de llamadas y aviso de quórum si falta un punto de vista.
+- **El motor completo de una revisión, con la conexión demo o con Claude Code:**
+  - Convocatoria con orden del día (de uno a tres puntos), ponentes (de 2 a 8), estimación de llamadas y tokens, y aviso de quórum si falta un punto de vista.
   - Informes previos a ciegas, primera propuesta, rondas con turnos y enmiendas, votación consultiva y acta en borrador con formato de ADR.
   - Comprobación de citas sin IA: comprobada, encontrada en otro lugar, no encontrada o suposición.
   - Una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación.
-  - Pausa entre rondas para pedir la palabra, seguir o levantar la sesión, y tope de llamadas por revisión.
+  - Pausa entre rondas para pedir la palabra, seguir o levantar la sesión, y tope de llamadas por revisión. Con Claude Code, si no pones tope, se para un poco por encima de lo previsto.
+  - El código va entero solo en los informes previos. En las rondas, cada ponente recibe la lista de ficheros y los fragmentos citados en el debate, y puede abrir los ficheros si los necesita. Lo que es igual para todos va al principio de cada prompt, para que el proveedor pueda reutilizarlo de su caché.
   - Si una revisión se corta, se reanuda sin repetir lo hecho.
   - Tu voto se muestra aparte y nunca se suma al de los ponentes. Un acta aprobada ya no cambia.
   - Exportación del registro completo en JSONL.
 - La app solo lee las carpetas del proyecto: no sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos (`.env`, claves, certificados).
 - La conexión demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto.
+- La conexión con Claude Code, con tu propia sesión. Ver [Conectar la IA](#conectar-la-ia).
 - **La interfaz web, en el navegador:**
   - La primera vez se abre un proyecto de ejemplo inventado. Puedes crear proyectos y editar su contexto, prioridades, carpetas, ficheros que no se envían y paquetes de fichas.
-  - En el proyecto, «¿Qué llevas a la asamblea?»: tipo de revisión, pregunta, orden del día, ponentes elegidos del catálogo, aviso de quórum, ficheros que se van a enviar (se pueden desmarcar), estimación de llamadas y opciones plegadas (rondas, pausa, tope y modo rápido).
+  - En el proyecto, «¿Qué llevas a la asamblea?»: tipo de revisión, pregunta, orden del día, ponentes elegidos del catálogo, aviso de quórum, ficheros que se van a enviar (se pueden desmarcar), conexión con la cuenta que se va a usar, estimación de llamadas y tokens, y opciones plegadas (rondas, pausa, tope y modo rápido).
+  - Conexiones: añadir Claude Code con su modelo y, si quieres, la carpeta de su sesión; ver con qué cuenta está iniciada, el comando para iniciar sesión y un botón «Probar».
   - La sala, en directo: fases, orden del día y propuesta, con las enmiendas incorporadas subrayadas y las pendientes en su sitio (tachado el texto que cambian). Asientos en semicírculo y atril, donde quien acaba de hablar se queda mientras el siguiente prepara su turno; una flecha señala a quién apoya, matiza o rebate. La secretaria se ilumina en la mesa al redactar, tu asiento cuando tienes la palabra, y al votar cada ponente levanta la mano y el centro muestra el resultado. Las intervenciones, plegadas por ronda, con su postura y sus citas comprobadas.
   - Entre rondas tienes la palabra: añadir un dato o una corrección, seguir o levantar la sesión. Si la revisión se detiene, se reanuda con un botón.
   - El acta: resultado primero, tu voto aparte, tu decisión con su motivo, corrección del borrador y aprobación. Se descarga en Markdown, y el registro completo en JSONL.
@@ -95,7 +98,7 @@ El motor (`src/asamblea/engine/`) no depende de la web: se puede usar desde la t
 | `minutes.py` | Acta: borrador, decisión y aprobación |
 | `context.py` | Lectura segura de las carpetas del proyecto |
 | `state.py` | Todo lo que se sabe de una revisión, leído de la base de datos |
-| `connections/` | Conexiones con la IA; de momento, la demo |
+| `connections/` | Conexiones con la IA: la demo y Claude Code |
 | `profiles.py`, `tags.py`, `workspaces.py` | Fichas, etiquetas, espacios y proyectos |
 
 La web (`src/asamblea/web/`) solo llama al motor:
@@ -110,7 +113,7 @@ La web (`src/asamblea/web/`) solo llama al motor:
 | `security.py` | Solo atiende en este equipo y exige una cabecera propia en lo que cambia datos |
 | `static/` | La página: HTML, CSS y JavaScript sin compilar |
 
-En `static/js/`, cada pantalla es una carpeta con una pieza por parte de la pantalla: `views/project/` (convocar), `views/room/` (la sala: fases, orden del día, asientos y atril, tu turno, intervenciones) y `views/minutes/` (el acta). `dom.js` construye la página sin `innerHTML`, así que el texto de los modelos se muestra siempre como texto, y `screen.js` hace que una pantalla deje de dibujarse cuando sales de ella.
+En `static/js/`, cada pantalla es una carpeta o un fichero, con una pieza por parte de la pantalla: `views/project/` (convocar), `views/connections.js`, `views/room/` (la sala: fases, orden del día, asientos y atril, tu turno, intervenciones) y `views/minutes/` (el acta). `dom.js` construye la página sin `innerHTML`, así que el texto de los modelos se muestra siempre como texto, y `screen.js` hace que una pantalla deje de dibujarse cuando sales de ella.
 
 Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de serie en `src/asamblea/profiles/`.
 
@@ -133,8 +136,24 @@ La app se ejecuta en tu equipo y solo lee tu código. Lo que leen los participan
 | Conexión | Qué necesitas | Cómo se paga |
 |---|---|---|
 | Demo | Nada | Gratis |
-| API de Claude u OpenAI | Una clave de API | Por uso |
 | Claude Code | Claude Code instalado y tu propia sesión iniciada | Límites de tu plan |
+| API de Claude u OpenAI (más adelante) | Una clave de API | Por uso |
+
+### Claude Code
+
+1. Instala Claude Code e inicia sesión en tu terminal con `claude auth login`.
+2. En la app, abre **Conexiones** y añade una de Claude Code. Elige el modelo o deja el que elija Claude Code.
+3. Pulsa **Probar**: hace una llamada pequeña. La tarjeta muestra con qué cuenta y organización está iniciada.
+4. En el proyecto, elige la conexión junto al botón de convocar. Ahí se ve también la cuenta que se va a usar.
+
+Cada llamada ejecuta el programa oficial, `claude -p`, en solo lectura:
+
+- Trabaja en una carpeta temporal con una copia de los ficheros que se envían, nunca en la carpeta del proyecto. Se borra al terminar la llamada.
+- Solo tiene las herramientas Read, Grep y Glob, en modo `--restricted`: no puede ejecutar nada ni salir de esa carpeta. Además tiene prohibido abrir ficheros con secretos y escribir.
+- Se quitan del entorno `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` y `CLAUDE_CODE_OAUTH_TOKEN`, para que se use tu suscripción.
+- Los errores (límite de uso, sesión caducada, política de la organización) se muestran tal cual. La revisión se detiene y se puede reanudar después.
+
+Con suscripción no se paga por llamada, pero se gasta el límite de uso. Como orientación, medida con Haiku sobre el proyecto de ejemplo: 3 ponentes y 1 ronda son 8 llamadas y unos 90.000 tokens. Cada llamada de Claude Code añade por su cuenta unos 3.500 tokens (sus herramientas e instrucciones), que suelen salir de su caché. Para gastar menos: el modo rápido, un modelo económico y desmarcar los ficheros que no vengan a cuento.
 
 ### Claude Code con varias cuentas
 
@@ -152,7 +171,7 @@ $env:CLAUDE_CONFIG_DIR = "$HOME\.claude-trabajo"
 claude auth login
 ```
 
-Después se indica la carpeta en la pantalla de conexiones. La app no ve ni guarda tu contraseña ni tus tokens.
+Después se indica la carpeta al añadir la conexión. La pantalla de conexiones muestra el comando exacto para copiarlo. La app no ve ni guarda tu contraseña ni tus tokens: solo guarda la ruta de la carpeta.
 
 Si la cuenta es de tu empresa, confirma antes que puedes usarla con esta herramienta y con ese código.
 

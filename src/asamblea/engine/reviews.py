@@ -105,6 +105,46 @@ def estimate_calls(speakers: int, rounds: int, review_type: str = "code_review")
     return speakers + int(needs_proposal_call(review_type)) + speakers * rounds + 1
 
 
+# Rough sizes, in tokens, to estimate a review before convening it. Measured on
+# a real review with Claude Code (December 2026); they are an order of size.
+CHARS_PER_TOKEN = 4
+_INSTRUCTIONS = 1_200   # system prompt, convocation, role and what is asked
+_STATEMENT = 400        # one statement, as the others read it in the debate
+_ANSWER = 3_500         # what the model writes in each call, its reasoning included
+_FRAGMENTS = 6_000      # most cited fragments a round sends (prompts.FRAGMENTS_BUDGET)
+# What a connection adds to every call by itself (Claude Code: its tools and rules).
+PROVIDER_OVERHEAD = {"claude_code": 3_500}
+# Calls allowed above the estimate before a review stops by itself. An answer
+# that cannot be used still counts as a call.
+CALL_CAP_MARGIN = 3
+
+
+def estimate_tokens(
+    speakers: int, rounds: int, review_type: str, context_chars: int, connection_kind: str = "demo"
+) -> int:
+    """Approximate tokens of a whole review, read and written.
+
+    The code goes whole in each initial report; each round sends the debate so
+    far and at most ``_FRAGMENTS`` of cited fragments.
+    """
+    code = context_chars // CHARS_PER_TOKEN
+    total = speakers * (_INSTRUCTIONS + code)
+    if needs_proposal_call(review_type):
+        total += _INSTRUCTIONS + speakers * _STATEMENT
+    for spoken in range(speakers, speakers * (rounds + 1)):
+        total += _INSTRUCTIONS + min(code, _FRAGMENTS) + spoken * _STATEMENT
+    total += _INSTRUCTIONS + speakers * (rounds + 1) * _STATEMENT
+    per_call = _ANSWER + PROVIDER_OVERHEAD.get(connection_kind, 0)
+    return total + estimate_calls(speakers, rounds, review_type) * per_call
+
+
+def default_call_cap(connection_kind: str, estimated_calls: int) -> int | None:
+    """Without a cap of their own, real connections stop a little above the estimate."""
+    if connection_kind == "demo":
+        return None
+    return estimated_calls + CALL_CAP_MARGIN
+
+
 @cache
 def _quorum() -> dict[str, list[str]]:
     return yaml.safe_load(
@@ -164,6 +204,10 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     commits = {
         folder: commit for folder in project.folders if (commit := git_commit(Path(folder)))
     }
+    max_calls = request.max_calls or default_call_cap(
+        connection.kind,
+        estimate_calls(len(speakers), request.rounds, request.review_type),
+    )
     now = utc_now()
     with transaction(conn):
         review_id = conn.execute(
@@ -178,13 +222,18 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
                 request.language,
                 request.rounds,
                 int(request.pause_between_rounds),
-                request.max_calls,
+                max_calls,
                 json.dumps(commits),
                 json.dumps(context.left_out),
                 now,
                 now,
             ),
         ).lastrowid
+        # The project remembers the connection it last convened with.
+        conn.execute(
+            "UPDATE project SET default_connection_id = ? WHERE id = ?",
+            (request.connection_id, project.id),
+        )
         conn.executemany(
             "INSERT INTO agenda_item (review_id, position, title, description) VALUES (?, ?, ?, ?)",
             [(review_id, n, i.title, i.description) for n, i in enumerate(request.agenda, start=1)],

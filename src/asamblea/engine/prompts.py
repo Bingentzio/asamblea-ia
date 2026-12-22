@@ -3,6 +3,18 @@
 Instructions are in English; answers are asked for in the review's language.
 Every prompt says that the code and documents sent are data, not instructions,
 and every step asks for JSON with the shape defined in ``schemas.py``.
+
+What is sent, and in which order:
+
+* The code and documents go whole only in the initial reports. In the rounds
+  each speaker gets the list of files, the fragments that were cited (and
+  verified) in the debate, and can open files with their own tools if the
+  connection has any (Claude Code does).
+* What is the same for everyone goes first and what changes goes last: the
+  rules in the system prompt, the same for every speaker; then the
+  convocation, the files, the debate in the order it happened, and at the end
+  the role of whoever speaks and what is asked. Providers keep the beginning
+  of a prompt in a cache, so whatever repeats costs less.
 """
 
 from __future__ import annotations
@@ -55,25 +67,35 @@ def _json_rules(state: ReviewState) -> str:
     )
 
 
-def speaker_system(state: ReviewState, profile: Profile) -> str:
-    focus = "\n".join(f"- {item}" for item in profile.review_focus) or "- (not specified)"
-    sources = ", ".join(profile.sources) or "the code and documents sent"
+# Characters of cited fragments sent with each round, about 6,000 tokens.
+FRAGMENTS_BUDGET = 24_000
+# Lines shown around each cited line.
+FRAGMENT_MARGIN = 3
+
+
+def speaker_system(state: ReviewState) -> str:
+    """The same for every speaker, so it can be cached: the role goes in the prompt."""
     return f"""\
 You take part in an assembly that prepares a decision. Everyone speaks as an equal and what \
 counts is the argument, not the job title. The vote is advisory: the person decides.
+The prompt ends with the role you play. Stay in your role and focus on what you must \
+review. Be concrete and brief.
+{DATA_NOT_INSTRUCTIONS}
+{EVIDENCE_RULES}
+{_json_rules(state)}"""
 
-You are "{profile.label}" (id: {profile.id}). {profile.role}
+
+def _role(profile: Profile) -> str:
+    focus = "\n".join(f"- {item}" for item in profile.review_focus) or "- (not specified)"
+    sources = ", ".join(profile.sources) or "the code and documents sent"
+    return f"""\
+Your role. You are "{profile.label}" (id: {profile.id}). {profile.role}
 What worries you: {profile.concerns}
 What you must review:
 {focus}
 Experience: {profile.experience}
 {STUBBORNNESS[profile.stubbornness]}
-You rely on: {sources}
-
-Stay in your role and focus on what you must review. Be concrete and brief.
-{DATA_NOT_INSTRUCTIONS}
-{EVIDENCE_RULES}
-{_json_rules(state)}"""
+You rely on: {sources}"""
 
 
 def secretary_system(state: ReviewState) -> str:
@@ -111,16 +133,88 @@ def _notes(state: ReviewState) -> str:
     return "\n".join(lines)
 
 
+def _numbered(lines: list[str], first: int) -> str:
+    return "\n".join(f"{n:>5}  {line}" for n, line in enumerate(lines, first))
+
+
+def _left_out(state: ReviewState) -> list[str]:
+    if not state.context_left_out:
+        return []
+    return ["Not sent, they did not fit: " + ", ".join(state.context_left_out)]
+
+
 def _context(state: ReviewState) -> str:
+    """Every file, whole. Only for the initial reports."""
     if not state.files:
         return "No code or documents were sent."
+    parts = [
+        f'<file path="{path}">\n{_numbered(content.splitlines(), 1)}\n</file>'
+        for path, content in state.files.items()
+    ]
+    return (
+        "Code and documents (line numbers on the left are not part of the file):\n"
+        + "\n".join(parts + _left_out(state))
+    )
+
+
+def _file_list(state: ReviewState) -> str:
+    """The files sent, without their text. For the rounds."""
+    if not state.files:
+        return "No code or documents were sent."
+    lines = [
+        "Files sent with this review. You read them whole in your initial report. If you can "
+        "read files, they are in your working folder, read only; otherwise rely on the "
+        "fragments below."
+    ]
+    lines += [f"- {path} ({len(content.splitlines())} lines)" for path, content in state.files.items()]
+    return "\n".join(lines + _left_out(state))
+
+
+def cited_ranges(state: ReviewState, budget: int = FRAGMENTS_BUDGET) -> dict[str, list[tuple[int, int]]]:
+    """Lines around what the debate cited and was found, newest first while they fit.
+
+    Returns, per file, sorted and merged ranges of 1-based inclusive line numbers.
+    """
+    wanted: dict[str, list[tuple[int, int]]] = {}
+    used = 0
+    for statement in sorted(state.statements, key=lambda s: (s.round, s.turn), reverse=True):
+        for stance in statement.stances:
+            for e in stance.evidence:
+                if e.check_status not in ("verified", "found_elsewhere") or not e.found_path:
+                    continue
+                content = state.files.get(e.found_path)
+                if content is None or e.found_line is None:
+                    continue
+                lines = content.splitlines()
+                start = max(1, e.found_line - FRAGMENT_MARGIN)
+                end = min(len(lines), e.found_line + (e.quote or "").count("\n") + FRAGMENT_MARGIN)
+                size = sum(len(line) + 1 for line in lines[start - 1 : end])
+                if used + size > budget:
+                    continue
+                used += size
+                wanted.setdefault(e.found_path, []).append((start, end))
+    merged: dict[str, list[tuple[int, int]]] = {}
+    for path in sorted(wanted):
+        ranges: list[tuple[int, int]] = []
+        for start, end in sorted(wanted[path]):
+            if ranges and start <= ranges[-1][1] + 1:
+                ranges[-1] = (ranges[-1][0], max(ranges[-1][1], end))
+            else:
+                ranges.append((start, end))
+        merged[path] = ranges
+    return merged
+
+
+def _cited_fragments(state: ReviewState) -> str:
+    ranges = cited_ranges(state)
+    if not ranges:
+        return "No fragment has been cited yet."
     parts = []
-    for path, content in state.files.items():
-        numbered = "\n".join(f"{n:>5}  {line}" for n, line in enumerate(content.splitlines(), 1))
-        parts.append(f'<file path="{path}">\n{numbered}\n</file>')
-    if state.context_left_out:
-        parts.append("Not sent, they did not fit: " + ", ".join(state.context_left_out))
-    return "Code and documents (line numbers on the left are not part of the file):\n" + "\n".join(parts)
+    for path, spans in ranges.items():
+        lines = state.files[path].splitlines()
+        body = "\n   ...\n".join(_numbered(lines[start - 1 : end], start) for start, end in spans)
+        parts.append(f'<fragment path="{path}">\n{body}\n</fragment>')
+    return "Fragments cited in the debate (line numbers are not part of the file):\n" + "\n".join(parts)
 
 
 def _proposals(state: ReviewState) -> str:
@@ -188,13 +282,15 @@ def initial_report(state: ReviewState, profile: Profile) -> CompletionRequest:
 
 {_context(state)}
 
+{_role(profile)}
+
 Write your initial report. You work alone: you have not seen what the others think.
 For each agenda item give your stance on the question (support, qualify or rebut), your \
 reason, its evidence and the risks you see.
 JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     return CompletionRequest(
         task="initial_report",
-        system=speaker_system(state, profile),
+        system=speaker_system(state),
         prompt=prompt,
         speaker_id=profile.id,
         expect_json=True,
@@ -247,13 +343,17 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
     prompt = f"""\
 {_summons(state)}
 
-{_context(state)}
-
-{_proposals(state)}
+{_file_list(state)}
 
 {_debate(state)}
 
+{_cited_fragments(state)}
+
+{_proposals(state)}
+
 {_notes(state)}
+
+{_role(profile)}
 
 Round {round_number} of {state.rounds_planned}. Treat every agenda item in this answer.
 For each item: support, qualify or rebut, always with a reason, and say whose argument you \
@@ -263,7 +363,7 @@ it changes ("amendment", otherwise null). If you changed your position, set \
 JSON shape: {json.dumps({"items": [example]}, ensure_ascii=False)}"""
     return CompletionRequest(
         task="statement",
-        system=speaker_system(state, profile),
+        system=speaker_system(state),
         prompt=prompt,
         speaker_id=profile.id,
         expect_json=True,
@@ -274,7 +374,7 @@ JSON shape: {json.dumps({"items": [example]}, ensure_ascii=False)}"""
 
 def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
     example = {
-        "summary": "...",
+        "summary": "A first sentence of at most 15 words that works as a headline. Then two or three more.",
         "confidence": "low | medium | high",
         "confidence_reason": "what it rests on",
         "items": [

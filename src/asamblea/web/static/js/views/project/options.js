@@ -7,10 +7,12 @@ const QUICK_MODE = { speakers: 3, rounds: 1 };
 
 /** Folded advanced options: rounds, pause between rounds, call cap and quick mode. */
 export function options({ state, form, redraw, changed }) {
-  const limit = Number.parseInt(form.max_calls, 10);
+  // Without a cap of their own, real connections get one a little above the estimate.
+  const fallback = state.preview?.default_max_calls ?? null;
+  const limit = Number.parseInt(form.max_calls, 10) > 0 ? Number.parseInt(form.max_calls, 10) : fallback;
   const summary = t("ui.project.options_summary", {
     rounds: form.rounds,
-    limit: limit > 0 ? t("ui.project.limit_summary", { count: limit }) : t("ui.project.no_limit_summary"),
+    limit: limit ? t("ui.project.limit_summary", { count: limit }) : t("ui.project.no_limit_summary"),
   });
 
   const rounds = h(
@@ -34,6 +36,7 @@ export function options({ state, form, redraw, changed }) {
     type: "number",
     min: 1,
     value: form.max_calls,
+    placeholder: fallback ?? "",
     inputmode: "numeric",
     onChange: (event) => {
       form.max_calls = event.target.value;
@@ -75,7 +78,11 @@ export function options({ state, form, redraw, changed }) {
         { class: "field inline" },
         h("span", {}, t("ui.project.max_calls")),
         maxCalls,
-        h("small", { class: "muted" }, t("ui.project.max_calls_hint")),
+        h(
+          "small",
+          { class: "muted" },
+          fallback ? t("ui.project.max_calls_default_hint", { count: fallback }) : t("ui.project.max_calls_hint"),
+        ),
       ),
       quickMode,
     ),

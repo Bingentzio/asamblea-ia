@@ -5,7 +5,7 @@
 // will be sent. Then the screen is drawn again.
 import { api } from "../../api.js";
 import { h } from "../../dom.js";
-import { reloadProjects } from "../../main.js";
+import { app, reloadProjects } from "../../main.js";
 import { createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { openPicker } from "../picker.js";
@@ -27,6 +27,8 @@ export function showProject(main, projectId) {
     project: null,
     profiles: [],
     reviews: [],
+    connections: [],
+    account: null, // Who is signed in on the chosen connection: { loading | data | error }.
     context: { included: [], left_out: [] }, // What would be sent now.
     preview: null, // Estimated calls and missing viewpoints.
     error: null,
@@ -42,6 +44,7 @@ export function showProject(main, projectId) {
     rounds: 2,
     pause_between_rounds: true,
     max_calls: "",
+    connection_id: null,
     excluded: new Set(), // Files the person unticked.
   };
 
@@ -58,6 +61,11 @@ export function showProject(main, projectId) {
       if (!state.speakersTouched) pickDefaultSpeakers();
       changed();
     },
+    setConnection(id) {
+      form.connection_id = id;
+      loadAccount();
+      changed();
+    },
     chooseSpeakers(ids) {
       form.speaker_ids = ids;
       state.speakersTouched = true;
@@ -72,12 +80,17 @@ export function showProject(main, projectId) {
 
   async function load() {
     try {
-      const [project, profiles, reviews] = await Promise.all([
+      const [project, profiles, reviews, connections] = await Promise.all([
         api.get(`/api/projects/${projectId}`),
         api.get(`/api/profiles?project_id=${projectId}`),
         api.get(`/api/projects/${projectId}/reviews`),
+        api.get(`/api/workspaces/${app.workspace.id}/connections`),
       ]);
-      Object.assign(state, { project, profiles, reviews, error: null });
+      Object.assign(state, { project, profiles, reviews, connections, error: null });
+      if (!connections.some((c) => c.id === form.connection_id)) {
+        form.connection_id = project.default_connection_id ?? connections[0]?.id ?? null;
+      }
+      loadAccount();
       if (!state.speakersTouched) pickDefaultSpeakers();
       await refreshContext();
       await refreshPreview();
@@ -106,7 +119,29 @@ export function showProject(main, projectId) {
       review_type: form.review_type,
       speaker_ids: form.speaker_ids,
       rounds: form.rounds,
+      context_chars: state.context.included.reduce((sum, file) => sum + file.size, 0),
+      connection_id: form.connection_id,
     });
+  }
+
+  /** Before launching, who is signed in on the chosen connection (Claude Code only). */
+  async function loadAccount() {
+    const connection = chosenConnection();
+    state.account = null;
+    if (connection?.kind !== "claude_code") return;
+    const id = connection.id;
+    state.account = { loading: true };
+    try {
+      const data = await api.get(`/api/connections/${id}/account`);
+      if (form.connection_id === id) state.account = { data };
+    } catch (error) {
+      if (form.connection_id === id) state.account = { error };
+    }
+    render();
+  }
+
+  function chosenConnection() {
+    return state.connections.find((c) => c.id === form.connection_id) ?? null;
   }
 
   /** After any change to the form. A failed estimate shows as one error, not one per change. */
@@ -156,7 +191,7 @@ export function showProject(main, projectId) {
       review_type: form.review_type,
       agenda,
       speaker_ids: form.speaker_ids,
-      connection_id: state.project.default_connection_id,
+      connection_id: form.connection_id,
       rounds: form.rounds,
       pause_between_rounds: form.pause_between_rounds,
       max_calls: maxCalls > 0 ? maxCalls : null,

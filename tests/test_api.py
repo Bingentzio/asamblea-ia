@@ -423,3 +423,77 @@ def test_person_action_waits_for_no_job(client, sample, monkeypatch):
     finally:
         release.set()
         jobs.wait(review_id, timeout=10)
+
+
+# --- connections ---------------------------------------------------------------------
+
+
+def test_claude_code_connections_are_created_tested_and_removed(client, sample, fake_claude):
+    workspace, _ = sample
+    created = client.post(
+        f"/api/workspaces/{workspace['id']}/connections",
+        json={"name": "Claude personal", "model": "haiku", "config_dir": "/home/ane/.claude-p"},
+        headers=WRITE,
+    )
+    assert created.status_code == 201
+    connection = created.json()
+    assert connection["kind"] == "claude_code"
+    assert connection["login_command"].endswith("claude auth login")
+    assert "/home/ane/.claude-p" in connection["login_command"]
+
+    account = client.get(f"/api/connections/{connection['id']}/account").json()
+    assert account["logged_in"] and account["email"] == "ane@example.org"
+    check = client.post(f"/api/connections/{connection['id']}/check", headers=WRITE)
+    assert check.status_code == 200 and check.json()["model"] == "claude-test-1"
+
+    again = client.post(
+        f"/api/workspaces/{workspace['id']}/connections", json={"name": "Claude personal"}, headers=WRITE
+    )
+    assert again.status_code == 422 and "Ya hay una conexión" in again.json()["detail"]
+
+    assert client.delete(f"/api/connections/{connection['id']}", headers=WRITE).status_code == 204
+    kinds = [c["kind"] for c in client.get(f"/api/workspaces/{workspace['id']}/connections").json()]
+    assert kinds == ["demo"]
+
+
+def test_a_failing_connection_shows_the_programs_own_message(client, sample, fake_claude, monkeypatch):
+    workspace, _ = sample
+    connection = client.post(
+        f"/api/workspaces/{workspace['id']}/connections", json={"name": "Claude"}, headers=WRITE
+    ).json()
+    monkeypatch.setenv("FAKE_MODE", "limit")
+    check = client.post(f"/api/connections/{connection['id']}/check", headers=WRITE)
+    assert check.status_code == 502 and "usage limit reached" in check.json()["detail"]
+
+
+def test_the_demo_connection_cannot_be_removed(client, sample):
+    _, project = sample
+    answer = client.delete(f"/api/connections/{project['default_connection_id']}", headers=WRITE)
+    assert answer.status_code == 422
+
+
+def test_preview_estimates_tokens_and_the_default_cap(client, sample, fake_claude):
+    workspace, project = sample
+    connection = client.post(
+        f"/api/workspaces/{workspace['id']}/connections", json={"name": "Claude"}, headers=WRITE
+    ).json()
+    body = {"review_type": "code_review", "speaker_ids": ["senior-developer", "security", "qa"], "rounds": 1}
+
+    def preview(**extra):
+        return client.post("/api/reviews/preview", json={**body, **extra}, headers=WRITE).json()
+
+    demo = preview(connection_id=project["default_connection_id"])
+    real = preview(connection_id=connection["id"], context_chars=40_000)
+    assert demo["default_max_calls"] is None
+    assert real["default_max_calls"] == real["estimated_calls"] + 3
+    assert real["estimated_tokens"] > demo["estimated_tokens"]
+
+
+def test_convening_remembers_the_connection_in_the_project(client, sample, fake_claude):
+    workspace, project = sample
+    connection = client.post(
+        f"/api/workspaces/{workspace['id']}/connections", json={"name": "Claude"}, headers=WRITE
+    ).json()
+    view = convene(client, project, connection_id=connection["id"]).json()
+    assert view["max_calls"] is not None
+    assert client.get(f"/api/projects/{project['id']}").json()["default_connection_id"] == connection["id"]

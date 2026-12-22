@@ -45,7 +45,7 @@ def test_first_screen_is_the_sample_project(app_page):
     expect(app_page.get_by_role("heading", name="¿Qué llevas a la asamblea?")).to_be_visible()
     expect(app_page.get_by_text("notifications.py", exact=True)).to_be_visible()
     expect(app_page.get_by_text("Solo se leen. Tus ficheros no se tocan.")).to_be_visible()
-    expect(app_page.get_by_text("Unas 17 llamadas a la IA")).to_be_visible()
+    expect(app_page.get_by_text(re.compile(r"Unas 17 llamadas y unos \d+ mil tokens"))).to_be_visible()
 
 
 def test_a_participant_shows_their_card(app_page):
@@ -238,3 +238,43 @@ def test_the_speaker_picker_keeps_its_size(app_page):
         card_sizes.update(size(card) for card in dialog.locator(".profile-option").all())
     assert len(window_sizes) == 1, window_sizes
     assert len(card_sizes) == 1, card_sizes
+
+
+def test_connections_from_the_menu_to_the_convene_form(app_page, fake_claude):
+    page = app_page
+    page.get_by_role("link", name="Conexiones").click()
+    expect(page).to_have_url(re.compile(r"#/conexiones$"))
+    page.get_by_placeholder("Por ejemplo, Claude personal").fill("Claude personal")
+    page.get_by_label("Modelo").select_option(label="Haiku")
+    page.get_by_role("button", name="Añadir conexión").click()
+
+    card = page.locator(".connection", has_text="Claude personal")
+    expect(card.get_by_text("Cuenta: ane@example.org · Personal")).to_be_visible()
+    expect(card.locator(".command code")).to_have_text("claude auth login")
+    card.get_by_role("button", name="Probar").click()
+    expect(card.get_by_text("Responde. Modelo: claude-test-1.")).to_be_visible()
+
+    # Before convening, the account that will be used is in sight, and there is a cap.
+    page.get_by_role("link", name="Proyecto", exact=True).click()
+    page.locator(".connection-picker select").select_option(label="Claude personal (Claude Code)")
+    expect(page.get_by_text("Cuenta: ane@example.org · Personal")).to_be_visible()
+    expect(page.locator(".options summary")).to_contain_text("tope de 20 llamadas")
+
+    page.get_by_role("link", name="Conexiones").click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator(".connection", has_text="Claude personal").get_by_role("button", name="Quitar").click()
+    expect(page.locator(".connection")).to_have_count(1)
+
+
+def test_a_long_proposal_is_trimmed_until_asked(app_page, server):
+    review_id = convene_by_api(app_page, server)
+    wait_until_stopped(app_page, server, review_id)
+    long_text = "Reintentar solo los errores transitorios y registrar los fallidos. " * 12
+    with server.db() as conn:
+        conn.execute("UPDATE proposal_version SET text = ?", (long_text,))
+    app_page.goto(f"{server.url}/#/revision/{review_id}")
+    card = app_page.locator(".proposal-card")
+    expect(card).to_have_class(re.compile(r"\btrimmed\b"))
+    card.get_by_role("button", name="Leer la propuesta entera").click()
+    expect(card).not_to_have_class(re.compile(r"\btrimmed\b"))
+    expect(card.get_by_role("button", name="Leer menos")).to_be_visible()

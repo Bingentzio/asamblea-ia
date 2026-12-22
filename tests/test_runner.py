@@ -47,10 +47,9 @@ def test_every_prompt_says_code_is_data(db, convene, scripted):
 def test_speakers_are_named_with_their_short_role(db, convene, scripted):
     provider = scripted()
     ReviewRunner(db, provider).run(convene())
-    systems = [r.system for r in provider.requests]
-    assert any('You are "Edurne (Seguridad)" (id: security)' in s for s in systems)
-    # Others are named the same way, with the id the model must answer to.
     prompts = "\n".join(r.prompt for r in provider.requests)
+    assert 'You are "Edurne (Seguridad)" (id: security)' in prompts
+    # Others are named the same way, with the id the model must answer to.
     assert "Edurne (Seguridad) (id: security)" in prompts
 
 

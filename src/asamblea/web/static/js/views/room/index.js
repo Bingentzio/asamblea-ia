@@ -38,6 +38,7 @@ export function showRoom(main, reviewId) {
     actionError: null,
     floor: { text: "", kind: "information" }, // What the person is typing between rounds.
     folds: new Map(), // Rounds of statements the person opened or closed.
+    proposalWhole: false, // Long proposals are trimmed until the person asks to read them whole.
   };
 
   const events = new EventSource(`/api/reviews/${reviewId}/events`);
@@ -116,7 +117,7 @@ export function showRoom(main, reviewId) {
       state.error ? errorBox(state.error, reload) : null,
       state.actionError ? errorBox(state.actionError) : null,
       personPanel(view, { act, floor: state.floor, redraw: render }),
-      agendaAndProposal(view),
+      agendaAndProposal(view, state, render),
       hall(view, state.current),
       statementsList(view, state.folds),
     );

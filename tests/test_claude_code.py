@@ -1,0 +1,174 @@
+"""The Claude Code connection, against a fake ``claude`` that records what it gets.
+
+Nothing here runs the real program or uses an account.
+"""
+
+import os
+
+import pytest
+
+from asamblea.engine import connections
+from asamblea.engine.connections.base import CompletionRequest, ProviderError
+from asamblea.engine.connections.claude_code import (
+    ClaudeCodeMissing,
+    ClaudeCodeProvider,
+    login_command,
+    settings,
+)
+from asamblea.engine.runner import ReviewRunner
+from asamblea.engine.state import load_review
+
+
+def _request(review=None):
+    return CompletionRequest(
+        task="statement", system="Rules for everyone", prompt="What do you think?", review=review
+    )
+
+
+def test_a_call_runs_read_only_with_the_prompt_on_standard_input(fake_claude, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-should-not-pass")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "should-not-pass")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "should-not-pass")
+    provider = ClaudeCodeProvider("sonnet", "/home/ane/.claude-personal", executable=fake_claude.path)
+
+    result = provider.complete(_request())
+
+    [call] = fake_claude.calls()
+    args = call["args"]
+    for flag in ("-p", "--restricted", "--strict-mcp-config", "--no-session-persistence"):
+        assert flag in args
+    assert args[args.index("--output-format") + 1] == "json"
+    assert args[args.index("--tools") + 1] == "Read,Grep,Glob"
+    assert args[args.index("--model") + 1] == "sonnet"
+    # Long texts never go through the command line.
+    assert call["stdin"] == "What do you think?"
+    assert call["system"] == "Rules for everyone"
+    assert "What do you think?" not in " ".join(args)
+    # Credentials that would take priority over the subscription are removed.
+    assert call["env"] == {
+        "ANTHROPIC_API_KEY": None,
+        "ANTHROPIC_AUTH_TOKEN": None,
+        "CLAUDE_CODE_OAUTH_TOKEN": None,
+        "CLAUDE_CONFIG_DIR": "/home/ane/.claude-personal",
+    }
+    assert result.text == '{"ok": true}'
+    assert result.model == "claude-test-1"
+    assert result.input_tokens == 1110 and result.output_tokens == 50
+    assert result.cost is None
+
+
+def test_without_model_or_folder_claude_code_uses_its_own(fake_claude, monkeypatch):
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    ClaudeCodeProvider(executable=fake_claude.path).complete(_request())
+    [call] = fake_claude.calls()
+    assert "--model" not in call["args"]
+    assert call["env"]["CLAUDE_CONFIG_DIR"] is None
+
+
+def test_settings_deny_secrets_and_writing():
+    deny = settings()["permissions"]["deny"]
+    assert "Read(**/.env)" in deny and "Read(**/*.pem)" in deny
+    assert {"Edit", "Write"} <= set(deny)
+
+
+def test_it_works_in_a_copy_of_the_files_sent_and_leaves_nothing(db, convene, project_folder, fake_claude):
+    state = load_review(db, convene())
+    ClaudeCodeProvider(executable=fake_claude.path).complete(_request(state))
+    [call] = fake_claude.calls()
+    # Only the files sent, never the project folder itself; removed after the call.
+    assert call["files"] == ["DECISIONS.md", "app.py"]
+    assert not call["cwd"].startswith(str(project_folder))
+    assert not os.path.exists(call["cwd"])
+
+
+def test_paths_that_would_leave_the_folder_are_not_written(fake_claude, db, convene):
+    state = load_review(db, convene())
+    state.files["../outside.txt"] = "no"
+    state.files["/etc/absolute.txt"] = "no"
+    ClaudeCodeProvider(executable=fake_claude.path).complete(_request(state))
+    [call] = fake_claude.calls()
+    assert call["files"] == ["DECISIONS.md", "app.py"]
+
+
+def test_errors_are_shown_as_the_program_says_them(fake_claude, monkeypatch):
+    provider = ClaudeCodeProvider(executable=fake_claude.path)
+    monkeypatch.setenv("FAKE_MODE", "limit")
+    with pytest.raises(ProviderError, match="usage limit reached"):
+        provider.complete(_request())
+    monkeypatch.setenv("FAKE_MODE", "crash")
+    with pytest.raises(ProviderError, match="organization policy forbids this account"):
+        provider.complete(_request())
+
+
+def test_a_missing_program_is_said_plainly(tmp_path):
+    with pytest.raises(ClaudeCodeMissing):
+        ClaudeCodeProvider(executable=str(tmp_path / "no-claude")).complete(_request())
+
+
+def test_account_comes_from_the_official_status(fake_claude, monkeypatch):
+    account = ClaudeCodeProvider(executable=fake_claude.path).account()
+    assert account.logged_in and account.email == "ane@example.org" and account.organization == "Personal"
+    monkeypatch.setenv("FAKE_MODE", "logged_out")
+    assert not ClaudeCodeProvider(executable=fake_claude.path).account().logged_in
+
+
+def test_login_command_uses_the_session_folder(monkeypatch):
+    monkeypatch.setenv("HOME", "/home/ane")
+    assert login_command(None) == "claude auth login"
+    assert login_command("~/.claude-work", windows=False) == (
+        "CLAUDE_CONFIG_DIR=/home/ane/.claude-work claude auth login"
+    )
+    assert login_command("/home/ane/mis cuentas/trabajo", windows=False) == (
+        "CLAUDE_CONFIG_DIR='/home/ane/mis cuentas/trabajo' claude auth login"
+    )
+    assert login_command(r"C:\Users\Ane\.claude-work", windows=True) == (
+        r"$env:CLAUDE_CONFIG_DIR = 'C:\Users\Ane\.claude-work'; claude auth login"
+    )
+
+
+def test_a_whole_review_runs_through_claude_code(db, convene, fake_claude, monkeypatch, scripted):
+    """The runner with the real connector: each answer comes from the fake program."""
+    script = scripted()
+
+    class Relay(ClaudeCodeProvider):
+        def complete(self, request):
+            monkeypatch.setenv("FAKE_ANSWER", script.complete(request).text)
+            return super().complete(request)
+
+    review_id = convene(rounds=1)
+    state = ReviewRunner(db, Relay(executable=fake_claude.path)).run(review_id)
+    assert state.status == "minutes_draft"
+    calls = fake_claude.calls()
+    assert len(calls) == state.calls_made
+    reports = [c for c in calls if "def send(message):" in c["stdin"]]
+    assert len(reports) == 3, "Only the initial reports carry the code whole"
+
+
+# --- stored connections ------------------------------------------------------------
+
+
+def test_a_claude_code_connection_stores_only_model_and_folder(db):
+    workspace_id = 1
+    created = connections.create_claude_code_connection(
+        db, workspace_id, " Claude trabajo ", "opus", "~/.claude-work"
+    )
+    assert created.name == "Claude trabajo"
+    assert created.kind == "claude_code" and created.model == "opus"
+    assert created.config == {"config_dir": "~/.claude-work"}
+    assert created.credential_ref is None
+    with pytest.raises(connections.ConnectionSetupError) as error:
+        connections.create_claude_code_connection(db, workspace_id, "Claude trabajo")
+    assert error.value.code == "name_taken"
+    connections.delete_connection(db, created.id)
+    demo = connections.list_connections(db, workspace_id)[0]
+    with pytest.raises(connections.ConnectionSetupError):
+        connections.delete_connection(db, demo.id)
+
+
+def test_real_connections_get_a_call_cap_by_default(db, project, convene):
+    created = connections.create_claude_code_connection(db, 1, "Claude")
+    review_id = convene(connection_id=created.id, rounds=1)
+    # 3 reports + proposal + 3 statements + minutes = 8, and a small margin.
+    assert load_review(db, review_id).max_calls == 11
+    assert load_review(db, convene()).max_calls is None, "The demo has no cap"
+    assert load_review(db, convene(connection_id=created.id, max_calls=4)).max_calls == 4

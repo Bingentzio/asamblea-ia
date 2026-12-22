@@ -1,0 +1,66 @@
+"""What goes in each prompt: the code whole once, cited fragments in the rounds."""
+
+from asamblea.engine import prompts
+from asamblea.engine.runner import ReviewRunner
+from asamblea.engine.state import load_review
+
+CITE_SLEEP = {
+    "evidence": [{"basis": "code", "path": "app.py", "line": 8, "quote": "time.sleep(2 ** attempt)"}],
+}
+
+
+def _requests(db, convene, scripted, overrides=None):
+    provider = scripted(overrides)
+    review_id = convene()
+    ReviewRunner(db, provider).run(review_id)
+    return review_id, provider.requests
+
+
+def test_the_code_goes_whole_only_in_the_initial_reports(db, convene, scripted):
+    _, requests = _requests(db, convene, scripted)
+    reports = [r for r in requests if r.task == "initial_report"]
+    statements = [r for r in requests if r.task == "statement"]
+    assert reports and statements
+    assert all("def send(message):" in r.prompt for r in reports)
+    for r in statements:
+        assert "def send(message):" not in r.prompt
+        assert "- app.py (9 lines)" in r.prompt
+        assert "- DECISIONS.md (9 lines)" in r.prompt
+
+
+def test_rounds_get_the_fragments_the_debate_cited(db, convene, scripted):
+    review_id, requests = _requests(
+        db, convene, scripted, {("initial_report", "security", 0): CITE_SLEEP}
+    )
+    first_round = [r for r in requests if r.task == "statement" and r.round == 1]
+    for r in first_round:
+        assert '<fragment path="app.py">' in r.prompt
+        # The cited line, with a few lines around it and their numbers.
+        assert "    8          time.sleep(2 ** attempt)" in r.prompt
+        assert "    5  " in r.prompt
+        assert "MAX_RETRIES = 5" not in r.prompt.split("<fragment")[1].split("</fragment>")[0]
+    state = load_review(db, review_id)
+    assert prompts.cited_ranges(state) == {"app.py": [(5, 9)]}
+
+
+def test_fragments_that_overlap_are_merged_and_the_budget_is_kept(db, convene, scripted):
+    other = {"evidence": [{"basis": "code", "path": "app.py", "line": 7, "quote": "for attempt in range"}]}
+    review_id, _ = _requests(
+        db, convene, scripted,
+        {("initial_report", "security", 0): CITE_SLEEP, ("initial_report", "qa", 0): other},
+    )
+    state = load_review(db, review_id)
+    assert prompts.cited_ranges(state) == {"app.py": [(4, 9)]}
+    assert prompts.cited_ranges(state, budget=10) == {}
+
+
+def test_what_is_the_same_for_everyone_goes_first(db, convene, scripted):
+    _, requests = _requests(db, convene, scripted)
+    reports = [r for r in requests if r.task == "initial_report"]
+    # One system prompt for every speaker, so a provider can cache it.
+    assert len({r.system for r in reports}) == 1
+    # The prompts differ only from the role on: the code before it is shared.
+    for r in reports:
+        role = r.prompt.index("Your role.")
+        assert r.prompt[:role] == reports[0].prompt[: reports[0].prompt.index("Your role.")]
+        assert r.prompt.index("def send(message):") < role

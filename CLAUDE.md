@@ -220,7 +220,8 @@ Conector de Claude Code, en solo lectura. Opciones vistas en la versión 2.1.355
     claude -p --output-format json --restricted --strict-mcp-config --tools Read,Grep,Glob --no-session-persistence --settings <fichero>
 
 - El prompt se pasa por la entrada estándar.
-- El fichero de `--settings` deniega la lectura de `.env`, claves y certificados. Comprobar que se respeta: no está probado.
+- El fichero de `--settings` deniega la lectura de `.env`, claves y certificados. Comprobado en la versión 2.1.355: Read y Grep respetan la prohibición y `--restricted` no deja leer fuera de la carpeta de trabajo. Además, cada llamada trabaja en una carpeta temporal con una copia de los ficheros enviados.
+- El prompt del sistema va en un fichero (`--system-prompt-file`), para que ningún texto largo pase por la línea de órdenes.
 - Varias cuentas a la vez: una carpeta `CLAUDE_CONFIG_DIR` por conexión (documentado por Anthropic). La app guarda solo la ruta de la carpeta.
 - La persona inicia sesión en su terminal con el programa oficial, sin modificar: `CLAUDE_CONFIG_DIR=<carpeta> claude auth login`. La interfaz muestra ese comando para copiarlo y un botón "Probar".
 - La app nunca pide, lee, copia ni guarda credenciales o tokens de Claude.ai, tampoco los de `claude setup-token`.

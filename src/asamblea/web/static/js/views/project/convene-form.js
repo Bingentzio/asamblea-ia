@@ -6,6 +6,7 @@
 import { errorBox, person } from "../../components.js";
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
+import { accountName } from "../connections.js";
 import { options } from "./options.js";
 
 const REVIEW_TYPES = ["validate_decision", "code_review", "propose_changes", "assess_idea"];
@@ -28,11 +29,10 @@ export function conveneForm(ctx) {
       "div",
       { class: "row-between convene-footer" },
       h(
-        "span",
-        { class: "muted small" },
-        t("ui.project.estimate", { calls: state.preview?.estimated_calls ?? "…" }),
-        " · ",
-        t("ui.common.demo_note"),
+        "div",
+        { class: "convene-facts" },
+        connectionPicker(ctx),
+        h("span", { class: "muted small" }, estimate(state.preview), " · ", connectionNote(ctx)),
       ),
       h(
         "button",
@@ -41,6 +41,43 @@ export function conveneForm(ctx) {
       ),
     ),
   );
+}
+
+/** "Unas 17 llamadas y unos 130 mil tokens". */
+function estimate(preview) {
+  if (!preview) return t("ui.project.estimate", { calls: "…", tokens: "…" });
+  const tokens = preview.estimated_tokens;
+  return t("ui.project.estimate", {
+    calls: preview.estimated_calls,
+    tokens: tokens >= 1000 ? t("ui.project.thousands", { count: Math.round(tokens / 1000) }) : tokens,
+  });
+}
+
+function connectionPicker({ state, form, setConnection }) {
+  if (state.connections.length < 2) return null;
+  return h(
+    "label",
+    { class: "field inline connection-picker" },
+    h("span", { class: "label" }, t("ui.project.connection")),
+    h(
+      "select",
+      { onChange: (event) => setConnection(Number(event.target.value)) },
+      state.connections.map((c) =>
+        h("option", { value: c.id, selected: c.id === form.connection_id }, `${c.name} (${t(`ui.connections.kinds.${c.kind}`)})`),
+      ),
+    ),
+  );
+}
+
+/** What the chosen connection means: the demo spends nothing; Claude Code shows its account. */
+function connectionNote({ state, form }) {
+  const connection = state.connections.find((c) => c.id === form.connection_id);
+  if (!connection || connection.kind === "demo") return t("ui.common.demo_note");
+  const account = state.account;
+  if (!account || account.loading) return t("ui.project.account_checking");
+  if (account.error) return h("span", { class: "text-rebut" }, t("ui.project.account_failed", { message: account.error.message }));
+  if (!account.data?.logged_in) return h("a", { href: "#/conexiones", class: "text-qualify strong" }, t("ui.project.not_logged_in"));
+  return h("span", { class: "strong" }, t("ui.project.account", { who: accountName(account.data) }));
 }
 
 function typeChooser({ form, setReviewType }) {
