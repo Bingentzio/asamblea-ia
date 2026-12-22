@@ -69,3 +69,16 @@ def test_unknown_connection_or_profile(convene, overrides, code):
     with pytest.raises(ConveneError) as error:
         convene(**overrides)
     assert error.value.code == code
+
+
+def test_only_what_fits_is_sent_and_stored(db, convene, project_folder, monkeypatch):
+    from asamblea.engine import context
+
+    (project_folder / "big.py").write_text("x = 1\n" * 30_000)  # 180 000 characters.
+    preview = reviews.context_preview(db, load_review(db, convene()).project_id)
+    assert preview.left_out == ["big.py"]
+    assert [f.path for f in preview.included] == ["DECISIONS.md", "app.py"]
+    state = load_review(db, convene())
+    assert list(state.files) == ["DECISIONS.md", "app.py"]
+    assert state.context_left_out == ["big.py"]
+    assert context.MAX_CONTEXT_CHARS == 120_000

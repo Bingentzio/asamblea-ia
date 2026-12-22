@@ -218,3 +218,18 @@ def test_unexpected_error_does_not_leave_the_review_running(db, convene, scripte
 def test_initial_reports_take_the_seat_as_turn(db, convene, scripted):
     state = ReviewRunner(db, scripted()).run(convene())
     assert [s.turn for s in state.statements_in(0)] == [1, 2, 3]
+
+
+def test_next_speaker_already_sees_checked_quotes(db, convene, scripted):
+    provider = scripted({("statement", "senior-developer", 1): {"evidence": VERIFIED}})
+    ReviewRunner(db, provider).run(convene())
+    second = next(r for r in provider.requests if r.round == 1 and r.speaker_id == "security")
+    assert "[verified]" in second.prompt
+
+
+def test_left_out_files_are_named_in_the_prompt(db, convene, scripted, project_folder):
+    (project_folder / "big.py").write_text("x = 1\n" * 30_000)
+    provider = scripted()
+    ReviewRunner(db, provider).run(convene())
+    assert all("Not sent, they did not fit: big.py" in r.prompt for r in provider.requests
+               if r.task == "initial_report")

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Iterable
+from functools import cache
 from importlib import resources
 from pathlib import Path
 from typing import Literal, get_args
@@ -17,7 +18,7 @@ import yaml
 from pydantic import BaseModel, Field
 
 from asamblea.engine.connections import get_connection
-from asamblea.engine.context import SourceFile, git_commit, scan_folders
+from asamblea.engine.context import ContextSelection, SourceFile, fit_to_budget, git_commit, scan_folders
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.minutes import refresh_markdown
 from asamblea.engine.profiles import Profile, ProfileNotFound, get_profile
@@ -79,6 +80,14 @@ def context_files(conn: sqlite3.Connection, project_id: int) -> list[SourceFile]
     return scan_folders(project.folders, project.ignore_patterns)
 
 
+def context_preview(
+    conn: sqlite3.Connection, project_id: int, excluded_paths: Iterable[str] = ()
+) -> ContextSelection:
+    """What will be sent and what does not fit, once the unticked files are removed."""
+    excluded = set(excluded_paths)
+    return fit_to_budget([f for f in context_files(conn, project_id) if f.path not in excluded])
+
+
 def needs_proposal_call(review_type: str) -> bool:
     """When validating a decision, the decision itself is the proposal: no call needed."""
     return review_type != "validate_decision"
@@ -92,11 +101,16 @@ def estimate_calls(speakers: int, rounds: int, review_type: str = "code_review")
     return speakers + int(needs_proposal_call(review_type)) + speakers * rounds + 1
 
 
+@cache
+def _quorum() -> dict[str, list[str]]:
+    return yaml.safe_load(
+        (resources.files("asamblea.catalog") / "quorum.yaml").read_text(encoding="utf-8")
+    )
+
+
 def quorum_warnings(review_type: str, speakers: Iterable[Profile]) -> list[str]:
     """Tags of important viewpoints that no speaker has. Computed without AI; never blocks."""
-    expected = yaml.safe_load(
-        (resources.files("asamblea.catalog") / "quorum.yaml").read_text(encoding="utf-8")
-    ).get(review_type, [])
+    expected = _quorum().get(review_type, [])
     present = {tag for profile in speakers for tag in profile.tags}
     return [tag for tag in expected if tag not in present]
 
@@ -136,11 +150,10 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     except ProfileNotFound as error:
         raise ConveneError("profile_missing", str(error)) from None
     try:
-        all_files = context_files(conn, project.id)
+        # Only what is sent is stored: prompts and citation checks use exactly this.
+        context = context_preview(conn, project.id, request.excluded_paths)
     except NotADirectoryError as error:
         raise ConveneError("folder_missing", str(error)) from None
-    excluded = set(request.excluded_paths)
-    files = [f for f in all_files if f.path not in excluded]
     commits = {
         folder: commit for folder in project.folders if (commit := git_commit(Path(folder)))
     }
@@ -148,8 +161,8 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     with transaction(conn):
         review_id = conn.execute(
             "INSERT INTO review (project_id, question, review_type, connection_id, language,"
-            " rounds_planned, pause_between_rounds, max_calls, code_commits, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " rounds_planned, pause_between_rounds, max_calls, code_commits, context_left_out,"
+            " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 project.id,
                 request.question,
@@ -160,6 +173,7 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
                 int(request.pause_between_rounds),
                 request.max_calls,
                 json.dumps(commits),
+                json.dumps(context.left_out),
                 now,
                 now,
             ),
@@ -175,7 +189,7 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
         )
         conn.executemany(
             "INSERT INTO review_file (review_id, path, content, sha256) VALUES (?, ?, ?, ?)",
-            [(review_id, f.path, f.content, f.sha256) for f in files],
+            [(review_id, f.path, f.content, f.sha256) for f in context.included],
         )
     return review_id
 

@@ -2,11 +2,13 @@
 
 Migrations are plain SQL files in ``migrations/`` named ``NNNN_description.sql``.
 They are applied in order, each one inside its own transaction, and recorded in
-``schema_migration``. An applied migration is never edited: add a new one.
+``schema_migration`` with a checksum. An applied migration is never edited: add a
+new one. If an applied file changes anyway, ``migrate`` refuses to go on.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sqlite3
 from collections.abc import Iterator
@@ -47,11 +49,19 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     conn.execute("COMMIT")
 
 
+class MigrationEdited(RuntimeError):
+    """An already applied migration file was changed."""
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
     name: str
     sql: str
+
+    @property
+    def checksum(self) -> str:
+        return hashlib.sha256(self.sql.encode("utf-8")).hexdigest()
 
 
 def available_migrations() -> list[Migration]:
@@ -68,28 +78,35 @@ def available_migrations() -> list[Migration]:
     return found
 
 
-def applied_versions(conn: sqlite3.Connection) -> set[int]:
+def applied_migrations(conn: sqlite3.Connection) -> dict[int, str]:
+    """Applied version -> checksum of the file when it was applied."""
     conn.execute(
         "CREATE TABLE IF NOT EXISTS schema_migration ("
-        " version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
+        " version INTEGER PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL,"
+        " applied_at TEXT NOT NULL)"
     )
-    return {row[0] for row in conn.execute("SELECT version FROM schema_migration")}
+    return {row[0]: row[1] for row in conn.execute("SELECT version, checksum FROM schema_migration")}
 
 
 def migrate(conn: sqlite3.Connection) -> list[str]:
     """Apply pending migrations. Returns the names applied in this call."""
-    done = applied_versions(conn)
+    done = applied_migrations(conn)
     applied: list[str] = []
     for migration in available_migrations():
         if migration.version in done:
+            if done[migration.version] != migration.checksum:
+                raise MigrationEdited(
+                    f"Migration {migration.version:04d}_{migration.name} changed after being "
+                    "applied. Restore it and put the change in a new migration."
+                )
             continue
         # executescript() runs statements one by one; wrapping them in an explicit
         # BEGIN/COMMIT keeps each migration all-or-nothing.
         script = (
             "BEGIN IMMEDIATE;\n"
             f"{migration.sql}\n;"
-            "INSERT INTO schema_migration (version, name, applied_at) VALUES "
-            f"({migration.version}, '{migration.name}', '{utc_now()}');\n"
+            "INSERT INTO schema_migration (version, name, checksum, applied_at) VALUES "
+            f"({migration.version}, '{migration.name}', '{migration.checksum}', '{utc_now()}');\n"
             "COMMIT;"
         )
         try:

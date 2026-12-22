@@ -33,6 +33,8 @@ CREATE TABLE review (
     calls_made          INTEGER NOT NULL DEFAULT 0,
     -- JSON: folder -> commit id, when the folder is a git repository.
     code_commits        TEXT NOT NULL DEFAULT '{}',
+    -- JSON list of files that did not fit in the context and were not sent.
+    context_left_out    TEXT NOT NULL DEFAULT '[]',
     -- Ready for "what if" branches (after the first version).
     parent_review_id    INTEGER REFERENCES review (id) ON DELETE SET NULL,
     branched_from_round INTEGER,

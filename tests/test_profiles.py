@@ -94,3 +94,12 @@ def test_profile_removed_from_files_is_retired(db):
 def test_yaml_rejects_unknown_fields():
     with pytest.raises(ValueError):
         ProfileData.model_validate({"name": "x", "salary": 1})
+
+
+def test_listing_profiles_takes_two_queries(db):
+    queries = []
+    db.set_trace_callback(queries.append)
+    found = profiles.list_profiles(db)
+    db.set_trace_callback(None)
+    assert len(found) == len(EXPECTED_BUILTINS) and all(p.tags for p in found)
+    assert len(queries) == 2

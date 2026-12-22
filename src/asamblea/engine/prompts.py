@@ -14,7 +14,6 @@ from asamblea.engine.profiles import Profile
 from asamblea.engine.state import ReviewState, StatementRecord
 
 LANGUAGES = {"es": "Spanish", "en": "English"}
-MAX_CONTEXT_CHARS = 120_000
 
 REVIEW_GOALS = {
     "validate_decision": (
@@ -115,16 +114,12 @@ def _notes(state: ReviewState) -> str:
 def _context(state: ReviewState) -> str:
     if not state.files:
         return "No code or documents were sent."
-    parts, used, left_out = [], 0, []
+    parts = []
     for path, content in state.files.items():
-        if used + len(content) > MAX_CONTEXT_CHARS:
-            left_out.append(path)
-            continue
         numbered = "\n".join(f"{n:>5}  {line}" for n, line in enumerate(content.splitlines(), 1))
         parts.append(f'<file path="{path}">\n{numbered}\n</file>')
-        used += len(content)
-    if left_out:
-        parts.append("Not included, too long: " + ", ".join(left_out))
+    if state.context_left_out:
+        parts.append("Not sent, they did not fit: " + ", ".join(state.context_left_out))
     return "Code and documents (line numbers on the left are not part of the file):\n" + "\n".join(parts)
 
 
@@ -291,6 +286,13 @@ def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
         "assumptions_to_check": ["..."],
         "final_proposal": "...",
     }
+    idea_rule = ""
+    if state.review_type == "assess_idea":
+        example["idea"] = {"must_be_true": ["..."], "most_doubtful": "...", "cheapest_test": "..."}
+        idea_rule = (
+            "\nThis is an idea, so do not give a plain yes or no: in \"idea\" say what would have "
+            "to be true, what is most doubtful and the cheapest test that would check it."
+        )
     votes = "\n".join(
         f"- Item {v.agenda_item_id}: {v.voter_id} votes {v.vote}. {v.reason}"
         for v in state.votes
@@ -314,7 +316,7 @@ Outcome per item, computed by fixed rules (do not change it): {computed}
 Write the minutes. Do not give your own opinion. Include a summary, how confident the \
 assembly can be and what that rests on, the agreement on each item, what would make each \
 participant change their mind, disagreements, dissenting opinions of whoever disagrees, \
-tasks, assumptions still to check and the final proposal.
+tasks, assumptions still to check and the final proposal.{idea_rule}
 JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     return CompletionRequest(
         task="minutes",

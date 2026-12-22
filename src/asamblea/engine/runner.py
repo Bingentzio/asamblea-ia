@@ -1,7 +1,8 @@
 """Runs a review, step by step.
 
 1. Initial reports, one per speaker, blind.
-2. Citation check (no AI).
+2. Citation check (no AI), right after each statement, so whoever speaks
+   next already sees which quotes were verified.
 3. First proposal per item: one secretary call, or the decision itself.
 4. Rounds. Between rounds the review pauses so the person can ask for the
    floor, continue or adjourn. Speakers vote in the last round.
@@ -101,7 +102,6 @@ class ReviewRunner:
                 call_id, result = self._call(state, prompts.initial_report(state, profile))
                 answer = parse_answer(result.text, InitialReport)
                 self._save_report(state, profile.id, seat, call_id, answer)
-        self._check_citations(review_id)
 
         state = load_review(self.conn, review_id)
         if not state.proposals:
@@ -148,7 +148,6 @@ class ReviewRunner:
             call_id, result = self._call(state, prompts.statement(state, profile, round_number))
             answer = parse_answer(result.text, StatementAnswer)
             self._save_statement(state, profile_id, round_number, turn, call_id, answer)
-        self._check_citations(review_id)
         state = load_review(self.conn, review_id)
         self._apply_amendments(moderator.resolve_amendments(state, round_number))
         self._emit("round_finished", review_id, round=round_number)
@@ -280,6 +279,7 @@ class ReviewRunner:
             statement_id = self._insert_statement(state, profile_id, 0, seat, call_id)
             for item in items:
                 self._insert_stance(statement_id, item, None, item.risks)
+        self._check_citations(state.id)
         self._emit("statement_added", state.id, round=0, profile_id=profile_id)
 
     def _save_statement(
@@ -325,6 +325,7 @@ class ReviewRunner:
                         " reason, created_at) VALUES (?, 'speaker', ?, ?, ?, ?)",
                         (item.agenda_item_id, profile_id, vote, reason, utc_now()),
                     )
+        self._check_citations(state.id)
         self._emit("statement_added", state.id, round=round_number, profile_id=profile_id)
 
     def _save_proposals(self, texts: dict[int, str], source: str) -> None:

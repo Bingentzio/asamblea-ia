@@ -73,6 +73,12 @@ minutes:
   task:
     - "[Demo] Preparar una prueba pequeña que confirme el supuesto principal."
     - "[Demo] Escribir cómo deshacer el cambio si sale mal."
+  idea:
+    must_be_true:
+      - "[Demo] Que haya gente dispuesta a usarlo cada semana."
+      - "[Demo] Que el coste de mantenerlo sea menor que lo que ahorra."
+    most_doubtful: "[Demo] Que la gente cambie su forma actual de hacerlo."
+    cheapest_test: "[Demo] Probarlo a mano con cinco personas durante dos semanas."
   assumption:
     - "[Demo] Que el volumen de uso no se multiplique en el próximo año."
     - "[Demo] Que el equipo tenga tiempo para mantenerlo."

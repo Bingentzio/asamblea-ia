@@ -62,3 +62,20 @@ def test_hand_edits_are_kept(db, finished):
 def test_tasks_are_saved(db, finished):
     count = db.execute("SELECT COUNT(*) FROM task WHERE review_id = ?", (finished,)).fetchone()[0]
     assert count == 2
+
+
+def test_assessing_an_idea_gives_no_plain_yes_or_no(db, convene):
+    review_id = convene(review_type="assess_idea")
+    ReviewRunner(db).run(review_id)
+    text = minutes.get_minutes(db, review_id)["markdown"]
+    for heading in ("Valoración de la idea", "Qué tendría que ser cierto", "Lo más dudoso",
+                    "La prueba más barata"):
+        assert heading in text
+
+
+def test_minutes_order_follows_the_spec(db, finished):
+    text = minutes.get_minutes(db, finished)["markdown"]
+    order = ["## Resultado", "## Acuerdos por punto", "## Tareas", "## Votación",
+             "## Desacuerdos y opiniones particulares", "## Respaldo", "## Contexto", "## Decisión"]
+    positions = [text.index(h) for h in order]
+    assert positions == sorted(positions)

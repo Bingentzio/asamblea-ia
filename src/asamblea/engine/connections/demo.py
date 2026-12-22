@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+from functools import cache
 from importlib import resources
 
 import yaml
@@ -48,7 +49,9 @@ def citable_lines(review: ReviewState) -> list[dict]:
     return found
 
 
+@cache
 def load_samples() -> dict:
+    """Read once per process. Treat the result as read-only."""
     raw = (resources.files("asamblea.engine.connections") / "demo_samples.yaml").read_text(
         encoding="utf-8"
     )
@@ -212,4 +215,5 @@ class DemoProvider:
             "tasks": [{"description": t, "owner": "", "due_date": None} for t in texts["task"]],
             "assumptions_to_check": texts["assumption"],
             "final_proposal": " / ".join(review.proposals.values()),
+            "idea": texts["idea"] if review.review_type == "assess_idea" else None,
         }

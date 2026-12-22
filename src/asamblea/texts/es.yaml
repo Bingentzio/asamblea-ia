@@ -111,6 +111,10 @@ minutes:
   result: Resultado
   confidence: "Confianza: {level}. {reason}"
   context: Contexto
+  idea: Valoración de la idea
+  idea_must_be_true: "Qué tendría que ser cierto:"
+  idea_most_doubtful: "Lo más dudoso:"
+  idea_cheapest_test: "La prueba más barata para comprobarlo:"
   question: "Pregunta: {question}"
   review_type: "Tipo: {review_type}"
   speakers: "Ponentes: {names}"

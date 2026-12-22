@@ -103,6 +103,14 @@ class TaskInput(_Answer):
     agenda_item_id: int | None = None
 
 
+class IdeaAssessment(_Answer):
+    """For "assess an idea": no plain yes or no."""
+
+    must_be_true: list[str] = []
+    most_doubtful: str = ""
+    cheapest_test: str = ""
+
+
 class MinutesDraft(_Answer):
     summary: str
     confidence: Confidence = "medium"
@@ -113,6 +121,8 @@ class MinutesDraft(_Answer):
     tasks: list[TaskInput] = []
     assumptions_to_check: list[str] = []
     final_proposal: str = ""
+    # Only when assessing an idea.
+    idea: IdeaAssessment | None = None
 
 
 class ModelOutputError(ValueError):

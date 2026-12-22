@@ -154,13 +154,16 @@ def render_markdown(
         ),
     ]
 
-    out += ["", f"## {text('minutes.context')}", ""]
-    out.append(f"- {text('minutes.question', question=state.question)}")
-    out.append(f"- {text('minutes.review_type', review_type=text('review_types.' + state.review_type))}")
-    out.append(f"- {text('minutes.speakers', names=', '.join(names.values()))}")
-    out.append(f"- {text('minutes.files', count=payload['files_sent'])}")
-    for commit in payload["code_commits"].values():
-        out.append(f"- {text('minutes.commit', commit=commit[:12])}")
+    idea = secretary.get("idea")
+    if state.review_type == "assess_idea" and idea:
+        out += ["", f"## {text('minutes.idea')}", "", f"**{text('minutes.idea_must_be_true')}**", ""]
+        out += _bullets(idea["must_be_true"])
+        out += [
+            "",
+            f"**{text('minutes.idea_most_doubtful')}** {idea['most_doubtful']}",
+            "",
+            f"**{text('minutes.idea_cheapest_test')}** {idea['cheapest_test']}",
+        ]
 
     out += ["", f"## {text('minutes.agreements')}"]
     for item in payload["items"]:
@@ -267,6 +270,15 @@ def render_markdown(
         )
         out += ["", text("minutes.citations_line", details=details)]
     out += ["", f"> {text('minutes.agents_note')}"]
+
+    out += ["", f"## {text('minutes.context')}", ""]
+    out.append(f"- {text('minutes.question', question=state.question)}")
+    out.append(f"- {text('minutes.review_type', review_type=text('review_types.' + state.review_type))}")
+    out.append(f"- {text('minutes.speakers', names=', '.join(names.values()))}")
+    out.append(f"- {text('minutes.files', count=payload['files_sent'])}")
+    for commit in payload["code_commits"].values():
+        out.append(f"- {text('minutes.commit', commit=commit[:12])}")
+
 
     out += [
         "",

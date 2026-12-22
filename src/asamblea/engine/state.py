@@ -103,6 +103,7 @@ class ReviewState(BaseModel):
     max_calls: int | None
     calls_made: int
     code_commits: dict[str, str]
+    context_left_out: list[str]
     items: list[AgendaItem]
     speakers: list[Profile]
     files: dict[str, str]
@@ -303,6 +304,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
         max_calls=row["max_calls"],
         calls_made=row["calls_made"],
         code_commits=json.loads(row["code_commits"]),
+        context_left_out=json.loads(row["context_left_out"]),
         items=items,
         speakers=speakers,
         files=files,

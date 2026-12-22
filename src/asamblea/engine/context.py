@@ -19,6 +19,9 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 MAX_FILE_BYTES = 200_000
+# Characters of code and documents sent with each call. What does not fit is
+# left out when convening, and the person sees which files before launching.
+MAX_CONTEXT_CHARS = 120_000
 
 SKIPPED_DIRS = frozenset({
     ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__",
@@ -127,6 +130,24 @@ def scan_folders(folders: list[Path | str], ignore_patterns: Sequence[str] = ())
         label = name if used[name] == 1 else f"{name}-{used[name]}"
         files.extend(scan_folder(folder, ignore_patterns, prefix=f"{label}/"))
     return files
+
+
+@dataclass(frozen=True)
+class ContextSelection:
+    included: list[SourceFile]
+    left_out: list[str]
+
+
+def fit_to_budget(files: list[SourceFile], budget: int = MAX_CONTEXT_CHARS) -> ContextSelection:
+    """Keep files in order while they fit; a file too big for what is left is skipped."""
+    included, left_out, used = [], [], 0
+    for source in files:
+        if used + len(source.content) > budget:
+            left_out.append(source.path)
+            continue
+        included.append(source)
+        used += len(source.content)
+    return ContextSelection(included, left_out)
 
 
 def git_commit(folder: Path | str) -> str | None:
