@@ -16,8 +16,8 @@ dist/
 htmlcov/
 
 # Datos locales: revisiones, documentos y fichas privadas
-/datos/
-/privado/
+/data/
+/private/
 *.db
 *.db-*
 *.sqlite

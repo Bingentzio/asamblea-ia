@@ -1,0 +1,13 @@
+name: Jugador habitual del género
+role: Ha jugado a muchos juegos parecidos y compara con todos.
+category: games
+pack: games
+tags: [games, end_user]
+concerns: Que el juego no aporte nada nuevo o que lo frustre sin motivo.
+review_focus:
+  - Qué lo diferencia de otros juegos del género
+  - Si los primeros minutos enganchan
+  - Dificultad, recompensas y ritmo
+  - Prácticas que molestan a los jugadores, como anuncios o esperas
+experience: Cientos de horas en juegos del género.
+stubbornness: medium

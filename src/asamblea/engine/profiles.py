@@ -1,0 +1,276 @@
+"""Profiles (participants).
+
+Built-in profiles live in ``asamblea/profiles/*.yaml``, one per file; the file
+name is the profile id. They are loaded into SQLite on every start and are
+read-only: to change one, duplicate it. Copies and custom profiles live only in
+the database, so an update of the built-in files never overwrites them.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
+from collections.abc import Iterable
+from importlib import resources
+from importlib.resources.abc import Traversable
+from typing import Literal, get_args
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.tags import ensure_tag
+
+Category = Literal[
+    "development",
+    "tech_leadership",
+    "product",
+    "risk",
+    "business",
+    "general",
+    "warehouse",
+    "games",
+]
+# Packs are added per project: a warehouse profile never shows up in a games project.
+Pack = Literal["warehouse", "games"]
+# How hard it is to make the profile change its mind.
+Stubbornness = Literal["low", "medium", "high"]
+
+CATEGORIES: tuple[str, ...] = get_args(Category)
+PACKS: tuple[str, ...] = get_args(Pack)
+
+
+class BuiltinProfileReadOnly(Exception):
+    """Built-in profiles cannot be edited; duplicate them instead."""
+
+
+class ProfileNotFound(LookupError):
+    pass
+
+
+class ProfileData(BaseModel):
+    """Editable fields of a profile, as written in a YAML file or a form."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1)
+    role: str = ""
+    category: Category = "general"
+    pack: Pack | None = None
+    tags: list[str] = []
+    concerns: str = ""
+    review_focus: list[str] = []
+    experience: str = ""
+    stubbornness: Stubbornness = "medium"
+    sources: list[str] = []
+    face_seed: str | None = None
+    image_path: str | None = None
+
+
+class Profile(ProfileData):
+    id: str
+    face_seed: str
+    is_builtin: bool = False
+    is_retired: bool = False
+    source_profile_id: str | None = None
+
+
+def _builtin_folder() -> Traversable:
+    return resources.files("asamblea") / "profiles"
+
+
+def load_builtin_profiles(folder: Traversable | None = None) -> list[Profile]:
+    folder = folder or _builtin_folder()
+    profiles: list[Profile] = []
+    for entry in sorted(folder.iterdir(), key=lambda e: e.name):
+        if not entry.name.endswith(".yaml"):
+            continue
+        profile_id = entry.name.removesuffix(".yaml")
+        data = ProfileData.model_validate(yaml.safe_load(entry.read_text(encoding="utf-8")))
+        profiles.append(
+            Profile(
+                **data.model_dump(exclude={"face_seed"}),
+                id=profile_id,
+                face_seed=data.face_seed or profile_id,
+                is_builtin=True,
+            )
+        )
+    return profiles
+
+
+def _set_tags(conn: sqlite3.Connection, profile_id: str, tags: Iterable[str]) -> None:
+    conn.execute("DELETE FROM profile_tag WHERE profile_id = ?", (profile_id,))
+    for label in tags:
+        slug = ensure_tag(conn, label)
+        conn.execute(
+            "INSERT OR IGNORE INTO profile_tag (profile_id, tag_slug) VALUES (?, ?)",
+            (profile_id, slug),
+        )
+
+
+def _write(conn: sqlite3.Connection, profile: Profile) -> None:
+    now = utc_now()
+    conn.execute(
+        """
+        INSERT INTO profile (
+            id, name, role, category, pack, concerns, review_focus, experience,
+            stubbornness, sources, face_seed, image_path, is_builtin, is_retired,
+            source_profile_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET
+            name = excluded.name, role = excluded.role, category = excluded.category,
+            pack = excluded.pack, concerns = excluded.concerns,
+            review_focus = excluded.review_focus, experience = excluded.experience,
+            stubbornness = excluded.stubbornness, sources = excluded.sources,
+            face_seed = excluded.face_seed, image_path = excluded.image_path,
+            is_retired = excluded.is_retired, updated_at = excluded.updated_at
+        """,
+        (
+            profile.id,
+            profile.name,
+            profile.role,
+            profile.category,
+            profile.pack,
+            profile.concerns,
+            json.dumps(profile.review_focus, ensure_ascii=False),
+            profile.experience,
+            profile.stubbornness,
+            json.dumps(profile.sources, ensure_ascii=False),
+            profile.face_seed,
+            profile.image_path,
+            int(profile.is_builtin),
+            int(profile.is_retired),
+            profile.source_profile_id,
+            now,
+            now,
+        ),
+    )
+    _set_tags(conn, profile.id, profile.tags)
+
+
+def sync_builtin_profiles(conn: sqlite3.Connection, profiles: list[Profile]) -> None:
+    """Load the built-in profiles. Built-ins no longer shipped are marked retired."""
+    ids = [p.id for p in profiles]
+    marks = ",".join("?" * len(ids))
+    clash = conn.execute(
+        f"SELECT id FROM profile WHERE is_builtin = 0 AND id IN ({marks})", ids
+    ).fetchone()
+    if clash:
+        raise RuntimeError(f"A custom profile already uses the built-in id {clash['id']!r}")
+    with transaction(conn):
+        for profile in profiles:
+            _write(conn, profile)
+        conn.execute(
+            f"UPDATE profile SET is_retired = 1 WHERE is_builtin = 1 AND id NOT IN ({marks})", ids
+        )
+
+
+def _from_row(conn: sqlite3.Connection, row: sqlite3.Row) -> Profile:
+    tags = [
+        r["tag_slug"]
+        for r in conn.execute(
+            "SELECT tag_slug FROM profile_tag WHERE profile_id = ? ORDER BY tag_slug", (row["id"],)
+        )
+    ]
+    return Profile(
+        id=row["id"],
+        name=row["name"],
+        role=row["role"],
+        category=row["category"],
+        pack=row["pack"],
+        tags=tags,
+        concerns=row["concerns"],
+        review_focus=json.loads(row["review_focus"]),
+        experience=row["experience"],
+        stubbornness=row["stubbornness"],
+        sources=json.loads(row["sources"]),
+        face_seed=row["face_seed"],
+        image_path=row["image_path"],
+        is_builtin=bool(row["is_builtin"]),
+        is_retired=bool(row["is_retired"]),
+        source_profile_id=row["source_profile_id"],
+    )
+
+
+def get_profile(conn: sqlite3.Connection, profile_id: str) -> Profile:
+    row = conn.execute("SELECT * FROM profile WHERE id = ?", (profile_id,)).fetchone()
+    if row is None:
+        raise ProfileNotFound(profile_id)
+    return _from_row(conn, row)
+
+
+def list_profiles(
+    conn: sqlite3.Connection,
+    packs: Iterable[str] | None = None,
+    include_retired: bool = False,
+) -> list[Profile]:
+    """Profiles without a pack, plus those of the given packs.
+
+    ``packs=None`` returns every pack (the full catalogue).
+    """
+    sql = "SELECT * FROM profile WHERE 1 = 1"
+    params: list[object] = []
+    if not include_retired:
+        sql += " AND is_retired = 0"
+    if packs is not None:
+        packs = list(packs)
+        sql += " AND (pack IS NULL"
+        if packs:
+            sql += f" OR pack IN ({','.join('?' * len(packs))})"
+            params.extend(packs)
+        sql += ")"
+    sql += " ORDER BY is_builtin DESC, category, name"
+    return [_from_row(conn, row) for row in conn.execute(sql, params)]
+
+
+def _new_id() -> str:
+    return f"custom-{uuid.uuid4().hex[:12]}"
+
+
+def create_profile(conn: sqlite3.Connection, data: ProfileData) -> Profile:
+    profile_id = _new_id()
+    profile = Profile(
+        **data.model_dump(exclude={"face_seed"}),
+        id=profile_id,
+        face_seed=data.face_seed or profile_id,
+    )
+    with transaction(conn):
+        _write(conn, profile)
+    return get_profile(conn, profile_id)
+
+
+def duplicate_profile(conn: sqlite3.Connection, profile_id: str, name: str | None = None) -> Profile:
+    """Editable copy of any profile. The copy keeps the face and links to its origin."""
+    original = get_profile(conn, profile_id)
+    copy = original.model_copy(
+        update={
+            "id": _new_id(),
+            "name": name or original.name,
+            "is_builtin": False,
+            "is_retired": False,
+            "source_profile_id": original.id,
+        }
+    )
+    with transaction(conn):
+        _write(conn, copy)
+    return get_profile(conn, copy.id)
+
+
+def update_profile(conn: sqlite3.Connection, profile_id: str, data: ProfileData) -> Profile:
+    current = get_profile(conn, profile_id)
+    if current.is_builtin:
+        raise BuiltinProfileReadOnly(profile_id)
+    updated = current.model_copy(
+        update={**data.model_dump(exclude={"face_seed"}), "face_seed": data.face_seed or current.face_seed}
+    )
+    with transaction(conn):
+        _write(conn, updated)
+    return get_profile(conn, profile_id)
+
+
+def delete_profile(conn: sqlite3.Connection, profile_id: str) -> None:
+    if get_profile(conn, profile_id).is_builtin:
+        raise BuiltinProfileReadOnly(profile_id)
+    with transaction(conn):
+        conn.execute("DELETE FROM profile WHERE id = ?", (profile_id,))

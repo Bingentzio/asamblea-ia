@@ -1,0 +1,48 @@
+# Todos los textos de la interfaz (web y terminal). Para traducir, copiar este
+# fichero con otro código de idioma y traducir los valores, no las claves.
+
+app:
+  name: Asamblea
+  tagline: La app prepara la decisión. Quien decide eres tú.
+  under_construction: En construcción. De momento solo están el catálogo de participantes y la conexión demo.
+
+cli:
+  starting: "Asamblea arrancando en http://{host}:{port}"
+  data_dir: "Datos en {path}"
+  migrations_applied: "Base de datos actualizada: {names}"
+  network_refused: >-
+    Por seguridad, la app solo escucha en esta máquina. Para abrirla desde otro
+    equipo, usa un túnel SSH: ssh -L {port}:localhost:{port} usuario@servidor
+
+categories:
+  development: Desarrollo
+  tech_leadership: Dirección técnica
+  product: Producto
+  risk: Riesgo
+  business: Negocio
+  general: General
+  warehouse: Almacén
+  games: Juegos
+
+packs:
+  warehouse: Paquete almacén
+  games: Paquete juegos
+
+stubbornness:
+  low: Cambia de opinión con facilidad
+  medium: Cambia de opinión con buenos argumentos
+  high: Le cuesta mucho cambiar de opinión
+
+connection_kinds:
+  demo: Demo (respuestas de ejemplo, sin cuenta ni gasto)
+  claude_api: API de Claude
+  openai_api: API de OpenAI
+  claude_code: Claude Code
+
+errors:
+  bad_host: Cabecera Host no permitida.
+  bad_origin: Petición rechazada por proceder de otro origen.
+  missing_request_header: Falta la cabecera de la app en una petición que cambia datos.
+  profile_not_found: No existe esa ficha.
+  connection_not_found: No existe esa conexión.
+  connection_not_available: Este tipo de conexión todavía no está disponible.

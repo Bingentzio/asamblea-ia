@@ -1,0 +1,19 @@
+# Respuestas de ejemplo de la conexión demo, por tarea.
+# No son de ningún modelo: la interfaz las señala siempre como demo.
+# En la fase 2 se adaptan al formato que espera cada paso del motor.
+
+default:
+  - "[Demo] Respuesta de ejemplo. Esta conexión no usa ningún modelo ni tiene coste."
+
+connection_test:
+  - "[Demo] La conexión de demostración funciona. No necesita cuenta ni tiene coste."
+
+initial_report:
+  - "[Demo] Veo la propuesta viable, pero falta comprobar qué pasa si el servicio externo no responde."
+  - "[Demo] Mi principal duda es el coste de mantenerlo dentro de dos años: no hay pruebas que lo cubran."
+  - "[Demo] Desde el punto de vista del usuario, el cambio añade un paso más sin explicar por qué."
+
+statement:
+  - "[Demo] Apoyo lo dicho: el riesgo principal está bien identificado."
+  - "[Demo] Matizo: el riesgo existe, pero se puede acotar con una prueba pequeña antes de decidir."
+  - "[Demo] Rebato: el argumento da por hecho un dato que nadie ha comprobado."
