@@ -64,3 +64,30 @@ def test_what_is_the_same_for_everyone_goes_first(db, convene, scripted):
         role = r.prompt.index("Your role.")
         assert r.prompt[:role] == reports[0].prompt[: reports[0].prompt.index("Your role.")]
         assert r.prompt.index("def send(message):") < role
+
+
+def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
+    """The goal, what a stance means and what the proposal is, per kind of review."""
+    from asamblea.engine import reviews
+
+    seen = {}
+    for review_type in ("validate_decision", "code_review", "propose_changes", "assess_idea"):
+        provider = scripted(None)
+        agenda = [reviews.AgendaItemInput(title="Reintentos", description="Reintentamos tres veces.")]
+        review_id = convene(review_type=review_type, agenda=agenda)
+        ReviewRunner(db, provider).run(review_id)
+        by_task = {}
+        for r in provider.requests:
+            by_task.setdefault(r.task, r)
+        seen[review_type] = by_task
+        assert prompts.REVIEW_GOALS[review_type] in by_task["initial_report"].prompt
+        assert prompts.STANCE_MEANING[review_type] in by_task["initial_report"].prompt
+
+    # Validating a decision: the decision itself is the proposal, no call for it.
+    assert "proposal" not in seen["validate_decision"]
+    for review_type in ("code_review", "propose_changes", "assess_idea"):
+        assert prompts.PROPOSAL_FOCUS[review_type] in seen[review_type]["proposal"].prompt
+    # An idea is never put to a plain yes or no: what is voted is the cheapest test.
+    assert "not a yes or no to the idea" in seen["assess_idea"]["proposal"].prompt
+    assert '"idea"' in seen["assess_idea"]["minutes"].prompt
+    assert '"idea"' not in seen["code_review"]["minutes"].prompt

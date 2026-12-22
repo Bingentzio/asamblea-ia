@@ -282,6 +282,9 @@ textarea { resize: vertical; }
 .convene-footer > .convene-facts { flex: 1 1 260px; display: grid; gap: 8px; }
 .convene-footer > button { flex: none; }
 .field.inline.connection-picker select { max-width: 320px; }
+/* When to choose the kind of review chosen: under the chips, next to the blue of the choice. */
+.type-chooser { display: grid; gap: 10px; }
+.type-hint { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--blue-soft); box-shadow: inset 3px 0 0 var(--blue); max-width: 70ch; }
 
 /* The side column: what is sent, and the latest assemblies. Light, as in the sketch. */
 .side-block { padding: 0 0 18px; border-bottom: 1px solid var(--soft-line); }

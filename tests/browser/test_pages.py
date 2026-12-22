@@ -512,3 +512,14 @@ def test_the_keyboard_keeps_its_place_when_the_screen_is_drawn_again(app_page):
     expect(box).to_be_focused()
     page.keyboard.press("Space")
     expect(box).to_be_checked()
+
+
+def test_each_kind_of_review_says_when_to_choose_it(app_page):
+    page = app_page
+    hint = page.locator("#review-type-hint")
+    expect(hint).to_contain_text("revisar el código")
+    page.get_by_role("button", name="Valorar una idea").click()
+    expect(hint).to_contain_text("algo que aún no existe")
+    expect(page.get_by_placeholder(re.compile(r"reservar libros desde el móvil"))).to_be_visible()
+    page.get_by_role("button", name="Validar una decisión").click()
+    expect(hint).to_contain_text("una decisión que ya has tomado")

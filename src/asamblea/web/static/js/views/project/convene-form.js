@@ -80,22 +80,30 @@ function connectionNote({ state, form }) {
   return h("span", { class: "strong" }, t("ui.project.account", { who: accountName(account.data) }));
 }
 
+/** The four kinds of review, and under them when to choose the one chosen. */
 function typeChooser({ form, setReviewType }) {
   return h(
     "div",
-    { class: "chips", role: "group", "aria-label": t("ui.project.headline") },
-    REVIEW_TYPES.map((type) =>
-      h(
-        "button",
-        {
-          type: "button",
-          class: "chip",
-          "aria-pressed": String(form.review_type === type),
-          onClick: () => setReviewType(type),
-        },
-        t(`review_types.${type}`),
+    { class: "type-chooser" },
+    h(
+      "div",
+      { class: "chips", role: "group", "aria-label": t("ui.project.headline") },
+      REVIEW_TYPES.map((type) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: "chip",
+            title: t(`review_type_hints.${type}`),
+            "aria-pressed": String(form.review_type === type),
+            "aria-describedby": form.review_type === type ? "review-type-hint" : null,
+            onClick: () => setReviewType(type),
+          },
+          t(`review_types.${type}`),
+        ),
       ),
     ),
+    h("p", { id: "review-type-hint", class: "small type-hint" }, t(`review_type_hints.${form.review_type}`)),
   );
 }
 
@@ -103,7 +111,7 @@ function questionField({ form }) {
   const question = h("textarea", {
     rows: 3,
     value: form.question,
-    placeholder: t("ui.project.question_placeholder"),
+    placeholder: t(`ui.project.question_placeholder_${form.review_type}`),
     onInput: (event) => {
       form.question = event.target.value;
     },

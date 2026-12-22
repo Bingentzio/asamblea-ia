@@ -43,6 +43,28 @@ REVIEW_GOALS = {
     ),
 }
 
+# What a stance means in each kind of review, said in the initial report.
+STANCE_MEANING = {
+    "validate_decision": "Your stance is on the decision of each item: support if it holds up, rebut if it "
+    "should not stand, qualify if it holds only with changes.",
+    "code_review": "Your stance is on the code as it is for each item: support if it is fine, rebut if it "
+    "should change, qualify if it needs some changes. Point to the lines.",
+    "propose_changes": "Your stance is on whether to change what each item is about: support a change, "
+    "rebut if it is not worth its cost, qualify if only part of it is. "
+    "Say what each change costs and brings.",
+    "assess_idea": "Your stance is on whether the idea is worth testing, not whether it will work: support, "
+    "rebut or qualify. In your reason say what would have to be true and what you doubt most.",
+}
+
+# What the secretary's first proposal is in each kind of review. To validate a
+# decision there is no such call: the decision itself is the proposal.
+PROPOSAL_FOCUS = {
+    "code_review": "what to do with the code: the changes to make, or that it stays as it is",
+    "propose_changes": "the change to make, with its scope",
+    "assess_idea": "the next step, not a yes or no to the idea: the cheapest test that would check what is "
+    "most doubtful",
+}
+
 STUBBORNNESS = {
     "low": "You change your mind easily when given a reasonable argument.",
     "medium": "You change your mind when given a good argument backed by evidence.",
@@ -327,8 +349,8 @@ def initial_report(state: ReviewState, profile: Profile) -> CompletionRequest:
 {_role(profile)}
 
 Write your initial report. You work alone: you have not seen what the others think.
-For each agenda item (by its number in "item") give your stance on the question (support, \
-qualify or rebut), your reason, its evidence and the risks you see.
+For each agenda item (by its number in "item") give your stance (support, qualify or rebut), \
+your reason, its evidence and the risks you see. {STANCE_MEANING[state.review_type]}
 JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     return CompletionRequest(
         task="initial_report",
@@ -349,7 +371,8 @@ def proposal(state: ReviewState) -> CompletionRequest:
 {_debate(state)}
 
 Draft the first proposal for each agenda item from the initial reports: one short, concrete \
-statement, not a question, that the assembly can amend. Do not add your own opinion.
+statement, not a question, that the assembly can amend and vote on. Here the proposal is \
+{PROPOSAL_FOCUS.get(state.review_type, "what to do")}. Do not add your own opinion.
 JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     return CompletionRequest(
         task="proposal",

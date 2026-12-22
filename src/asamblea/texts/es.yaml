@@ -90,6 +90,13 @@ review_types:
   propose_changes: Proponer cambios
   assess_idea: Valorar una idea
 
+# When to choose each kind of review: shown under the choice when convening.
+review_type_hints:
+  validate_decision: "Para una decisión que ya has tomado. Escribes la decisión en cada punto y los ponentes dicen si se sostiene, qué podría hacerla fallar y cómo la enmendarían."
+  code_review: "Para revisar el código de las carpetas del proyecto tal como está. Buscan fallos, riesgos y qué cambiarían, citando el código."
+  propose_changes: "Para buscar mejoras o actualizaciones de algo que ya existe. Proponen cambios y comparan lo que cuestan con lo que aportan."
+  assess_idea: "Para algo que aún no existe. No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo."
+
 stances:
   support: Apoya
   qualify: Matiza
@@ -231,7 +238,10 @@ ui:
     edit: Editar proyecto
     headline: ¿Qué llevas a la asamblea?
     question_label: Cuéntalo como a un compañero
-    question_placeholder: Por ejemplo, ¿está bien resuelto el envío de recordatorios? ¿Qué cambiarías?
+    question_placeholder_validate_decision: Por ejemplo, decidimos reintentar el envío tres veces y avisar al socio después. ¿Aguanta?
+    question_placeholder_code_review: Por ejemplo, ¿está bien resuelto el envío de recordatorios? ¿Qué cambiarías?
+    question_placeholder_propose_changes: Por ejemplo, ¿qué cambiarías en los recordatorios para que lleguen a más socios?
+    question_placeholder_assess_idea: Por ejemplo, ¿y si los socios pudieran reservar libros desde el móvil?
     agenda: Orden del día
     add_item: + Añadir punto
     remove_item: Quitar
