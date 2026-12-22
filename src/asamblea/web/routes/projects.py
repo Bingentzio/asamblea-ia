@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, StringConstraints
 
 from asamblea.engine import reviews, workspaces
@@ -77,27 +77,22 @@ class ContextFile(BaseModel):
     size: int
 
 
-class ContextPreview(BaseModel):
-    included: list[ContextFile]
-    left_out: list[str]
-    # How much text the participants can read; what does not fit is left out.
+class ProjectFiles(BaseModel):
+    # Every readable file of the project's folders, in the order they are sent.
+    files: list[ContextFile]
+    # How much text the participants can read; the ticked files that do not fit are left out.
     budget: int = MAX_CONTEXT_CHARS
 
 
-@router.get("/projects/{project_id}/context")
-def context_preview(
-    db: Db, project_id: int, excluded: Annotated[list[str], Query()] = []  # noqa: B006
-) -> ContextPreview:
-    """What would be sent and what does not fit, once the unticked files are left out."""
+@router.get("/projects/{project_id}/files")
+def project_files(db: Db, project_id: int) -> ProjectFiles:
+    """What could be sent. The page ticks and unticks; the convocation says which."""
     get_project(db, project_id)
     try:
-        selection = reviews.context_preview(db, project_id, excluded)
+        files = reviews.context_files(db, project_id)
     except NotADirectoryError as error:
         raise _invalid(error) from None
-    return ContextPreview(
-        included=[ContextFile(path=f.path, size=len(f.content)) for f in selection.included],
-        left_out=selection.left_out,
-    )
+    return ProjectFiles(files=[ContextFile(path=f.path, size=len(f.content)) for f in files])
 
 
 @router.get("/projects/{project_id}/reviews")

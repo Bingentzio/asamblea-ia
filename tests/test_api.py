@@ -85,13 +85,16 @@ def test_project_with_a_missing_folder_is_rejected(client, sample, tmp_path):
     assert "no-existe" in response.json()["detail"]
 
 
-def test_context_preview_leaves_out_unticked_files(client, sample):
+def test_project_files_are_listed_and_only_the_ticked_ones_are_sent(client, sample):
     _, project = sample
-    url = f"/api/projects/{project['id']}/context"
-    every = [f["path"] for f in client.get(url).json()["included"]]
-    assert every
-    fewer = client.get(url, params={"excluded": every[0]}).json()
-    assert every[0] not in [f["path"] for f in fewer["included"]]
+    listing = client.get(f"/api/projects/{project['id']}/files").json()
+    paths = [f["path"] for f in listing["files"]]
+    assert paths == ["DECISIONS.md", "notifications.py"]
+    assert all(f["size"] > 0 for f in listing["files"]) and listing["budget"] > 0
+    view = convene(client, project, included_paths=["notifications.py"]).json()
+    client.app.state.jobs.wait(view["id"], timeout=30)
+    log = client.get(f"/api/reviews/{view['id']}/log.jsonl").text
+    assert "notifications.py" in log and "# Decisiones de la biblioteca" not in log
 
 
 # --- convening -----------------------------------------------------------------------

@@ -224,11 +224,23 @@ ui:
     no_speakers: Todavía no has elegido ponentes.
     speakers_hint: "Recomendado: de {min} a {max}. Como mucho, {limit}."
     send_title: Se les va a enviar
-    send_explained: Los participantes leen estos ficheros de las carpetas del proyecto. Desmarca lo que no venga a cuento para esta pregunta.
+    send_explained: Los participantes leen los ficheros que marques. Una carpeta marca o desmarca todo lo que tiene dentro.
+    too_big: "Las carpetas tienen {count} ficheros ({size}), más de los {budget} que caben. Marca las carpetas o los ficheros que vengan a cuento."
+    file_search: Buscar un fichero
+    files_count: "{selected} de {total} ficheros"
+    folder_count: "{selected}/{total}"
+    whole_folder: "Toda la carpeta {name}"
+    select_all: Todo
+    select_none: Nada
+    files_found: "{count} encontrados"
+    select_found: Marcarlos
+    unselect_found: Desmarcarlos
+    no_files_found: Ningún fichero tiene ese nombre.
+    more_found: "Y {count} más: afina la búsqueda."
     budget: "{used} de unos {budget} que caben"
     read_only: Solo se leen. Tus ficheros no se tocan.
     no_folders: El proyecto no tiene carpetas. Añádelas en «Editar proyecto».
-    left_out: "No caben y no se envían: {files}"
+    left_out: "No caben y no se envían {count}: {files}. Desmarca alguno."
     options: Opciones
     options_summary: "Opciones: {rounds} rondas, {limit}"
     no_limit_summary: sin tope de llamadas

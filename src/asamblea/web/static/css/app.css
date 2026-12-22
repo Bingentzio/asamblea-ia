@@ -93,7 +93,7 @@ main:focus, main:focus-visible { outline: none; }   /* focused by the router, fo
 main { padding: 22px clamp(16px, 3vw, 40px) 28px; max-width: 1280px; width: 100%; margin: 0 auto; outline: none; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .columns.tight { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px; margin-bottom: 20px; }
-.side { display: grid; gap: 22px; }
+.side { display: grid; gap: 22px; min-width: 0; }   /* never wider than its column */
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .actions.column { flex-direction: column; align-items: stretch; }
@@ -136,7 +136,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .link { border: none; background: none; color: var(--blue); padding: 6px 8px; min-height: 44px; font-weight: 700; }
 .link:hover { text-decoration: underline; }
 
-input[type="text"], input[type="number"], textarea, select {
+input[type="text"], input[type="number"], input[type="search"], textarea, select {
   font: inherit; color: var(--ink); background: var(--surface); width: 100%;
   border: 2px solid var(--soft-line); border-radius: 12px; padding: 10px 12px; min-height: 44px;
 }
@@ -227,10 +227,27 @@ textarea { resize: vertical; }
 /* The side column: what is sent, and the latest assemblies. Light, as in the sketch. */
 .side-block { padding: 0 0 18px; border-bottom: 1px solid var(--soft-line); }
 .side-block h2 { margin-bottom: .4em; }
-.files { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; max-height: 340px; overflow: auto; }
-.files label.check { justify-content: space-between; }
+/* The files as a tree: a folder ticks everything inside; its name opens it. */
+.files-toolbar { display: grid; gap: 6px; margin-bottom: 8px; }
+.files-toolbar .link, .tree-box .link { min-height: 32px; padding: 2px 6px; }
+.tree-box { max-height: 360px; overflow: hidden auto; border: 2px solid var(--soft-line); border-radius: 12px; padding: 6px; background: var(--surface); }
+.tree { list-style: none; margin: 0; padding: 0; }
+.tree ul { list-style: none; margin: 0 0 0 8px; padding: 0 0 0 12px; border-left: 1px dashed var(--soft-line); }
+.tree-row { display: flex; align-items: center; gap: 8px; min-height: 34px; min-width: 0; cursor: pointer; }
+/* Long names are cut with an ellipsis; the whole path shows on hover. */
+.tree-row .grow-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-row input { width: 18px; height: 18px; accent-color: var(--blue); flex: none; }
+.tree-row > .small { flex: none; white-space: nowrap; }
+.tree .file .mono { font-size: .84rem; }
+.tree.flat .mono { font-size: .78rem; }
+.folder-name { flex: 1; min-width: 0; min-height: 32px; padding: 2px 4px; border: none; background: none; border-radius: 8px;
+  justify-content: flex-start; gap: 6px; font-weight: 700; color: var(--ink); text-align: left; }
+.folder-name:hover { background: var(--surface-2); }
+.caret { display: inline-block; width: 12px; transition: transform .15s; }
+.caret.open { transform: rotate(90deg); }
 .budget { display: grid; gap: 4px; margin: 10px 0 6px; }
 .budget .segment { background: var(--blue); }
+.budget.over .segment { background: var(--rebut); }
 .review-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .review-list a { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--soft-line); color: var(--ink); text-decoration: none; }
 .review-list a:hover { text-decoration: underline; }

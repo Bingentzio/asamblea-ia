@@ -1,8 +1,8 @@
 // Project screen. One main action: "¿Qué llevas a la asamblea?" (convene).
 //
 // The form lives in `form`. Each change asks the server for a new estimate
-// (calls, missing viewpoints) and, if files were ticked or unticked, for what
-// will be sent. Then the screen is drawn again.
+// (calls, tokens, missing viewpoints); then the screen is drawn again. The files
+// are listed once, and the page keeps which ones are ticked.
 import { api } from "../../api.js";
 import { h } from "../../dom.js";
 import { app, reloadProjects } from "../../main.js";
@@ -11,7 +11,8 @@ import { t } from "../../texts.js";
 import { openPicker } from "../picker.js";
 import { openProjectDialog } from "../project-dialog.js";
 import { conveneForm } from "./convene-form.js";
-import { contextBlock, recentReviews } from "./side.js";
+import { buildTree, filesBlock, firstChoice, fitting } from "./files.js";
+import { recentReviews } from "./side.js";
 
 // Sensible first choice of speakers per review type; the person changes it at will.
 const DEFAULT_SPEAKERS = {
@@ -29,7 +30,14 @@ export function showProject(main, projectId) {
     reviews: [],
     connections: [],
     account: null, // Who is signed in on the chosen connection: { loading | data | error }.
-    context: { included: [], left_out: [] }, // What would be sent now.
+    files: [], // Every file that could be sent: { path, size }.
+    tree: buildTree([]),
+    budget: 0, // Characters that fit.
+    filesError: null,
+    folderOpen: new Map(), // Folders the person opened or closed.
+    fileQuery: "",
+    filesScroll: 0,
+    refocusSearch: false,
     preview: null, // Estimated calls and missing viewpoints.
     error: null,
     sending: false,
@@ -45,7 +53,7 @@ export function showProject(main, projectId) {
     pause_between_rounds: true,
     max_calls: "",
     connection_id: null,
-    excluded: new Set(), // Files the person unticked.
+    selected: new Set(), // Paths of the files ticked.
   };
 
   // What the pieces of the screen may read and do.
@@ -92,7 +100,7 @@ export function showProject(main, projectId) {
       }
       loadAccount();
       if (!state.speakersTouched) pickDefaultSpeakers();
-      await refreshContext();
+      await loadFiles();
       await refreshPreview();
     } catch (error) {
       state.error = error;
@@ -105,12 +113,13 @@ export function showProject(main, projectId) {
     form.speaker_ids = DEFAULT_SPEAKERS[form.review_type].filter((id) => available.has(id));
   }
 
-  async function refreshContext() {
-    const query = new URLSearchParams([...form.excluded].map((path) => ["excluded", path]));
+  async function loadFiles() {
     try {
-      state.context = await api.get(`/api/projects/${projectId}/context?${query}`);
+      const { files, budget } = await api.get(`/api/projects/${projectId}/files`);
+      Object.assign(state, { files, budget, tree: buildTree(files), filesError: null });
+      form.selected = firstChoice(files, budget);
     } catch (error) {
-      state.context = { included: [], left_out: [], error };
+      Object.assign(state, { files: [], tree: buildTree([]), filesError: error });
     }
   }
 
@@ -119,7 +128,7 @@ export function showProject(main, projectId) {
       review_type: form.review_type,
       speaker_ids: form.speaker_ids,
       rounds: form.rounds,
-      context_chars: state.context.included.reduce((sum, file) => sum + file.size, 0),
+      context_chars: fitting(state.files, form.selected, state.budget).used,
       connection_id: form.connection_id,
     });
   }
@@ -145,9 +154,8 @@ export function showProject(main, projectId) {
   }
 
   /** After any change to the form. A failed estimate shows as one error, not one per change. */
-  async function changed({ context = false } = {}) {
+  async function changed() {
     try {
-      if (context) await refreshContext();
       await refreshPreview();
       state.error = null;
     } catch (error) {
@@ -195,7 +203,8 @@ export function showProject(main, projectId) {
       rounds: form.rounds,
       pause_between_rounds: form.pause_between_rounds,
       max_calls: maxCalls > 0 ? maxCalls : null,
-      excluded_paths: [...form.excluded],
+      // In the order they are listed, which is the order they are sent in.
+      included_paths: state.files.filter((f) => form.selected.has(f.path)).map((f) => f.path),
     };
   }
 
@@ -236,8 +245,21 @@ export function showProject(main, projectId) {
         "div",
         { class: "columns" },
         conveneForm(ctx),
-        h("aside", { class: "side" }, contextBlock(ctx), recentReviews(state.reviews)),
+        h("aside", { class: "side" }, filesBlock(ctx), recentReviews(state.reviews)),
       ),
     );
+    keepFilesPlace();
+  }
+
+  /** A redraw replaces the file list: keep its scroll, and the search box focused while typing. */
+  function keepFilesPlace() {
+    const box = main.querySelector(".tree-box");
+    if (box) box.scrollTop = state.filesScroll;
+    if (state.refocusSearch) {
+      state.refocusSearch = false;
+      const search = main.querySelector("#file-search");
+      search?.focus();
+      search?.setSelectionRange(search.value.length, search.value.length);
+    }
   }
 }

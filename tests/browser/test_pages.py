@@ -278,3 +278,55 @@ def test_a_long_proposal_is_trimmed_until_asked(app_page, server):
     card.get_by_role("button", name="Leer la propuesta entera").click()
     expect(card).not_to_have_class(re.compile(r"\btrimmed\b"))
     expect(card.get_by_role("button", name="Leer menos")).to_be_visible()
+
+
+def test_choosing_files_in_a_folder_that_does_not_fit(app_page, server, tmp_path):
+    """A large repository: nothing ticked at first; folders, search, Todo and Nada."""
+    page = app_page
+    repo = tmp_path / "repo"
+    (repo / "app" / "api").mkdir(parents=True)
+    (repo / "app" / "web").mkdir(parents=True)
+    (repo / "docs").mkdir()
+    for path in ("app/api/orders.py", "app/api/users.py", "app/web/views.py", "docs/guide.md"):
+        (repo / path).write_text(f"# {path}\n" + "x = 1\n" * 8_000, encoding="utf-8")  # 48 KB each
+    created = page.request.post(
+        f"{server.url}/api/workspaces/1/projects",
+        data={"name": "Grande", "folders": [str(repo)]},
+        headers=WRITE,
+    ).json()
+    page.goto(f"{server.url}/#/proyecto/{created['id']}")
+
+    expect(page.get_by_text(re.compile(r"Las carpetas tienen 4 ficheros"))).to_be_visible()
+    expect(page.get_by_text("0 de 4 ficheros")).to_be_visible()
+
+    # A folder ticks what it holds; the folder above it is then half ticked.
+    # (With so few files every folder starts open.)
+    page.get_by_label("Toda la carpeta app/api").check()
+    expect(page.get_by_text("2 de 4 ficheros")).to_be_visible()
+    assert page.get_by_label("Toda la carpeta app", exact=True).evaluate("box => box.indeterminate")
+
+    # The search finds files anywhere and keeps the box focused while typing.
+    search = page.get_by_placeholder("Buscar un fichero")
+    search.fill("gui")
+    page.keyboard.type("de")
+    expect(search).to_have_value("guide")
+    expect(search).to_be_focused()
+    page.get_by_role("button", name="Marcarlos", exact=True).click()
+    expect(page.get_by_text("3 de 4 ficheros")).to_be_visible()
+    expect(page.get_by_text(re.compile(r"No caben y no se envían 1"))).to_be_visible()
+
+    search.fill("")
+    page.get_by_role("button", name="Todo", exact=True).click()
+    expect(page.get_by_text("4 de 4 ficheros")).to_be_visible()
+    page.get_by_role("button", name="Nada", exact=True).click()
+    expect(page.get_by_text("0 de 4 ficheros")).to_be_visible()
+
+    # Only what is ticked is sent.
+    page.get_by_label("Toda la carpeta docs").check()
+    page.get_by_placeholder("Por ejemplo").fill("¿Está clara la guía?")
+    page.get_by_role("button", name="Convocar la asamblea").click()
+    expect(page).to_have_url(re.compile(r"#/revision/\d+$"))
+    review_id = int(page.url.rsplit("/", 1)[1])
+    with server.db() as conn:
+        paths = [r[0] for r in conn.execute("SELECT path FROM review_file WHERE review_id = ?", (review_id,))]
+    assert paths == ["docs/guide.md"]

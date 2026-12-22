@@ -68,8 +68,8 @@ class ConveneRequest(BaseModel):
     rounds: int = DEFAULT_ROUNDS
     pause_between_rounds: bool = True
     max_calls: int | None = None
-    # Files the person unticked before launching.
-    excluded_paths: list[str] = []
+    # Files the person ticked before launching; None sends every file (as many as fit).
+    included_paths: list[str] | None = None
     language: str = "es"
 
 
@@ -85,11 +85,18 @@ def context_files(conn: sqlite3.Connection, project_id: int) -> list[SourceFile]
 
 
 def context_preview(
-    conn: sqlite3.Connection, project_id: int, excluded_paths: Iterable[str] = ()
+    conn: sqlite3.Connection, project_id: int, included_paths: Iterable[str] | None = None
 ) -> ContextSelection:
-    """What will be sent and what does not fit, once the unticked files are removed."""
-    excluded = set(excluded_paths)
-    return fit_to_budget([f for f in context_files(conn, project_id) if f.path not in excluded])
+    """What will be sent and what does not fit, of the files ticked (all, with None).
+
+    Only the ticked paths travel: in a large repository the person may tick a few
+    out of thousands.
+    """
+    files = context_files(conn, project_id)
+    if included_paths is not None:
+        wanted = set(included_paths)
+        files = [f for f in files if f.path in wanted]
+    return fit_to_budget(files)
 
 
 def needs_proposal_call(review_type: str) -> bool:
@@ -198,7 +205,7 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
         raise ConveneError("profile_missing", str(error)) from None
     try:
         # Only what is sent is stored: prompts and citation checks use exactly this.
-        context = context_preview(conn, project.id, request.excluded_paths)
+        context = context_preview(conn, project.id, request.included_paths)
     except NotADirectoryError as error:
         raise ConveneError("folder_missing", str(error)) from None
     commits = {
