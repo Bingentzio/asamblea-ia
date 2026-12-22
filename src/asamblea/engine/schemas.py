@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Literal, TypeVar
+from typing import Annotated, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
 Stance = Literal["support", "qualify", "rebut"]
 Basis = Literal["code", "document", "person", "general_knowledge", "assumption"]
@@ -21,6 +21,30 @@ Confidence = Literal["low", "medium", "high"]
 
 class _Answer(BaseModel):
     model_config = ConfigDict(extra="ignore")
+
+
+def _amendment_ids(value: object) -> object:
+    """Keep only the amendment numbers.
+
+    Models sometimes copy the whole line from the prompt, such as
+    "Amendment 11 on item 3 by qa", instead of 11. The first number is the
+    amendment's; anything without a number is dropped. Unknown ids are
+    ignored later by the engine.
+    """
+    if not isinstance(value, list):
+        return value
+    ids = []
+    for entry in value:
+        if isinstance(entry, bool):
+            continue
+        if isinstance(entry, int):
+            ids.append(entry)
+        elif isinstance(entry, str) and (number := re.search(r"\d+", entry)):
+            ids.append(int(number.group()))
+    return ids
+
+
+AmendmentIds = Annotated[list[int], BeforeValidator(_amendment_ids)]
 
 
 class Evidence(_Answer):
@@ -75,7 +99,7 @@ class StatementItem(_Answer):
     reason: str
     evidence: list[Evidence] = []
     amendment: AmendmentInput | None = None
-    objects_to_amendments: list[int] = []
+    objects_to_amendments: AmendmentIds = []
     changed_position: bool = False
     convinced_by: str | None = None
     vote: VoteInput | None = None

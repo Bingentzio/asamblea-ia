@@ -223,7 +223,10 @@ def _proposals(state: ReviewState) -> str:
         lines.append(f"- Item {item.id}: {state.proposals.get(item.id, '(none yet)')}")
     pending = [a for a in state.amendments if a.status == "pending"]
     if pending:
-        lines.append("Pending amendments (object to them in objects_to_amendments if you disagree):")
+        lines.append(
+            "Pending amendments (if you disagree with one, put its number in objects_to_amendments, "
+            "for example [12]):"
+        )
         for a in pending:
             lines.append(
                 f'- Amendment {a.id} on item {a.agenda_item_id} by {a.proposer_id}: '
