@@ -52,6 +52,8 @@ def test_a_participant_shows_their_card(app_page):
     edurne = app_page.locator(".people .participant", has_text="Edurne")
     expect(edurne).to_contain_text("Seguridad")
     card = app_page.locator("#participant-card")
+    # In sight first: scrolling closes the card, and a person only points at what they see.
+    edurne.scroll_into_view_if_needed()
     height = app_page.evaluate("document.documentElement.scrollHeight")
     edurne.hover()
     expect(card).to_be_visible()
@@ -382,3 +384,16 @@ def test_with_claude_code_what_does_not_fit_is_opened_on_request(app_page, serve
     page.get_by_label("Código enviado entero (KB)").fill("200")
     page.get_by_label("Código enviado entero (KB)").blur()
     expect(page.get_by_text(re.compile(r"No caben enteros"))).to_have_count(0)
+
+
+def test_many_reviews_keep_the_project_screen_short(app_page, server):
+    page = app_page
+    for n in range(7):
+        convene_by_api(page, server, question=f"Pregunta {n}")
+    page.reload()
+    rows = page.locator(".review-list li")
+    expect(rows).to_have_count(5)
+    page.get_by_role("button", name="Ver las 7").click()
+    expect(rows).to_have_count(7)
+    page.get_by_role("button", name="Ver solo las últimas").click()
+    expect(rows).to_have_count(5)

@@ -205,6 +205,8 @@ ui:
     skip: Ir al contenido
     invalid_data: "Revisa los datos: falta algo o no es válido."
     demo_note: "Conexión demo: respuestas de ejemplo, sin cuenta ni gasto."
+    # Language for dates and numbers shown in the page.
+    locale: es
   menu:
     label: Principal
     workspace: "Espacio: {name}"
@@ -274,6 +276,9 @@ ui:
     missing_viewpoints: "Nadie va a mirar: {labels}."
     add_someone: Convocar a alguien
     recent: Últimas asambleas
+    all_reviews: "Ver las {count}"
+    fewer_reviews: Ver solo las últimas
+    review_search: Buscar una asamblea
     no_reviews: Todavía no hay ninguna asamblea en este proyecto.
     write_question: Escribe qué llevas a la asamblea.
   connections:

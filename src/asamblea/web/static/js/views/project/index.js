@@ -44,6 +44,7 @@ export function showProject(main, projectId) {
     sending: false,
     optionsOpen: false,
     speakersTouched: false, // Once the person picks speakers, the defaults no longer apply.
+    allReviews: false, // Every review listed, not only the latest.
   };
   const form = {
     review_type: "code_review",
@@ -252,7 +253,7 @@ export function showProject(main, projectId) {
         "div",
         { class: "columns" },
         conveneForm(ctx),
-        h("aside", { class: "side" }, filesBlock(ctx), recentReviews(state.reviews)),
+        h("aside", { class: "side" }, filesBlock(ctx), recentReviews(ctx)),
       ),
     );
     keepFilesPlace();

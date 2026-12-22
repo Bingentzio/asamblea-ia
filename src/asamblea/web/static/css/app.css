@@ -215,8 +215,8 @@ textarea { resize: vertical; }
 .agenda ol { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
 .agenda li { display: flex; gap: 10px; align-items: flex-start; }
 .agenda .number { font-weight: 800; padding-top: 10px; min-width: 1.4em; }
-.people { list-style: none; padding: 0; margin: 10px 0 6px; display: flex; gap: 16px; flex-wrap: wrap; }
-.people li { display: grid; justify-items: center; gap: 4px; width: 96px; text-align: center; font-size: .85rem; font-weight: 400; }
+.people { list-style: none; padding: 0; margin: 10px 0 6px; display: flex; gap: 12px; flex-wrap: wrap; }
+.people li { display: grid; justify-items: center; gap: 4px; width: 88px; text-align: center; font-size: .85rem; font-weight: 400; }
 .options summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
 .options-body { display: grid; gap: 12px; padding: 8px 0 0; }
 .convene-footer { flex-wrap: nowrap; gap: 20px; }
@@ -248,9 +248,12 @@ textarea { resize: vertical; }
 .budget { display: grid; gap: 4px; margin: 10px 0 6px; }
 .budget .segment { background: var(--blue); }
 .budget.over .segment { background: var(--rebut); }
-.review-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.review-list a { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--soft-line); color: var(--ink); text-decoration: none; }
-.review-list a:hover { text-decoration: underline; }
+/* Latest reviews: one line each; the full list scrolls inside its own box. */
+.review-list { list-style: none; padding: 0; margin: 0; display: grid; }
+.review-list.scroll { max-height: 420px; overflow: hidden auto; padding-right: 4px; }
+.review-list a { display: grid; gap: 1px; padding: 7px 0; border-bottom: 1px solid var(--soft-line); color: var(--ink); text-decoration: none; min-width: 0; }
+.review-list a:hover .question { text-decoration: underline; }
+.review-list .question { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Connections: one card each; the sign-in command ready to copy. */
 .connection-list { display: grid; gap: 18px; }
@@ -570,6 +573,9 @@ table.ballot tbody th { font-weight: 700; }
   .columns, .columns.tight { grid-template-columns: 1fr; }
   .main-card { padding: 18px; }
   .convene-footer { flex-wrap: wrap; }
+  .people { gap: 10px; }
+  .people li { width: 72px; }
+  .chip { min-height: 36px; padding: 4px 12px; }
 
   .phases { flex-wrap: wrap; }
   .phases li { flex: 1 1 40%; }
