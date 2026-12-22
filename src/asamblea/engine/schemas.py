@@ -149,7 +149,6 @@ class MinutesDraft(_Answer):
     dissents: list[Dissent] = []
     tasks: list[TaskInput] = []
     assumptions_to_check: list[str] = []
-    final_proposal: str = ""
     # Only when assessing an idea.
     idea: IdeaAssessment | None = None
 

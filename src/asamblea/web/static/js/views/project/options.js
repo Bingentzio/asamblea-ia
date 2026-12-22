@@ -104,7 +104,7 @@ export function options({ state, form, redraw, changed }) {
         { class: "field inline" },
         h("span", {}, t("ui.project.budget_option")),
         budget,
-        h("small", { class: "muted" }, t("ui.project.budget_hint", { kb: Math.round(state.budget / 1000) })),
+        h("small", { class: "muted" }, t("ui.project.budget_hint", { kb: Math.round(state.defaultBudget / 1000) })),
       ),
       quickMode,
     ),

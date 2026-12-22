@@ -11,10 +11,10 @@ from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 
 from asamblea.engine import minutes, profiles, reviews, tags
-from asamblea.engine.connections import get_connection
+from asamblea.engine.connections import kind_of
 from asamblea.engine.export import export_call_log
 from asamblea.texts import text
-from asamblea.web.deps import Db, Jobs, conflict, not_found
+from asamblea.web.deps import ArchiveInput, Db, Jobs, conflict, not_found
 from asamblea.web.jobs import ReviewBusy
 from asamblea.web.views import ReviewView, load_view
 
@@ -74,12 +74,7 @@ def preview(db: Db, data: PreviewInput) -> Preview:
             continue
     labels = {t.slug: t.label for t in tags.list_tags(db)}
     calls = reviews.estimate_calls(len(found), data.rounds, data.review_type)
-    kind = "demo"
-    if data.connection_id is not None:
-        try:
-            kind = get_connection(db, data.connection_id).kind
-        except LookupError:
-            pass
+    kind = kind_of(db, data.connection_id) or "demo"
     return Preview(
         estimated_calls=calls,
         estimated_tokens=reviews.estimate_tokens(
@@ -195,10 +190,6 @@ def adjourn(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
 
 
 # --- archiving and deleting -------------------------------------------------------------------
-
-
-class ArchiveInput(BaseModel):
-    archived: bool = True
 
 
 @router.post("/reviews/{review_id}/archive")

@@ -486,3 +486,14 @@ def test_the_theme_is_chosen_in_the_menu_and_kept(app_page):
     expect(html).to_have_attribute("data-theme", "light")
     page.emulate_media(color_scheme="dark")
     expect(html).to_have_attribute("data-theme", "dark")
+
+
+def test_editing_the_project_keeps_the_files_ticked(app_page):
+    page = app_page
+    box = page.get_by_role("checkbox", name="notifications.py")
+    box.uncheck()
+    page.get_by_role("button", name="Editar proyecto").click()
+    page.get_by_role("button", name="Guardar").click()
+    expect(page.locator("dialog")).to_have_count(0)
+    expect(page.get_by_role("checkbox", name="DECISIONS.md")).to_be_checked()
+    expect(box).not_to_be_checked()

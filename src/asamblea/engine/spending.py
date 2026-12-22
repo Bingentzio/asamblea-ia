@@ -23,12 +23,14 @@ class Spending(BaseModel):
     cost: float | None
     # From the first call to the last, in whole minutes; pauses included.
     minutes: int
+    # Every answer came from the demo (and there was at least one).
+    is_demo: bool = False
 
 
 def review_spending(conn: sqlite3.Connection, review_id: int) -> Spending:
     row = conn.execute(
         "SELECT COUNT(*) AS calls, COALESCE(SUM(input_tokens), 0) AS input_tokens,"
-        " COALESCE(SUM(output_tokens), 0) AS output_tokens, SUM(cost) AS cost,"
+        " COALESCE(SUM(output_tokens), 0) AS output_tokens, SUM(cost) AS cost, SUM(is_demo) AS demo,"
         " MIN(created_at) AS first, MAX(created_at) AS last FROM call_log WHERE review_id = ?",
         (review_id,),
     ).fetchone()
@@ -51,4 +53,5 @@ def review_spending(conn: sqlite3.Connection, review_id: int) -> Spending:
         models=models,
         cost=row["cost"],
         minutes=minutes,
+        is_demo=bool(row["calls"]) and row["demo"] == row["calls"],
     )

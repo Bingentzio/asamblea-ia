@@ -11,7 +11,8 @@ from asamblea.engine import reviews, workspaces
 from asamblea.engine.connections import list_connections
 from asamblea.engine.context import MAX_CONTEXT_BUDGET, MAX_CONTEXT_CHARS, MIN_CONTEXT_BUDGET
 from asamblea.texts import text
-from asamblea.web.deps import Db, Jobs, conflict, not_found
+from asamblea.web.deps import ArchiveInput, Db, Jobs, conflict, not_found
+from asamblea.web.jobs import ReviewBusy
 
 router = APIRouter(prefix="/api")
 
@@ -105,10 +106,6 @@ def list_reviews(db: Db, project_id: int) -> list[reviews.ReviewSummary]:
 # --- archiving and deleting -------------------------------------------------------------------
 
 
-class ArchiveInput(BaseModel):
-    archived: bool = True
-
-
 class DeleteInput(BaseModel):
     # The project's name, typed by the person to confirm.
     name: str
@@ -124,9 +121,12 @@ def archive_project(db: Db, project_id: int, data: ArchiveInput) -> workspaces.P
 def delete_project(db: Db, jobs: Jobs, project_id: int, data: DeleteInput) -> None:
     """Delete the project and everything in the app about it. Its folders are not touched."""
     get_project(db, project_id)
-    if any(jobs.is_running(r.id) for r in reviews.list_reviews(db, project_id)):
-        raise conflict("errors.project_has_running_review")
+    ids = [r["id"] for r in db.execute("SELECT id FROM review WHERE project_id = ?", (project_id,))]
     try:
-        workspaces.delete_project(db, project_id, data.name)
+        # None of its reviews may start while the project goes.
+        with jobs.idle(*ids):
+            workspaces.delete_project(db, project_id, data.name)
+    except ReviewBusy:
+        raise conflict("errors.project_has_running_review") from None
     except workspaces.ProjectNameMismatch:
         raise HTTPException(422, detail=text("errors.project_name_mismatch")) from None

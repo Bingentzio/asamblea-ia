@@ -4,7 +4,7 @@
 // is). A search finds files anywhere; "Todo" and "Nada" tick or untick them all.
 // The page keeps the choice; only the ticked paths travel when convening, so a
 // few files out of thousands is a short list. The files are never touched.
-import { errorBox } from "../../components.js";
+import { errorBox, linkButton } from "../../components.js";
 import { h } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { t } from "../../texts.js";
@@ -251,8 +251,4 @@ function setMany(ctx, files, ticked) {
   ctx.changed();
 }
 
-function linkButton(label, onClick) {
-  return h("button", { type: "button", class: "link", onClick }, label);
-}
-
-const kb = (chars) => `${Math.max(1, Math.round(chars / 1000))} KB`;
+const kb = (chars) => t("ui.common.kb", { n: Math.max(1, Math.round(chars / 1000)) });

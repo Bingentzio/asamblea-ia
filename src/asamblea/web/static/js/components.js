@@ -138,3 +138,8 @@ export function errorBox(error, onRetry) {
     onRetry ? h("button", { type: "button", class: "link", onClick: onRetry }, t("ui.common.retry")) : null,
   );
 }
+
+/** A button that looks like a link: for small actions beside a heading. */
+export function linkButton(label, onClick) {
+  return h("button", { type: "button", class: "link", onClick }, label);
+}

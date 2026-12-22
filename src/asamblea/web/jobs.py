@@ -87,14 +87,15 @@ class ReviewJobs:
             self.broker.publish({"type": "stopped", "review_id": review_id, "status": status})
 
     @contextmanager
-    def idle(self, review_id: int) -> Iterator[None]:
-        """Hold the review still: it is not running and cannot start until the block ends.
+    def idle(self, *review_ids: int) -> Iterator[None]:
+        """Hold these reviews still: none is running and none can start until the block ends.
 
-        Raises ReviewBusy if it is running now.
+        Raises ReviewBusy if one of them is running now.
         """
         with self._lock:
-            if self.is_running(review_id):
-                raise ReviewBusy(review_id)
+            for review_id in review_ids:
+                if self.is_running(review_id):
+                    raise ReviewBusy(review_id)
             yield
 
     def wait(self, review_id: int, timeout: float | None = None) -> None:

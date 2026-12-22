@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
+from pydantic import BaseModel
 
 from asamblea.texts import text
 from asamblea.web.jobs import ReviewJobs
@@ -37,3 +38,9 @@ def not_found(key: str = "errors.not_found") -> HTTPException:
 
 def conflict(key: str, **values: object) -> HTTPException:
     return HTTPException(status_code=409, detail=text(key, **values))
+
+
+class ArchiveInput(BaseModel):
+    """Archive (hide from the lists) or bring back; used for projects and reviews."""
+
+    archived: bool = True

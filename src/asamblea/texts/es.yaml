@@ -210,6 +210,7 @@ ui:
     demo_note: "Conexión demo: respuestas de ejemplo, sin cuenta ni gasto."
     # Language for dates and numbers shown in the page.
     locale: es
+    kb: "{n} KB"
   menu:
     theme: Aspecto
     theme_auto: Auto

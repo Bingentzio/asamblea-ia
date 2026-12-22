@@ -15,7 +15,7 @@ import fnmatch
 import hashlib
 import os
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 MAX_FILE_BYTES = 200_000
@@ -146,7 +146,7 @@ class ContextSelection:
     # Paths not sent at all.
     left_out: list[str]
     # Not sent whole, but in the working folder for speakers who can open files.
-    on_request: list[SourceFile] = ()
+    on_request: list[SourceFile] = field(default_factory=list)
 
 
 def fit_to_budget(

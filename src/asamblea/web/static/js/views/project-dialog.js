@@ -51,8 +51,6 @@ export function openProjectDialog(project, onSaved) {
   const field = (label, input, hint) =>
     h("label", { class: "field" }, h("span", {}, label), input, hint ? h("small", { class: "muted" }, hint) : null);
 
-  // The dialog, for the pieces built inside it before it exists.
-  const dialog_ = () => dialog;
   const dialog = h(
     "dialog",
     { class: "dialog" },
@@ -75,7 +73,7 @@ export function openProjectDialog(project, onSaved) {
               ? await api.put(`/api/projects/${project.id}`, body)
               : await api.post(`/api/workspaces/${app.workspace.id}/projects`, body);
             dialog.close();
-            onSaved(saved);
+            await onSaved(saved);
           } catch (error) {
             errorSlot.replaceChildren(errorBox(error));
           }
@@ -100,7 +98,7 @@ export function openProjectDialog(project, onSaved) {
           packs.map((box) => h("label", { class: "check" }, box, t(`ui.edit_project.pack_${box.value}`))),
         ),
       ),
-      project ? archiveOrDelete(project, dialog_, errorSlot, onSaved) : null,
+      project ? archiveOrDelete(project, () => dialog.close(), errorSlot, onSaved) : null,
       errorSlot,
       h(
         "div",
@@ -116,11 +114,24 @@ export function openProjectDialog(project, onSaved) {
   fields.name.focus();
 }
 
+/** Create a project, then open it. */
+export function openNewProject() {
+  openProjectDialog(null, async (created) => {
+    await reloadProjects();
+    location.hash = `#/proyecto/${created.id}`;
+  });
+}
+
+/** Archive a project, or bring it back. Returns the saved project. */
+export function setProjectArchived(projectId, archived) {
+  return api.post(`/api/projects/${projectId}/archive`, { archived });
+}
+
 /**
  * Archive (or bring back) the project; or delete it, with everything the app keeps
- * about it, once its exact name is typed. dialog is a function: it does not exist yet.
+ * about it, once its exact name is typed. close() closes the dialog.
  */
-function archiveOrDelete(project, dialog, errorSlot, onSaved) {
+function archiveOrDelete(project, close, errorSlot, onSaved) {
   const attempt = async (action) => {
     try {
       await action();
@@ -135,9 +146,9 @@ function archiveOrDelete(project, dialog, errorSlot, onSaved) {
       class: "secondary",
       onClick: () =>
         attempt(async () => {
-          const saved = await api.post(`/api/projects/${project.id}/archive`, { archived: !project.archived });
-          dialog().close();
-          onSaved(saved);
+          const saved = await setProjectArchived(project.id, !project.archived);
+          close();
+          await onSaved(saved);
         }),
     },
     project.archived ? t("ui.edit_project.unarchive") : t("ui.edit_project.archive"),
@@ -159,7 +170,7 @@ function archiveOrDelete(project, dialog, errorSlot, onSaved) {
       onClick: () =>
         attempt(async () => {
           await api.delete(`/api/projects/${project.id}`, { name: typed.value.trim() });
-          dialog().close();
+          close();
           await reloadProjects();
           location.hash = "#/";
         }),

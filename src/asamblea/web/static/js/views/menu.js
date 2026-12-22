@@ -1,9 +1,9 @@
 // Side menu: sections of the app and the projects of the workspace.
 import { h, mount, svg } from "../dom.js";
 import { icon } from "../icons.js";
-import { app, reloadProjects } from "../main.js";
+import { app } from "../main.js";
 import { t } from "../texts.js";
-import { openProjectDialog } from "./project-dialog.js";
+import { openNewProject } from "./project-dialog.js";
 
 const SECTIONS = ["project", "participants", "libraries", "minutes_book", "connections"];
 // Sections that work; the rest arrive in later phases.
@@ -46,11 +46,7 @@ export function renderMenu() {
       {
         type: "button",
         class: "link",
-        onClick: () =>
-          openProjectDialog(null, async (created) => {
-            await reloadProjects();
-            location.hash = `#/proyecto/${created.id}`;
-          }),
+        onClick: openNewProject,
       },
       t("ui.menu.new_project"),
     ),
@@ -96,7 +92,7 @@ function brandMark() {
 
 /** Light, dark or as the system: three buttons, each with its icon and its name. */
 function themeSwitch() {
-  const chosen = window.asambleaTheme?.chosen() ?? "auto";
+  const chosen = window.asambleaTheme.chosen();
   const buttons = ["auto", "light", "dark"].map((choice) =>
     h(
       "button",
@@ -104,7 +100,7 @@ function themeSwitch() {
         type: "button",
         "aria-pressed": String(choice === chosen),
         onClick: (event) => {
-          window.asambleaTheme?.choose(choice);
+          window.asambleaTheme.choose(choice);
           for (const b of buttons) b.setAttribute("aria-pressed", String(b === event.currentTarget));
         },
       },

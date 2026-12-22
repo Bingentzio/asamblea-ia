@@ -3,7 +3,7 @@
 // ctx (from index.js): { state, form, redraw, changed, convene, choosePeople,
 // setReviewType, chooseSpeakers }. Typing only updates `form`; choices that
 // change the estimate call `changed`, which redraws.
-import { errorBox, person } from "../../components.js";
+import { errorBox, linkButton, person } from "../../components.js";
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 import { accountName } from "../connections.js";
@@ -220,6 +220,3 @@ function quorumWarning({ state, choosePeople }) {
   );
 }
 
-function linkButton(label, onClick) {
-  return h("button", { type: "button", class: "link", onClick }, label);
-}

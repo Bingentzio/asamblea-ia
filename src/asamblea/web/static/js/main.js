@@ -41,28 +41,25 @@ function route() {
   const main = document.getElementById("main");
   enter(main);
   const hash = location.hash;
-  let match;
-  app.section = hash === "#/conexiones" ? "connections" : "project";
-  renderMenu();
-  if (hash === "#/conexiones") {
-    app.cleanup = showConnections(main);
-  } else if ((match = hash.match(/^#\/revision\/(\d+)\/acta$/))) {
-    app.cleanup = showMinutes(main, Number(match[1]));
-  } else if ((match = hash.match(/^#\/revision\/(\d+)$/))) {
-    app.cleanup = showRoom(main, Number(match[1]));
-  } else if ((match = hash.match(/^#\/proyecto\/(\d+)$/))) {
-    setCurrentProject(Number(match[1]));
-    app.cleanup = showProject(main, Number(match[1]));
-  } else {
-    // No project in the address: the first one not archived, or an invitation to create one.
-    const first = app.projects.find((p) => !p.archived);
-    if (first) location.replace(`#/proyecto/${first.id}`);
-    else {
-      app.projectId = null;
-      renderMenu();
-      mount(main, h("div", { class: "notice" }, t("ui.project.no_projects")));
-    }
+  const room = hash.match(/^#\/revision\/(\d+)$/);
+  const minutes = hash.match(/^#\/revision\/(\d+)\/acta$/);
+  const project = hash.match(/^#\/proyecto\/(\d+)$/);
+  // No screen in the address: the first project not archived.
+  const first = app.projects.find((p) => !p.archived);
+  if (hash !== "#/conexiones" && !room && !minutes && !project && first) {
+    location.replace(`#/proyecto/${first.id}`);
+    return; // The address changed: route() runs again.
   }
+  // The menu is drawn once, knowing the screen. A review sets its project once loaded.
+  app.section = hash === "#/conexiones" ? "connections" : "project";
+  if (project) app.projectId = Number(project[1]);
+  else if (!room && !minutes && hash !== "#/conexiones") app.projectId = null;
+  renderMenu();
+  if (hash === "#/conexiones") app.cleanup = showConnections(main);
+  else if (minutes) app.cleanup = showMinutes(main, Number(minutes[1]));
+  else if (room) app.cleanup = showRoom(main, Number(room[1]));
+  else if (project) app.cleanup = showProject(main, app.projectId);
+  else mount(main, h("div", { class: "notice" }, t("ui.project.no_projects")));
   main.focus({ preventScroll: true });
 }
 

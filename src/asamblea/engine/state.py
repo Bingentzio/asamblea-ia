@@ -134,9 +134,6 @@ class ReviewState(BaseModel):
     def position_of(self, agenda_item_id: int) -> int:
         return next(i.position for i in self.items if i.id == agenda_item_id)
 
-    def amendment_numbered(self, number: int) -> AmendmentRecord | None:
-        return next((a for a in self.amendments if a.number == number), None)
-
     @property
     def files_sent_whole(self) -> dict[str, str]:
         on_request = set(self.files_on_request)

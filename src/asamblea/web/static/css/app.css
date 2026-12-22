@@ -43,6 +43,7 @@
   --on-blue: #FFFFFF;
   --yellow: #FFD23F;
   --on-yellow: #16181D;
+  --comic-ink: #16181D;  /* the comic stroke: dark in both themes (on yellow, wood and faces) */
   --support: #186B40;
   --support-soft: #DDF2E5;
   --qualify: #8A5200;
@@ -134,7 +135,7 @@ main { padding: 22px clamp(16px, 3vw, 40px) 28px; max-width: 1280px; width: 100%
 .brand-mark { flex: none; }
 .brand-bg { fill: var(--blue); }
 .brand-seat { fill: #fff; }
-.brand-lectern { fill: var(--yellow); stroke: #16181D; stroke-width: 1.4; }
+.brand-lectern { fill: var(--yellow); stroke: var(--comic-ink); stroke-width: 1.4; }
 .workspace { color: var(--muted); font-size: .9rem; margin-bottom: 16px; }
 .menu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .section { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; color: var(--ink); text-decoration: none; min-height: 44px; font-weight: 600;
@@ -173,9 +174,9 @@ button:hover:not(:disabled), .button:hover { border-color: var(--muted); }
 button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: .55; cursor: not-allowed; }
 /* The main action keeps the comic stroke: ink edge and a hard shadow that it presses into. */
-.primary { background: var(--yellow); color: var(--on-yellow); border: 2.5px solid #16181D; box-shadow: 3px 3px 0 #16181D; }
-.primary:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #16181D; border-color: #16181D; }
-.primary:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #16181D; }
+.primary { background: var(--yellow); color: var(--on-yellow); border: 2.5px solid var(--comic-ink); box-shadow: 3px 3px 0 var(--comic-ink); }
+.primary:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--comic-ink); border-color: var(--comic-ink); }
+.primary:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--comic-ink); }
 .primary.big { font-size: 1.08rem; padding: 12px 26px; min-height: 52px; }
 .secondary:hover { background: var(--surface-2); }
 /* What cannot be undone: red text, never the main action. */
@@ -237,12 +238,11 @@ textarea { resize: vertical; }
 .badge.stance-rebut, .badge.vote-against, .badge.outcome-disagreement, .badge.outcome-rejected { background: var(--rebut-soft); }
 .badge.demo, .badge.draft { color: var(--qualify); background: var(--qualify-soft); }
 .badge.archived { color: var(--muted); background: var(--surface-2); }
-.text-muted { color: var(--muted); }
 
 /* Comic faces, drawn in faces.js. The ring shows the stance. */
 .avatar { --size: 64px; width: var(--size); height: var(--size); border-radius: 50%; flex: none; overflow: hidden;
-  display: inline-grid; place-items: center; color: #16181D; box-sizing: border-box;
-  border: 2.5px solid #16181D; font: 800 calc(var(--size) * .26) / 1 var(--head); }
+  display: inline-grid; place-items: center; color: var(--comic-ink); box-sizing: border-box;
+  border: 2.5px solid var(--comic-ink); font: 800 calc(var(--size) * .26) / 1 var(--head); }
 .avatar svg { display: block; }
 .avatar.mood-support { box-shadow: 0 0 0 3px var(--support); }
 .avatar.mood-qualify { box-shadow: 0 0 0 3px var(--qualify); }
@@ -382,7 +382,7 @@ textarea { resize: vertical; }
 .agenda-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .agenda-list li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .proposal-card { background: linear-gradient(160deg, #FFDC5E, var(--yellow) 60%); color: var(--on-yellow);
-  border: 2px solid #16181D; box-shadow: 3px 3px 0 #16181D; }
+  border: 2px solid var(--comic-ink); box-shadow: 3px 3px 0 var(--comic-ink); }
 .proposal-card .muted { color: #4A4A3A; }
 .proposal { margin-bottom: 10px; }
 .proposal p { font-size: 1.05rem; }
@@ -390,9 +390,9 @@ textarea { resize: vertical; }
 .proposal-card.trimmed .proposal p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .proposal-card .link { color: inherit; padding-left: 0; text-decoration: underline; }
 ins { text-decoration: none; background: var(--support-soft); border-bottom: 3px solid var(--support); padding: 0 2px; }
-.proposal-card ins { background: rgb(255 255 255 / .45); border-bottom-color: #16181D; }
+.proposal-card ins { background: rgb(255 255 255 / .45); border-bottom-color: var(--comic-ink); }
 del { text-decoration: line-through 2px; text-decoration-color: var(--rebut); opacity: .75; }
-ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed #16181D; }
+ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(--comic-ink); }
 .amendment-inline { cursor: help; }
 .amendment-inline sup { font-weight: 700; margin-left: 2px; }
 .legend { display: flex; gap: 18px; flex-wrap: wrap; }
@@ -436,7 +436,7 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed #161
 
 /* Hands up to vote, and the vote on each item under the name. */
 .raised-hand { position: absolute; top: -14px; left: calc(50% + 18px); z-index: 1; display: grid; place-items: center;
-  width: 30px; height: 30px; border-radius: 50%; border: 2px solid #16181D; background: var(--surface); }
+  width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--comic-ink); background: var(--surface); }
 .raised-hand.vote-for { color: var(--support); background: var(--support-soft); }
 .raised-hand.vote-against { color: var(--rebut); background: var(--rebut-soft); }
 .raised-hand.vote-abstain, .raised-hand.vote-mixed { color: var(--qualify); background: var(--qualify-soft); }
@@ -447,7 +447,7 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed #161
 .seat-vote.vote-abstain { color: var(--qualify); background: var(--qualify-soft); }
 
 /* Your turn: your seat lights up and you are called to the lectern. */
-.seat.you.turn .avatar { box-shadow: 0 0 0 5px var(--yellow), 0 0 0 8px #16181D; }
+.seat.you.turn .avatar { box-shadow: 0 0 0 5px var(--yellow), 0 0 0 8px var(--comic-ink); }
 .seat.you.turn .seat-name { font-weight: 800; }
 
 /* The lectern, in the middle, with a wooden stand beside it. */
@@ -455,7 +455,7 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed #161
   background: var(--surface); border: var(--border); border-radius: 16px; padding: 16px; box-shadow: var(--shadow), var(--lift-3); }
 .lectern-speaker { display: flex; gap: 14px; align-items: flex-start; }
 .lectern-speaker p { margin: 4px 0 8px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-.lectern.your-turn { border-color: #16181D; background: var(--surface); box-shadow: 6px 6px 0 var(--yellow); }
+.lectern.your-turn { border-color: var(--comic-ink); background: var(--surface); box-shadow: 6px 6px 0 var(--yellow); }
 /* The result, lower than a statement, so it does not cover the votes under the top seats. */
 .lectern.results { width: min(620px, 70%); top: 60%; padding: 12px 16px; }
 .results ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
@@ -463,12 +463,12 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed #161
 .result-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .results p { margin: 0; }
 .podium { position: absolute; left: calc(50% - min(230px, 29%) - 70px); top: 52%; width: 64px; height: 76px;
-  transform: translateY(-30%); background: linear-gradient(90deg, var(--wood), var(--wood-light) 45%, var(--wood)); border: 2.5px solid #16181D; border-radius: 4px;
+  transform: translateY(-30%); background: linear-gradient(90deg, var(--wood), var(--wood-light) 45%, var(--wood)); border: 2.5px solid var(--comic-ink); border-radius: 4px;
   box-shadow: inset 0 14px 0 var(--wood), 0 10px 16px -8px rgb(22 24 29 / .5); }
 
 /* The chairing table, at the front; the secretary lights up while writing. */
 .table { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 28px;
-  background: linear-gradient(180deg, var(--wood-light), var(--wood) 55%); color: #fff; border: 2.5px solid #16181D; border-radius: 14px; padding: 10px 26px;
+  background: linear-gradient(180deg, var(--wood-light), var(--wood) 55%); color: #fff; border: 2.5px solid var(--comic-ink); border-radius: 14px; padding: 10px 26px;
   box-shadow: inset 0 2px 0 rgb(255 255 255 / .18), 0 12px 20px -10px rgb(22 24 29 / .55); }
 .table span { display: grid; text-align: center; }
 .table small { opacity: .8; }
@@ -585,7 +585,7 @@ table.ballot tbody th { font-weight: 700; }
 @keyframes pulse { 50% { opacity: .45; } }
 @keyframes pop { 0% { transform: scale(.85); } 70% { transform: scale(1.06); } }
 @keyframes fade { from { opacity: 0; } }
-@keyframes call { 50% { box-shadow: 0 0 0 9px var(--yellow), 0 0 0 12px #16181D; } }
+@keyframes call { 50% { box-shadow: 0 0 0 9px var(--yellow), 0 0 0 12px var(--comic-ink); } }
 @keyframes flow { to { stroke-dashoffset: -13; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
@@ -652,7 +652,6 @@ table.ballot tbody th { font-weight: 700; }
 [data-theme="dark"] .avatar.ghost { border-color: var(--muted); }
 [data-theme="dark"] .participant-card { box-shadow: 4px 4px 0 #000; }
 [data-theme="dark"] .table { border-color: #000; }
-[data-theme="dark"] .full-minutes, [data-theme="dark"] .statements details.round > summary { border-color: var(--soft-line); }
 [data-theme="dark"] .brand-seat { fill: #10131A; }
 [data-theme="dark"] .seat .avatar { box-shadow: 0 6px 12px -6px rgb(0 0 0 / .8); }
 
@@ -676,7 +675,6 @@ table.ballot tbody th { font-weight: 700; }
   .section.disabled { display: none; }
   .columns, .columns.tight { grid-template-columns: 1fr; }
   .main-card { padding: 18px; }
-  .convene-footer { flex-wrap: wrap; }
   .narrow-only { display: initial; }
   .project-header > .actions { flex: 1 1 100%; flex-wrap: nowrap; justify-content: stretch; }
   .project-switcher { flex: 1; min-width: 0; }

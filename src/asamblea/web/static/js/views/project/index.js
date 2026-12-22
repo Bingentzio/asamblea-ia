@@ -9,7 +9,7 @@ import { app, reloadProjects } from "../../main.js";
 import { createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { openPicker } from "../picker.js";
-import { openProjectDialog } from "../project-dialog.js";
+import { openNewProject, openProjectDialog, setProjectArchived } from "../project-dialog.js";
 import { conveneForm } from "./convene-form.js";
 import { buildTree, filesBlock, firstChoice, fitting } from "./files.js";
 import { recentReviews } from "./side.js";
@@ -32,20 +32,22 @@ export function showProject(main, projectId) {
     account: null, // Who is signed in on the chosen connection: { loading | data | error }.
     files: [], // Every file that could be sent: { path, size }.
     tree: buildTree([]),
-    budget: 0, // Characters sent whole by default.
+    defaultBudget: 0, // Characters sent whole unless the person chooses otherwise.
     budgetBounds: { min: 0, max: 0 }, // What the person may choose between.
     filesError: null,
+    filesLoaded: false, // After the first load, reloading keeps what the person ticked.
     folderOpen: new Map(), // Folders the person opened or closed.
     fileQuery: "",
     filesScroll: 0,
     refocusSearch: false,
     preview: null, // Estimated calls and missing viewpoints.
+    previewAsked: 0, // Quick changes send several estimates; only the latest answer counts.
     error: null,
     sending: false,
     optionsOpen: false,
     speakersTouched: false, // Once the person picks speakers, the defaults no longer apply.
-    allReviews: false, // Every review listed, not only the latest.
-    archivedReviews: false, // The archived reviews listed instead.
+    reviewList: "latest", // Which reviews the side lists: latest, all or archived.
+    reviewQuery: "", // The filter typed over the full list.
   };
   const form = {
     review_type: "code_review",
@@ -122,23 +124,29 @@ export function showProject(main, projectId) {
   async function loadFiles() {
     try {
       const { files, budget, min_budget, max_budget } = await api.get(`/api/projects/${projectId}/files`);
-      Object.assign(state, { files, budget, tree: buildTree(files), filesError: null });
+      const firstTime = !state.filesLoaded;
+      Object.assign(state, { files, defaultBudget: budget, tree: buildTree(files), filesError: null, filesLoaded: true });
       state.budgetBounds = { min: min_budget, max: max_budget };
       if (!form.budget) form.budget = budget;
-      form.selected = firstChoice(files, form.budget);
+      // The first time, a sensible choice; after editing the project, the person's ticks
+      // stay, except for files that are no longer there.
+      const known = new Set(files.map((f) => f.path));
+      form.selected = firstTime ? firstChoice(files, form.budget) : new Set([...form.selected].filter((p) => known.has(p)));
     } catch (error) {
       Object.assign(state, { files: [], tree: buildTree([]), filesError: error });
     }
   }
 
   async function refreshPreview() {
-    state.preview = await api.post("/api/reviews/preview", {
+    const asked = ++state.previewAsked;
+    const preview = await api.post("/api/reviews/preview", {
       review_type: form.review_type,
       speaker_ids: form.speaker_ids,
       rounds: form.rounds,
       context_chars: fitting(state.files, form.selected, form.budget).used,
       connection_id: form.connection_id,
     });
+    if (asked === state.previewAsked) state.preview = preview;
   }
 
   /** Before launching, who is signed in on the chosen connection (Claude Code only). */
@@ -230,7 +238,7 @@ export function showProject(main, projectId) {
 
   async function unarchive() {
     try {
-      await api.post(`/api/projects/${projectId}/archive`, { archived: false });
+      await setProjectArchived(projectId, false);
       await reloadProjects();
       await load();
     } catch (error) {
@@ -317,10 +325,7 @@ function projectSwitcher(current) {
       onChange: (event) => {
         if (event.target.value === NEW) {
           event.target.value = String(current.id);
-          openProjectDialog(null, async (created) => {
-            await reloadProjects();
-            location.hash = `#/proyecto/${created.id}`;
-          });
+          openNewProject();
         } else location.hash = `#/proyecto/${event.target.value}`;
       },
     },

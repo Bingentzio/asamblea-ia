@@ -8,22 +8,29 @@ import { h } from "../dom.js";
 import { t } from "../texts.js";
 
 /**
- * view: the review as the server draws it. onChanged(view) receives the review
- * after archiving; onError(error) shows what went wrong.
+ * state: the screen's state, with `view` (the review as the server draws it) and
+ * `actionError`; render draws the screen again. Both the room and the minutes have them.
  */
-export function reviewActions(view, { onChanged, onError }) {
+export function reviewActions(state, render) {
+  const { view } = state;
+  const attempt = async (action) => {
+    state.actionError = null;
+    try {
+      await action();
+    } catch (error) {
+      state.actionError = error;
+    }
+    render();
+  };
   const archive = h(
     "button",
     {
       type: "button",
       class: "link",
-      onClick: async () => {
-        try {
-          onChanged(await api.post(`/api/reviews/${view.id}/archive`, { archived: !view.archived }));
-        } catch (error) {
-          onError(error);
-        }
-      },
+      onClick: () =>
+        attempt(async () => {
+          state.view = await api.post(`/api/reviews/${view.id}/archive`, { archived: !view.archived });
+        }),
     },
     view.archived ? t("ui.review_actions.unarchive") : t("ui.review_actions.archive"),
   );
@@ -34,14 +41,12 @@ export function reviewActions(view, { onChanged, onError }) {
         {
           type: "button",
           class: "link danger-text",
-          onClick: async () => {
+          onClick: () => {
             if (!confirm(t("ui.review_actions.delete_confirm"))) return;
-            try {
+            attempt(async () => {
               await api.delete(`/api/reviews/${view.id}`);
               location.hash = `#/proyecto/${view.project_id}`;
-            } catch (error) {
-              onError(error);
-            }
+            });
           },
         },
         t("ui.review_actions.delete"),

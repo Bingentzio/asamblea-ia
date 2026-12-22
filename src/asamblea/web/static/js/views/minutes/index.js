@@ -41,7 +41,9 @@ export function showMinutes(main, reviewId) {
     async approve() {
       if (!confirm(t("ui.minutes.approve_confirm"))) return;
       const { value, reason } = state.decision;
-      if (await act("post", "decision", { decision: value, reason })) await act("post", "approve");
+      // Stop at the first failure: reloading would clear its error from the screen.
+      if (!(await act("post", "decision", { decision: value, reason }))) return;
+      if (!(await act("post", "approve"))) return;
       await attempt(async () => {
         state.view = await api.get(base);
       });
@@ -70,16 +72,6 @@ export function showMinutes(main, reviewId) {
     });
   }
 
-  function shown(view) {
-    state.view = view;
-    render();
-  }
-
-  function failed(error) {
-    state.actionError = error;
-    render();
-  }
-
   async function attempt(action) {
     state.actionError = null;
     try {
@@ -101,7 +93,7 @@ export function showMinutes(main, reviewId) {
     }
     const approved = minutes.status === "approved";
     screen.draw(
-      header(reviewId, approved, state.view ? reviewActions(state.view, { onChanged: shown, onError: failed }) : null),
+      header(reviewId, approved, state.view ? reviewActions(state, render) : null),
       state.actionError ? errorBox(state.actionError) : null,
       h(
         "div",

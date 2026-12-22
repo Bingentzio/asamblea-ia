@@ -32,6 +32,7 @@ from asamblea.engine.context import (
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.minutes import refresh_markdown
 from asamblea.engine.profiles import Profile, ProfileNotFound, get_profile
+from asamblea.engine.prompts import FRAGMENTS_BUDGET
 from asamblea.engine.workspaces import get_project
 
 ReviewType = Literal["validate_decision", "code_review", "propose_changes", "assess_idea"]
@@ -135,7 +136,7 @@ CHARS_PER_TOKEN = 4
 _INSTRUCTIONS = 1_200   # system prompt, convocation, role and what is asked
 _STATEMENT = 400        # one statement, as the others read it in the debate
 _ANSWER = 3_500         # what the model writes in each call, its reasoning included
-_FRAGMENTS = 6_000      # most cited fragments a round sends (prompts.FRAGMENTS_BUDGET)
+_FRAGMENTS = FRAGMENTS_BUDGET // CHARS_PER_TOKEN  # most cited fragments a round sends
 # What a connection adds to every call by itself (Claude Code: its tools and rules).
 PROVIDER_OVERHEAD = {"claude_code": 3_500}
 # Calls allowed above the estimate before a review stops by itself. An answer

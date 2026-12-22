@@ -55,6 +55,7 @@ __all__ = [
     "ensure_demo_connection",
     "login_command_for",
     "get_connection",
+    "kind_of",
     "list_connections",
     "provider_for",
     "reads_files",
@@ -147,6 +148,14 @@ def get_connection(conn: sqlite3.Connection, connection_id: int) -> Connection:
     if row is None:
         raise LookupError(connection_id)
     return _from_row(row)
+
+
+def kind_of(conn: sqlite3.Connection, connection_id: int | None) -> str | None:
+    """The connection's kind (demo, claude_code...), or None if there is none or it was removed."""
+    if connection_id is None:
+        return None
+    row = conn.execute("SELECT kind FROM connection WHERE id = ?", (connection_id,)).fetchone()
+    return row["kind"] if row else None
 
 
 def list_connections(conn: sqlite3.Connection, workspace_id: int) -> list[Connection]:

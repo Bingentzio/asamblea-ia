@@ -423,6 +423,11 @@ def test_person_action_waits_for_no_job(client, sample, monkeypatch):
         with pytest.raises(jobs_module.ReviewBusy), jobs.idle(review_id):
             pass
         assert client.post(f"/api/reviews/{review_id}/continue", headers=WRITE).status_code == 409
+        # Nor can its project go: the review would lose its rows while it runs.
+        busy = client.request(
+            "DELETE", f"/api/projects/{project['id']}", json={"name": project["name"]}, headers=WRITE
+        )
+        assert busy.status_code == 409 and client.get(f"/api/reviews/{review_id}").status_code == 200
     finally:
         release.set()
         jobs.wait(review_id, timeout=10)

@@ -98,10 +98,10 @@ def save_draft(
 ) -> None:
     """Store the draft and its tasks. Must run inside the caller's transaction."""
     payload = build_payload(state, draft, outcomes)
-    is_demo = _is_demo(conn, state.id)
-    payload["is_demo"] = is_demo
     # Every call is logged before the minutes are saved, the secretary's included.
-    payload["spending"] = review_spending(conn, state.id).model_dump()
+    spending = review_spending(conn, state.id)
+    payload["is_demo"] = spending.is_demo
+    payload["spending"] = spending.model_dump()
     markdown = render_markdown(state, payload, decision="pending", decision_reason="")
     conn.execute(
         "INSERT INTO minutes (review_id, payload, markdown, created_at) VALUES (?, ?, ?, ?)",
@@ -121,14 +121,6 @@ def save_draft(
                 utc_now(),
             ),
         )
-
-
-def _is_demo(conn: sqlite3.Connection, review_id: int) -> bool:
-    row = conn.execute(
-        "SELECT COUNT(*) AS calls, SUM(is_demo) AS demo FROM call_log WHERE review_id = ?",
-        (review_id,),
-    ).fetchone()
-    return bool(row["calls"]) and row["demo"] == row["calls"]
 
 
 # --- Markdown -------------------------------------------------------------------------------
@@ -340,7 +332,7 @@ def alternative_line(amendment: dict, names: dict[str, str]) -> str:
 
     line = text(
         "minutes.alternative",
-        number=amendment.get("number", amendment["id"]),
+        number=amendment.get("number", "?"),  # drafts saved before amendments had numbers
         name=names.get(amendment["proposer_id"], amendment["proposer_id"]),
         old=amendment["old_text"],
         new=amendment["new_text"],
