@@ -485,6 +485,8 @@ ui:
     selected: "{count} elegidos"
     limit_reached: "Como mucho, {max} ponentes."
     done: Listo
+    search: Buscar por nombre o puesto
+    nobody_found: Nadie con ese nombre o puesto.
   map:
     open: Mapa del debate
     title: Mapa del debate

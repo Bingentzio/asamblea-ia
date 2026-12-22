@@ -4,7 +4,7 @@
 // create one, all without AI: duplicate from the catalogue, fill in the form, or write a
 // free text. A profile can also be exported and imported as a YAML file.
 import { api } from "../api.js";
-import { avatar, errorBox, modelName, readsLabel } from "../components.js";
+import { avatar, byName, errorBox, filterCards, modelName, profileCard, profileSearch, readsLabel } from "../components.js";
 import { h } from "../dom.js";
 import { createScreen } from "../screen.js";
 import { t } from "../texts.js";
@@ -23,6 +23,7 @@ export function showParticipants(main) {
     profiles: null,
     tags: [],
     category: "all",
+    query: "", // search by name or role
     selected: null, // id of the profile in the panel
     mode: "view", // view | edit | new | free
     form: null,
@@ -37,7 +38,7 @@ export function showParticipants(main) {
   async function load(select) {
     try {
       const [profiles, tags] = await Promise.all([api.get("/api/profiles"), api.get("/api/tags")]);
-      Object.assign(state, { profiles, tags, error: null });
+      Object.assign(state, { profiles: profiles.sort(byName), tags, error: null });
       if (select) state.selected = select;
       if (!state.profiles.some((p) => p.id === state.selected)) state.selected = state.profiles[0]?.id ?? null;
     } catch (error) {
@@ -146,6 +147,12 @@ export function showParticipants(main) {
   function render() {
     if (!state.profiles) return screen.drawWaiting(state.error, () => load());
     const shown = state.profiles.filter((p) => state.category === "all" || p.category === state.category);
+    const list = h("ul", { class: "catalogue", "aria-label": t("ui.participants.catalogue") }, shown.map(card));
+    const empty = h("p", { class: "muted", hidden: true }, t("ui.picker.nobody_found"));
+    const search = (value) => {
+      state.query = value;
+      empty.hidden = filterCards(list, value) > 0;
+    };
     const present = CATEGORIES.filter((c) => state.profiles.some((p) => p.category === c));
     screen.draw(
       h(
@@ -161,6 +168,10 @@ export function showParticipants(main) {
         ),
       ),
       h(
+        "div",
+        { class: "picker-filters" },
+        profileSearch(state.query, search),
+        h(
         "div",
         { class: "chips compact-chips", role: "group", "aria-label": t("ui.participants.filter") },
         ["all", ...present].map((key) =>
@@ -179,47 +190,33 @@ export function showParticipants(main) {
           ),
         ),
       ),
+      ),
       h(
         "div",
         { class: "participants-layout" },
-        h("ul", { class: "catalogue", "aria-label": t("ui.participants.catalogue") }, shown.map(card)),
+        h("div", {}, list, empty),
         h("section", { class: "profile-panel", "aria-label": t("ui.participants.panel") }, panel()),
       ),
     );
+    search(state.query);
   }
 
   function card(p) {
     const on = p.id === state.selected && state.mode !== "new" && state.mode !== "free";
-    return h(
-      "li",
-      {},
-      h(
-        "button",
-        {
-          type: "button",
-          class: on ? "catalogue-card on" : "catalogue-card",
-          "aria-pressed": String(on),
-          onClick: () => {
-            state.selected = p.id;
-            state.mode = "view";
-            state.panelError = null;
-            state.notice = null;
-            render();
-            // On a narrow screen the panel is above the catalogue: bring it into view.
-            if (matchMedia("(max-width: 900px)").matches) main.querySelector(".profile-panel")?.scrollIntoView();
-          },
-        },
-        avatar(p, { size: 58 }),
-        h(
-          "span",
-          { class: "catalogue-text" },
-          h("strong", {}, p.name, p.is_builtin ? null : h("span", { class: "yours-tag" }, t("ui.participants.yours"))),
-          h("span", { class: "small muted" }, p.title || t(`categories.${p.category}`)),
-          h("span", { class: "small model-tag" }, `${modelName(p.model)} · ${readsLabel(p, true)}`),
-        ),
-      ),
-    );
+    return profileCard(p, {
+      on,
+      onClick: () => {
+        state.selected = p.id;
+        state.mode = "view";
+        state.panelError = null;
+        state.notice = null;
+        render();
+        // On a narrow screen the panel is above the catalogue: bring it into view.
+        if (matchMedia("(max-width: 900px)").matches) main.querySelector(".profile-panel")?.scrollIntoView();
+      },
+    });
   }
+
 
   function panel() {
     const top = [

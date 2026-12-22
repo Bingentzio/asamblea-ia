@@ -240,7 +240,7 @@ def test_the_speaker_picker_keeps_its_size(app_page):
         chips.nth(i).click()
         expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
         window_sizes.add(size(dialog))
-        card_sizes.update(size(card) for card in dialog.locator(".profile-option").all())
+        card_sizes.update(size(card) for card in dialog.locator(".catalogue-card").all())
     assert len(window_sizes) == 1, window_sizes
     assert len(card_sizes) == 1, card_sizes
 
@@ -638,3 +638,20 @@ def test_face_styles_choose_hair_but_never_the_wrong_kind(app_page):
     )
     assert counts["feminineFacial"] == 0 and counts["masculineLong"] == 0
     assert counts["anyFacial"] > 0  # Left to chance, anything can still appear.
+
+
+def test_the_speaker_picker_is_alphabetical_and_searches_name_and_role(app_page):
+    app_page.get_by_role("button", name="Cambiar").first.click()
+    dialog = app_page.locator("dialog[open]")
+    names = [n.strip() for n in dialog.locator(".catalogue-card strong").all_inner_texts()]
+    assert names == sorted(names, key=lambda n: n.lower().replace("ñ", "n"))
+    search = dialog.get_by_role("searchbox", name="Buscar por nombre o puesto")
+    # By role, without accents: «seguridad» finds Edurne.
+    search.fill("seguridad")
+    expect(dialog.locator(".catalogue li:visible")).to_have_count(1)
+    expect(dialog.locator(".catalogue li:visible")).to_contain_text("Edurne")
+    # By name, without the ñ: «inaki» finds Iñaki.
+    search.fill("inaki")
+    expect(dialog.locator(".catalogue li:visible")).to_contain_text("Iñaki")
+    search.fill("nadie se llama así")
+    expect(dialog.get_by_text("Nadie con ese nombre o puesto.")).to_be_visible()

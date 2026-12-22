@@ -67,7 +67,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 
 ### Participantes
 
-- **El catálogo de fichas,** filtrado por categoría, con la cara, el nombre, el rol, el modelo y qué consulta cada una. Al elegir una se ve entera: qué es, qué le preocupa, qué revisa, cuánto le cuesta cambiar de opinión y con qué modelo de Claude habla.
+- **El catálogo de fichas,** en orden alfabético, con buscador por nombre o puesto y filtro por categoría. Cada tarjeta lleva la cara, el nombre, el rol, el modelo y qué consulta. Al convocar, el selector de ponentes usa las mismas tarjetas, el mismo orden y el mismo buscador. Al elegir una se ve entera: qué es, qué le preocupa, qué revisa, cuánto le cuesta cambiar de opinión y con qué modelo de Claude habla.
 - **Cada ficha consulta cosas distintas:** «a fondo» lee el código y los documentos línea a línea; «la estructura» ve qué ficheros hay y lee solo los documentos; «solo la pregunta» opina desde fuera, sin leer nada. Además, algunas buscan en internet (otros productos, precios, normas, fallos conocidos). Quien no lee a fondo gasta mucho menos. Al convocar se avisa si nadie lee a fondo y de quién busca en internet, porque lo que busca sale a un buscador. Las citas de una web quedan como «sin comprobar»: la app no guarda la página.
 - **Las fichas de serie no se cambian:** se duplican, y la copia es tuya y se puede cambiar o borrar. Borrar una ficha no cambia las actas en las que habló.
 - **Tres formas de crear una ficha, sin IA:** duplicar una del catálogo, rellenar el formulario o escribir solo un texto libre.
