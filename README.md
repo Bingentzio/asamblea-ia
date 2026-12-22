@@ -109,7 +109,7 @@ Si la cuenta es de tu empresa, confirma antes que puedes usarla con esta herrami
 
 ## Preparar documentos
 
-Las bibliotecas aceptan Markdown y texto. Puedes subir ficheros o enlazar una carpeta, por ejemplo una bóveda de Obsidian. Para convertir un Word o un PDF sencillo:
+Las bibliotecas aceptan Markdown y texto. Se enlazan carpetas de tu equipo, por ejemplo una bóveda de Obsidian: la app las lee, no copia los documentos y detecta sola los cambios. Para convertir un Word o un PDF sencillo:
 
 ```bash
 pip install "markitdown[all]"
