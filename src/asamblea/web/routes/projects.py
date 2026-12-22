@@ -11,7 +11,7 @@ from asamblea.engine import reviews, workspaces
 from asamblea.engine.connections import list_connections
 from asamblea.engine.context import MAX_CONTEXT_BUDGET, MAX_CONTEXT_CHARS, MIN_CONTEXT_BUDGET
 from asamblea.texts import text
-from asamblea.web.deps import ArchiveInput, Db, Jobs, conflict, not_found
+from asamblea.web.deps import ArchiveInput, Db, Jobs, conflict, not_found, require_workspace
 from asamblea.web.jobs import ReviewBusy
 
 router = APIRouter(prefix="/api")
@@ -41,8 +41,7 @@ def list_projects(db: Db, workspace_id: int) -> list[workspaces.Project]:
 
 @router.post("/workspaces/{workspace_id}/projects", status_code=201)
 def create_project(db: Db, workspace_id: int, data: ProjectInput) -> workspaces.Project:
-    if not any(w.id == workspace_id for w in workspaces.list_workspaces(db)):
-        raise not_found()
+    require_workspace(db, workspace_id)
     # A new project starts with the workspace's first connection (the demo one at first).
     connections = list_connections(db, workspace_id)
     try:
@@ -121,10 +120,13 @@ def archive_project(db: Db, project_id: int, data: ArchiveInput) -> workspaces.P
 def delete_project(db: Db, jobs: Jobs, project_id: int, data: DeleteInput) -> None:
     """Delete the project and everything in the app about it. Its folders are not touched."""
     get_project(db, project_id)
+
     def project_reviews() -> list[int]:
         return [r["id"] for r in db.execute("SELECT id FROM review WHERE project_id = ?", (project_id,))]
 
     try:
+        # A wrong name is said first, whatever else is going on.
+        workspaces.check_project_name(db, project_id, data.name)
         # None of its reviews may start while the project goes.
         with jobs.idle(project_reviews):
             workspaces.delete_project(db, project_id, data.name)

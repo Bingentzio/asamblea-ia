@@ -296,7 +296,9 @@ function backing(counts) {
 
 /** Calls, tokens, time and model, from the call log. */
 export function spendingLine(spending) {
-  const thousands = (n) => (n >= 1000 ? Math.round(n / 1000) : (n / 1000).toFixed(1));
+  // Written as the interface writes numbers: 1,5 in Spanish.
+  const decimal = (n, digits) => n.toFixed(digits).replace(".", t("numbers.decimal_separator"));
+  const thousands = (n) => decimal(n / 1000, n >= 1000 ? 0 : 1);
   const parts = [
     t("ui.minutes.spending", {
       calls: spending.calls,
@@ -306,7 +308,7 @@ export function spendingLine(spending) {
     }),
     ...spending.models,
   ];
-  if (spending.cost !== null && spending.cost !== undefined) parts.push(t("minutes.spending_cost", { cost: spending.cost.toFixed(2) }));
+  if (spending.cost !== null && spending.cost !== undefined) parts.push(t("minutes.spending_cost", { cost: decimal(spending.cost, 2) }));
   return h("p", { class: "spending small" }, h("strong", {}, t("ui.minutes.spending_title")), " ", parts.join(" · "));
 }
 

@@ -130,8 +130,13 @@ def _bullets(lines: list[str]) -> list[str]:
     return [f"- {line}" for line in lines] if lines else [text("minutes.none")]
 
 
+def _decimal(number: float, digits: int) -> str:
+    """A number as the interface writes it: 1,5 in Spanish."""
+    return f"{number:.{digits}f}".replace(".", text("numbers.decimal_separator"))
+
+
 def _thousands(tokens: int) -> str:
-    return f"{tokens / 1000:.0f}" if tokens >= 1000 else f"{tokens / 1000:.1f}"
+    return _decimal(tokens / 1000, 0 if tokens >= 1000 else 1)
 
 
 def spending_line(spending: Spending) -> str:
@@ -145,7 +150,7 @@ def spending_line(spending: Spending) -> str:
     if spending.models:
         line += " · " + ", ".join(spending.models)
     if spending.cost is not None:
-        line += " · " + text("minutes.spending_cost", cost=f"{spending.cost:.2f}")
+        line += " · " + text("minutes.spending_cost", cost=_decimal(spending.cost, 2))
     return line
 
 
@@ -162,15 +167,52 @@ def _final_proposal(item: dict) -> str:
 def render_markdown(
     state: ReviewState, payload: dict, decision: str, decision_reason: str, number: int | None = None
 ) -> str:
-    """The minutes in Markdown. Only approved minutes have a number."""
-    secretary = payload["secretary"]
+    """The minutes in Markdown, section by section, the result first. Only approved
+    minutes have a number."""
+    out = _heading(state, payload, decision, number)
+    out += _result(payload)
+    if state.review_type == "assess_idea" and payload["secretary"].get("idea"):
+        out += _idea(payload["secretary"]["idea"])
+    out += _agreements(payload)
+    out += _tasks(payload)
+    out += _ballot(state, payload)
+    out += _disagreements(payload)
+    out += _section("change_minds", [w for item in payload["items"] for w in item["what_would_change_minds"]])
+    out += _section("assumptions", payload["secretary"]["assumptions_to_check"])
     names = payload["speakers"]
-    status = "status_draft" if number is None else "status_approved"
+    alternatives = [alternative_line(a, names) for item in payload["items"] for a in item["alternatives"]]
+    out += _section("alternatives", alternatives)
+    out += _evidence(payload)
+    out += _context(state, payload)
+    out += [
+        "",
+        f"## {text('minutes.decision')}",
+        "",
+        text("minutes.decision_line", decision=text(f"decisions.{decision}"), reason=decision_reason).strip(),
+        "",
+    ]
+    return "\n".join(out)
+
+
+# --- the sections of the minutes, each a list of lines --------------------------------------
+
+
+def _section(key: str, lines: list[str]) -> list[str]:
+    """A section that is only a list; "none" when it is empty."""
+    return ["", f"## {text('minutes.' + key)}", "", *_bullets(lines)]
+
+
+def _item_heading(item: dict) -> str:
+    return text("minutes.item_heading", position=item["position"], title=item["title"])
+
+
+def _heading(state: ReviewState, payload: dict, decision: str, number: int | None) -> list[str]:
     if number is None:
         title = text("minutes.title", question=state.question)
     else:
         title = text("minutes.numbered_title", number=number, question=state.question)
-    out: list[str] = [
+    status = "status_draft" if number is None else "status_approved"
+    out = [
         f"# {title}",
         "",
         text(
@@ -182,13 +224,14 @@ def render_markdown(
     ]
     if payload["is_demo"]:
         out += ["", f"> {text('minutes.demo_warning')}"]
+    return out
 
-    out += ["", f"## {text('minutes.result')}", "", secretary["summary"], ""]
+
+def _result(payload: dict) -> list[str]:
+    secretary = payload["secretary"]
+    out = ["", f"## {text('minutes.result')}", "", secretary["summary"], ""]
     for item in payload["items"]:
-        out.append(
-            f"- **{text('minutes.item_heading', position=item['position'], title=item['title'])}**: "
-            f"{text('outcomes.' + item['outcome'])}"
-        )
+        out.append(f"- **{_item_heading(item)}**: {text('outcomes.' + item['outcome'])}")
     out += [
         "",
         text(
@@ -197,23 +240,31 @@ def render_markdown(
             reason=secretary["confidence_reason"],
         ),
     ]
+    return out
 
-    idea = secretary.get("idea")
-    if state.review_type == "assess_idea" and idea:
-        out += ["", f"## {text('minutes.idea')}", "", f"**{text('minutes.idea_must_be_true')}**", ""]
-        out += _bullets(idea["must_be_true"])
-        out += [
-            "",
-            f"**{text('minutes.idea_most_doubtful')}** {idea['most_doubtful']}",
-            "",
-            f"**{text('minutes.idea_cheapest_test')}** {idea['cheapest_test']}",
-        ]
 
-    out += ["", f"## {text('minutes.agreements')}"]
+def _idea(idea: dict) -> list[str]:
+    """Assessing an idea: no yes or no, but what must be true and how to test it."""
+    return [
+        "",
+        f"## {text('minutes.idea')}",
+        "",
+        f"**{text('minutes.idea_must_be_true')}**",
+        "",
+        *_bullets(idea["must_be_true"]),
+        "",
+        f"**{text('minutes.idea_most_doubtful')}** {idea['most_doubtful']}",
+        "",
+        f"**{text('minutes.idea_cheapest_test')}** {idea['cheapest_test']}",
+    ]
+
+
+def _agreements(payload: dict) -> list[str]:
+    out = ["", f"## {text('minutes.agreements')}"]
     for item in payload["items"]:
         out += [
             "",
-            f"### {text('minutes.item_heading', position=item['position'], title=item['title'])}",
+            f"### {_item_heading(item)}",
             "",
             text("minutes.outcome", outcome=text("outcomes." + item["outcome"])),
             "",
@@ -223,24 +274,31 @@ def render_markdown(
             out += ["", item["agreement"]]
         if item["incorporated"]:
             out += ["", text("minutes.incorporated", count=len(item["incorporated"]))]
+    return out
 
-    out += ["", f"## {text('minutes.tasks')}", ""]
-    task_lines = []
-    for task in secretary["tasks"]:
+
+def _tasks(payload: dict) -> list[str]:
+    names = payload["speakers"]
+    lines = []
+    for task in payload["secretary"]["tasks"]:
         extra = []
         if task.get("owner"):
             extra.append(text("minutes.task_owner", owner=owner_name(task["owner"], names)))
         if task.get("due_date"):
             extra.append(text("minutes.task_due", date=task["due_date"]))
-        task_lines.append(task["description"] + (f" ({', '.join(extra)})" if extra else ""))
-    out += _bullets(task_lines)
+        lines.append(task["description"] + (f" ({', '.join(extra)})" if extra else ""))
+    return _section("tasks", lines)
 
-    out += ["", f"## {text('minutes.ballot')}", "", text("minutes.ballot_note")]
+
+def _ballot(state: ReviewState, payload: dict) -> list[str]:
+    """The speakers' votes, then the person's, apart: they are never added up."""
+    names = payload["speakers"]
+    out = ["", f"## {text('minutes.ballot')}", "", text("minutes.ballot_note")]
     for item in payload["items"]:
         counts = item["speaker_votes"]
         out += [
             "",
-            f"**{text('minutes.item_heading', position=item['position'], title=item['title'])}**",
+            f"**{_item_heading(item)}**",
             "",
             "- " + text(
                 "minutes.speaker_votes",
@@ -266,67 +324,58 @@ def render_markdown(
             out.append(f"- {line}. {person.reason}".rstrip())
         else:
             out.append(f"- {text('minutes.person_vote_missing')}")
+    return out
 
-    out += ["", f"## {text('minutes.disagreements')}", ""]
-    lines = []
-    for item in payload["items"]:
-        for objection in item["objections"]:
-            lines.append(
-                text(
-                    "minutes.objection",
-                    name=names.get(objection["profile_id"], objection["profile_id"]),
-                    reason=objection["reason"],
-                )
-            )
+
+def _disagreements(payload: dict) -> list[str]:
+    """Objections with evidence nobody answered, open disagreements and dissents."""
+    names = payload["speakers"]
+    secretary = payload["secretary"]
+    lines = [
+        text(
+            "minutes.objection",
+            name=names.get(objection["profile_id"], objection["profile_id"]),
+            reason=objection["reason"],
+        )
+        for item in payload["items"]
+        for objection in item["objections"]
+    ]
     lines += secretary["disagreements"]
     lines += [
         text("minutes.dissent", name=names.get(d["profile_id"], d["profile_id"]), text=d["text"])
         for d in secretary["dissents"]
     ]
-    out += _bullets(lines)
+    return _section("disagreements", lines)
 
-    out += ["", f"## {text('minutes.change_minds')}", ""]
-    out += _bullets([w for item in payload["items"] for w in item["what_would_change_minds"]])
 
-    out += ["", f"## {text('minutes.assumptions')}", ""]
-    out += _bullets(secretary["assumptions_to_check"])
-
-    out += ["", f"## {text('minutes.alternatives')}", ""]
-    out += _bullets(
-        [alternative_line(a, names) for item in payload["items"] for a in item["alternatives"]]
-    )
-
-    out += ["", f"## {text('minutes.evidence')}", ""]
-    out += _bullets(
+def _evidence(payload: dict) -> list[str]:
+    """What the minutes rest on, and that agreement between agents is not being right."""
+    out = _section(
+        "evidence",
         [
             text("minutes.evidence_line", label=text("evidence_basis." + basis), count=count)
             for basis, count in sorted(payload["evidence_basis"].items())
-        ]
+        ],
     )
     if payload["citation_status"]:
         details = ", ".join(
             f"{text('citation_status.' + s)} {c}" for s, c in sorted(payload["citation_status"].items())
         )
         out += ["", text("minutes.citations_line", details=details)]
-    out += ["", f"> {text('minutes.agents_note')}"]
+    return out + ["", f"> {text('minutes.agents_note')}"]
 
-    out += ["", f"## {text('minutes.context')}", ""]
+
+def _context(state: ReviewState, payload: dict) -> list[str]:
+    """What was asked, of whom, with which files and commit, and what it cost."""
+    out = ["", f"## {text('minutes.context')}", ""]
     out.append(f"- {text('minutes.question', question=state.question)}")
     out.append(f"- {text('minutes.review_type', review_type=text('review_types.' + state.review_type))}")
-    out.append(f"- {text('minutes.speakers', names=', '.join(names.values()))}")
+    out.append(f"- {text('minutes.speakers', names=', '.join(payload['speakers'].values()))}")
     out.append(f"- {files_line(payload)}")
     for commit in payload["code_commits"].values():
         out.append(f"- {text('minutes.commit', commit=commit[:12])}")
     out.append(f"- {spending_line(Spending(**payload['spending']))}")
-
-    out += [
-        "",
-        f"## {text('minutes.decision')}",
-        "",
-        text("minutes.decision_line", decision=text(f"decisions.{decision}"), reason=decision_reason).strip(),
-        "",
-    ]
-    return "\n".join(out)
+    return out
 
 
 def alternative_line(amendment: dict, names: dict[str, str]) -> str:
@@ -371,8 +420,15 @@ def _require_draft(row: sqlite3.Row) -> None:
         raise MinutesStateError("Approved minutes cannot be changed; convene another review")
 
 
+# Every action below checks the state inside its own transaction, so two requests
+# at once cannot both pass the check: the second sees the first one's change.
+
+
 def refresh_markdown(conn: sqlite3.Connection, review_id: int) -> None:
-    """Re-render the draft (after a vote or decision), unless it was edited by hand."""
+    """Re-render the draft (after a vote or decision), unless it was edited by hand.
+
+    Call it inside a transaction, with the change that makes the text out of date.
+    """
     row = conn.execute("SELECT * FROM minutes WHERE review_id = ?", (review_id,)).fetchone()
     if row is None or row["status"] == "approved" or row["is_edited"]:
         return
@@ -380,14 +436,13 @@ def refresh_markdown(conn: sqlite3.Connection, review_id: int) -> None:
     markdown = render_markdown(
         state, json.loads(row["payload"]), row["decision"], row["decision_reason"]
     )
-    with transaction(conn):
-        conn.execute("UPDATE minutes SET markdown = ? WHERE id = ?", (markdown, row["id"]))
+    conn.execute("UPDATE minutes SET markdown = ? WHERE id = ?", (markdown, row["id"]))
 
 
 def edit_draft(conn: sqlite3.Connection, review_id: int, markdown: str) -> None:
     """The person corrects the draft by hand. From then on it is not regenerated."""
-    _require_draft(_row(conn, review_id))
     with transaction(conn):
+        _require_draft(_row(conn, review_id))
         conn.execute(
             "UPDATE minutes SET markdown = ?, is_edited = 1 WHERE review_id = ?",
             (markdown, review_id),
@@ -396,22 +451,22 @@ def edit_draft(conn: sqlite3.Connection, review_id: int, markdown: str) -> None:
 
 def decide(conn: sqlite3.Connection, review_id: int, decision: Decision, reason: str = "") -> None:
     """The person's decision: accepted, rejected or pending, with the reason."""
-    _require_draft(_row(conn, review_id))
     with transaction(conn):
+        _require_draft(_row(conn, review_id))
         conn.execute(
             "UPDATE minutes SET decision = ?, decision_reason = ? WHERE review_id = ?",
             (decision, reason, review_id),
         )
-    refresh_markdown(conn, review_id)
+        refresh_markdown(conn, review_id)
 
 
 def approve(conn: sqlite3.Connection, review_id: int) -> None:
     """Approve the minutes and give them the next number of their project's minutes
     book. After this nothing in them can change."""
-    row = _row(conn, review_id)
-    _require_draft(row)
-    state = load_review(conn, review_id)
     with transaction(conn):
+        row = _row(conn, review_id)
+        _require_draft(row)
+        state = load_review(conn, review_id)
         conn.execute(
             "UPDATE project SET last_minutes_number = last_minutes_number + 1 WHERE id = ?",
             (state.project_id,),

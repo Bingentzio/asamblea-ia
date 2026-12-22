@@ -1,7 +1,7 @@
 // Side menu: sections of the app and the projects of the workspace.
 import { h, mount, svg } from "../dom.js";
 import { icon } from "../icons.js";
-import { app } from "../main.js";
+import { app } from "../app.js";
 import { t } from "../texts.js";
 import { openNewProject } from "./project-dialog.js";
 

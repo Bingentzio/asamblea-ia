@@ -5,13 +5,13 @@
 // are listed once, and the page keeps which ones are ticked.
 import { api } from "../../api.js";
 import { h } from "../../dom.js";
-import { app, reloadProjects } from "../../main.js";
+import { app, reloadProjects } from "../../app.js";
 import { createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { openPicker } from "../picker.js";
 import { openNewProject, openProjectDialog, setProjectArchived } from "../project-dialog.js";
 import { conveneForm } from "./convene-form.js";
-import { buildTree, filesBlock, firstChoice, fitting } from "./files.js";
+import { buildTree, filesBlock, firstChoice, fitting, keptChoice } from "./files.js";
 import { recentReviews } from "./side.js";
 
 // Sensible first choice of speakers per review type; the person changes it at will.
@@ -124,13 +124,14 @@ export function showProject(main, projectId) {
     try {
       const { files, budget, min_budget, max_budget } = await api.get(`/api/projects/${projectId}/files`);
       const firstTime = !state.filesLoaded;
+      const filesBefore = state.files;
       Object.assign(state, { files, defaultBudget: budget, tree: buildTree(files), filesError: null, filesLoaded: true });
       state.budgetBounds = { min: min_budget, max: max_budget };
       if (!form.budget) form.budget = budget;
-      // The first time, a sensible choice; after editing the project, the person's ticks
-      // stay, except for files that are no longer there.
-      const known = new Set(files.map((f) => f.path));
-      form.selected = firstTime ? firstChoice(files, form.budget) : new Set([...form.selected].filter((p) => known.has(p)));
+      // The first time, a sensible choice; after editing the project, the person's ticks stay.
+      form.selected = firstTime
+        ? firstChoice(files, form.budget)
+        : keptChoice(filesBefore, files, form.selected, form.budget);
     } catch (error) {
       Object.assign(state, { files: [], tree: buildTree([]), filesError: error });
     }

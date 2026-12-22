@@ -227,6 +227,13 @@ def archive_project(conn: sqlite3.Connection, project_id: int, archived: bool = 
     return get_project(conn, project_id)
 
 
+def check_project_name(conn: sqlite3.Connection, project_id: int, confirm_name: str) -> None:
+    """The name typed to confirm a deletion must be the project's exact name."""
+    project = get_project(conn, project_id)
+    if confirm_name.strip() != project.name:
+        raise ProjectNameMismatch(project.name)
+
+
 def delete_project(conn: sqlite3.Connection, project_id: int, confirm_name: str) -> None:
     """Delete the project with all its reviews and minutes, approved ones too.
 
@@ -234,9 +241,7 @@ def delete_project(conn: sqlite3.Connection, project_id: int, confirm_name: str)
     project's name. The folders it read are never touched; only the app's own
     records go.
     """
-    project = get_project(conn, project_id)
-    if confirm_name.strip() != project.name:
-        raise ProjectNameMismatch(project.name)
+    check_project_name(conn, project_id, confirm_name)
     with transaction(conn):
         conn.execute(
             "INSERT INTO deletion_permit (review_id) SELECT id FROM review WHERE project_id = ?",

@@ -5,6 +5,7 @@
 //   #/revision/7/acta     the minutes
 //   #/conexiones          connections to the AI
 import { api } from "./api.js";
+import { app, onAppChange, reloadProjects } from "./app.js";
 import { errorBox } from "./components.js";
 import { h, mount } from "./dom.js";
 import { loadTexts, t } from "./texts.js";
@@ -15,24 +16,7 @@ import { showMinutes } from "./views/minutes/index.js";
 import { showProject } from "./views/project/index.js";
 import { showRoom } from "./views/room/index.js";
 
-export const app = {
-  workspace: null,
-  projects: [],
-  projectId: null,
-  section: "project", // Menu section of the current screen.
-  // Closes what the current screen opened, and stops it drawing once the person has left.
-  cleanup: null,
-};
-
-export async function reloadProjects() {
-  app.projects = await api.get(`/api/workspaces/${app.workspace.id}/projects`);
-  renderMenu();
-}
-
-export function setCurrentProject(projectId) {
-  app.projectId = projectId;
-  renderMenu();
-}
+onAppChange(renderMenu);
 
 function route() {
   app.cleanup?.();

@@ -428,6 +428,11 @@ def test_person_action_waits_for_no_job(client, sample, monkeypatch):
             "DELETE", f"/api/projects/{project['id']}", json={"name": project["name"]}, headers=WRITE
         )
         assert busy.status_code == 409 and client.get(f"/api/reviews/{review_id}").status_code == 200
+        # A wrong name is said first, even while a review runs.
+        wrong = client.request(
+            "DELETE", f"/api/projects/{project['id']}", json={"name": "otro"}, headers=WRITE
+        )
+        assert wrong.status_code == 422
     finally:
         release.set()
         jobs.wait(review_id, timeout=10)

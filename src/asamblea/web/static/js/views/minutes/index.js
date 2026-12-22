@@ -2,7 +2,7 @@
 import { api } from "../../api.js";
 import { errorBox, mapLink } from "../../components.js";
 import { h } from "../../dom.js";
-import { setCurrentProject } from "../../main.js";
+import { setCurrentProject } from "../../app.js";
 import { createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { minutesDocument } from "./document.js";

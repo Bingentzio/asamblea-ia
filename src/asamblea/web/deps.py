@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from asamblea.engine import workspaces
 from asamblea.texts import text
 from asamblea.web.jobs import ReviewJobs
 
@@ -38,6 +39,12 @@ def not_found(key: str = "errors.not_found") -> HTTPException:
 
 def conflict(key: str, **values: object) -> HTTPException:
     return HTTPException(status_code=409, detail=text(key, **values))
+
+
+def require_workspace(db: sqlite3.Connection, workspace_id: int) -> None:
+    """404 unless the workspace exists."""
+    if not any(w.id == workspace_id for w in workspaces.list_workspaces(db)):
+        raise not_found()
 
 
 class ArchiveInput(BaseModel):

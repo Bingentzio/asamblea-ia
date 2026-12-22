@@ -66,9 +66,14 @@ class ReviewRunner:
         conn: sqlite3.Connection,
         provider: Provider | None = None,
         on_event: EventHandler | None = None,
+        wrap_provider: Callable[[Provider], Provider] | None = None,
     ) -> None:
+        """provider: one to use instead of the review's connection (tests).
+        wrap_provider: changes the connection's provider once found, for example to
+        pace the demo so the debate can be followed on screen."""
         self.conn = conn
         self._provider = provider
+        self._wrap_provider = wrap_provider or (lambda provider: provider)
         self._on_event = on_event or (lambda event: None)
 
     # --- public --------------------------------------------------------------------
@@ -173,7 +178,8 @@ class ReviewRunner:
         if self._provider is None:
             if state.connection_id is None:
                 raise ConnectionNotAvailable("no connection")
-            self._provider = provider_for(get_connection(self.conn, state.connection_id))
+            found = provider_for(get_connection(self.conn, state.connection_id))
+            self._provider = self._wrap_provider(found)
         return self._provider
 
     def _call(

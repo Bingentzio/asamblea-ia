@@ -9,7 +9,7 @@ from asamblea import __version__
 from asamblea.engine import connections, profiles, tags, workspaces
 from asamblea.engine.bootstrap import StartupReport
 from asamblea.texts import load_texts, text
-from asamblea.web.deps import Db, not_found
+from asamblea.web.deps import Db, not_found, require_workspace
 
 router = APIRouter(prefix="/api")
 
@@ -122,8 +122,7 @@ def list_connections(db: Db, workspace_id: int) -> list[ConnectionView]:
 @router.post("/workspaces/{workspace_id}/connections", status_code=201)
 def create_connection(db: Db, workspace_id: int, data: ClaudeCodeInput) -> ConnectionView:
     """For now only Claude Code connections are created here; the APIs come later."""
-    if not any(w.id == workspace_id for w in workspaces.list_workspaces(db)):
-        raise not_found()
+    require_workspace(db, workspace_id)
     try:
         connection = connections.create_claude_code_connection(
             db, workspace_id, data.name, data.model, data.config_dir

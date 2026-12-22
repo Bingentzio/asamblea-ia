@@ -6,7 +6,7 @@
 import { api } from "../api.js";
 import { errorBox } from "../components.js";
 import { h } from "../dom.js";
-import { app, reloadProjects } from "../main.js";
+import { app, reloadProjects } from "../app.js";
 import { t } from "../texts.js";
 
 const PACKS = ["warehouse", "games"];

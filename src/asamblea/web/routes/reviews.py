@@ -92,14 +92,13 @@ def preview(db: Db, data: PreviewInput) -> Preview:
 def convene(db: Db, jobs: Jobs, data: reviews.ConveneRequest) -> ReviewView:
     """Convene and start the review straight away."""
     try:
-        review_id = reviews.convene(db, data)
+        review_id = jobs.create_and_start(lambda: reviews.convene(db, data))
     except reviews.ProjectNotFound:
         raise not_found() from None
     except reviews.ConveneError as error:
         raise HTTPException(
             422, detail={"code": error.code, "message": text(f"errors.convene.{error.code}")}
         ) from None
-    jobs.start(review_id)
     return _view(db, jobs, review_id)
 
 

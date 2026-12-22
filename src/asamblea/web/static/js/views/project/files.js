@@ -57,6 +57,34 @@ export function firstChoice(files, budget) {
   return total <= budget ? new Set(files.map((f) => f.path)) : new Set();
 }
 
+/**
+ * After the project changes: the person's ticks stay, except for files that are gone.
+ * Files that were not there before (a folder just added) come ticked if, with the
+ * ticked ones, they fit whole; otherwise unticked, so the person chooses.
+ *
+ * With several folders each path starts with its folder's name, so adding a second
+ * folder turns "app.py" into "code/app.py": both are taken as the same file.
+ */
+export function keptChoice(filesBefore, files, selected, budget) {
+  const withoutFolder = (path) => path.slice(path.indexOf("/") + 1);
+  const byPath = new Map();
+  for (const f of filesBefore) {
+    byPath.set(f.path, f.path);
+    if (!byPath.has(withoutFolder(f.path))) byPath.set(withoutFolder(f.path), f.path);
+  }
+  const earlier = (path) => byPath.get(path) ?? byPath.get(withoutFolder(path));
+  const next = new Set();
+  const added = [];
+  for (const f of files) {
+    const old = earlier(f.path);
+    if (old === undefined) added.push(f);
+    else if (selected.has(old)) next.add(f.path);
+  }
+  const size = (list) => list.reduce((sum, f) => sum + f.size, 0);
+  if (size(files.filter((f) => next.has(f.path))) + size(added) <= budget) added.forEach((f) => next.add(f.path));
+  return next;
+}
+
 // --- drawing ----------------------------------------------------------------------------------
 
 /**

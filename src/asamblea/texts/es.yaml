@@ -142,6 +142,10 @@ amendment_resolution:
   text_not_found: El texto que cambiaba ya no está en la propuesta
   not_debated: No llegó a debatirse
 
+# How numbers are written.
+numbers:
+  decimal_separator: ","
+
 minutes:
   title: "Acta: {question}"
   numbered_title: "Acta n.º {number}: {question}"

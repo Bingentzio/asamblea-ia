@@ -343,15 +343,15 @@ def cast_person_vote(
     reason: str = "",
 ) -> None:
     """The person's own vote. It is shown apart and never added to the others."""
-    row = _status(conn, review_id)
-    if row["status"] == "approved":
-        raise ReviewStateError("The minutes are approved")
     owner = conn.execute(
         "SELECT review_id FROM agenda_item WHERE id = ?", (agenda_item_id,)
     ).fetchone()
     if owner is None or owner["review_id"] != review_id:
         raise LookupError(agenda_item_id)
     with transaction(conn):
+        # Checked inside the transaction, so an approval at the same moment cannot slip in.
+        if _status(conn, review_id)["status"] == "approved":
+            raise ReviewStateError("The minutes are approved")
         conn.execute(
             "INSERT INTO vote (agenda_item_id, voter_kind, voter_id, vote, reason, created_at)"
             " VALUES (?, 'person', 'person', ?, ?, ?)"
@@ -359,7 +359,7 @@ def cast_person_vote(
             " DO UPDATE SET vote = excluded.vote, reason = excluded.reason",
             (agenda_item_id, vote, reason, utc_now()),
         )
-    refresh_markdown(conn, review_id)
+        refresh_markdown(conn, review_id)
 
 
 def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | None) -> None:
@@ -443,7 +443,7 @@ def delete_review(conn: sqlite3.Connection, review_id: int) -> None:
     Approved minutes belong to the minutes book and are never deleted one by
     one (only with their whole project). Who calls this checks it is not running.
     """
-    if _status(conn, review_id)["status"] == "approved":
-        raise ReviewStateError("Approved minutes are never deleted; archive them instead")
     with transaction(conn):
+        if _status(conn, review_id)["status"] == "approved":
+            raise ReviewStateError("Approved minutes are never deleted; archive them instead")
         conn.execute("DELETE FROM review WHERE id = ?", (review_id,))

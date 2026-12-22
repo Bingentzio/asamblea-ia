@@ -502,6 +502,22 @@ def test_editing_the_project_keeps_the_files_ticked(app_page):
     expect(box).not_to_be_checked()
 
 
+def test_a_folder_added_to_the_project_comes_ticked(app_page, tmp_path):
+    page = app_page
+    page.get_by_role("checkbox", name="notifications.py").uncheck()
+    extra = tmp_path / "notas"
+    extra.mkdir()
+    (extra / "IDEAS.md").write_text("# Ideas\n", encoding="utf-8")
+    page.get_by_role("button", name="Editar proyecto").click()
+    folders = page.get_by_label("Carpetas que se leen, una por línea")
+    folders.fill(folders.input_value() + "\n" + str(extra))
+    page.get_by_role("button", name="Guardar").click()
+    expect(page.locator("dialog")).to_have_count(0)
+    # The new file comes ticked (it fits); the one the person unticked stays unticked.
+    expect(page.get_by_role("checkbox", name="IDEAS.md")).to_be_checked()
+    expect(page.get_by_role("checkbox", name="notifications.py")).not_to_be_checked()
+
+
 def test_the_keyboard_keeps_its_place_when_the_screen_is_drawn_again(app_page):
     page = app_page
     # Ticking a file redraws the project screen; the same box keeps the focus.
