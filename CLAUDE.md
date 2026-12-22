@@ -4,12 +4,13 @@ Aplicación web local en la que varios participantes con perfiles distintos anal
 
 La app prepara la decisión. Quien decide es la persona.
 
-El tono es el de una asamblea: todos hablan en igualdad, cada uno tiene su turno y lo que cuenta es el argumento, no el cargo. La votación es consultiva: quien decide es la persona. Usar ese vocabulario en la interfaz: convocar, informes previos, propuesta, enmienda, votación, ponente, asistente, opinión particular, libro de actas, participantes, pedir la palabra, turno, atril, orden del día, levantar la sesión, moderador, acuerdos y acta. En el código, una asamblea es una "revisión".
+El tono es el de una asamblea: todos hablan en igualdad, cada uno tiene su turno y lo que cuenta es el argumento, no el cargo. La votación es consultiva: quien decide es la persona. Usar ese vocabulario en la interfaz: convocar, informes previos, propuesta, enmienda, votación, ponente, asistente, opinión particular, libro de actas, participantes, pedir la palabra, turno, atril, orden del día, levantar la sesión, moderador, acuerdos y acta. En los conceptos de este documento, una asamblea es una "revisión"; en el código, `review`.
 
 ## Reglas del proyecto
 
 - Proyecto personal, open source y reutilizable. No incluir nombres, datos ni ejemplos de ninguna empresa real.
 - Licencia MIT. Escribir desde cero: no copiar código de MiroFish (AGPL-3.0).
+- Código en inglés: nombres de ficheros, carpetas, variables, funciones, clases, tablas, campos, rutas de la API, comentarios y tests. Ver el glosario.
 - Interfaz y documentación en español. Textos de la interfaz en un único fichero, para poder traducirla.
 - La app solo lee el código analizado. Nunca lo modifica ni ejecuta.
 - Repositorio principal en GitHub, privado hasta que esté presentable. Gitea queda como copia de seguridad (mirror desde GitHub).
@@ -48,6 +49,29 @@ El tono es el de una asamblea: todos hablan en igualdad, cada uno tiene su turno
 
 Un proyecto tiene muchas revisiones. Se crea otro proyecto cuando cambia el producto, no la pregunta.
 
+### Glosario para el código
+
+| Español | Código |
+|---|---|
+| Espacio | `workspace` |
+| Proyecto | `project` |
+| Revisión (asamblea) | `review` |
+| Orden del día, punto | `agenda`, `agenda_item` |
+| Informe previo | `initial_report` |
+| Ronda, intervención | `round`, `statement` |
+| Propuesta, enmienda | `proposal`, `amendment` |
+| Votación, voto | `ballot`, `vote` |
+| Apoya, matiza, rebate | `support`, `qualify`, `rebut` |
+| Ponente, asistente | `speaker`, `attendee` |
+| Moderador, secretaria | `moderator`, `secretary` |
+| Opinión particular | `dissent` |
+| Acta, libro de actas | `minutes`, `minutes_book` |
+| Acuerdo, tarea, decisión | `agreement`, `task`, `decision` |
+| Ficha, equipo, lista | `profile`, `team`, `checklist` |
+| Biblioteca, documento | `library`, `document` |
+| Cita, respaldo | `citation`, `evidence` |
+| Conexión | `connection` |
+
 ## Qué se toma de una asamblea
 
 | En una asamblea | En la app |
@@ -78,7 +102,7 @@ No se copian el voto vinculante, la delegación de voto, los plazos legales ni u
 
 Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, semilla de la cara e imagen propia opcional.
 
-- Las fichas de serie viven en `fichas/`, una por fichero YAML. Se cargan en SQLite al arrancar y son de solo lectura.
+- Las fichas de serie viven en `profiles/`, una por fichero YAML. Se cargan en SQLite al arrancar y son de solo lectura.
 - Para cambiar una ficha de serie se duplica. La copia vive en la base de datos y una actualización nunca la pisa.
 - Etiquetas: unas fijas, en un fichero, y otras creadas al vuelo.
 - Tres formas de crear una ficha, todas sin IA: elegir del catálogo, rellenar un formulario o escribir solo un texto libre.
