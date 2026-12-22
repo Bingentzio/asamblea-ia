@@ -36,6 +36,8 @@ export function setCurrentProject(projectId) {
 function route() {
   app.cleanup?.();
   app.cleanup = null;
+  // A dialog belongs to the screen that opened it: leaving the screen closes it.
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   const main = document.getElementById("main");
   const hash = location.hash;
   let match;

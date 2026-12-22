@@ -449,3 +449,21 @@ def test_an_archived_project_leaves_the_menu_and_comes_back(app_page, server):
     page.get_by_role("button", name="Recuperar").click()
     expect(page.get_by_text(re.compile(r"^Proyecto archivado"))).to_have_count(0)
     expect(page.locator("#menu .archived-projects")).to_have_count(0)
+
+
+def test_leaving_a_screen_closes_its_dialogs(app_page, server):
+    page = app_page
+    page.get_by_role("button", name="Editar proyecto").click()
+    expect(page.locator("dialog")).to_be_visible()
+    page.evaluate("location.hash = '#/conexiones'")
+    expect(page).to_have_url(re.compile(r"#/conexiones$"))
+    expect(page.locator("dialog")).to_have_count(0)
+
+    # The browser's back and forward buttons too, with the speaker picker open.
+    page.go_back()
+    expect(page).to_have_url(re.compile(r"#/proyecto/1$"))
+    page.get_by_role("button", name="Cambiar").click()
+    expect(page.locator("dialog")).to_be_visible()
+    page.go_forward()
+    expect(page).to_have_url(re.compile(r"#/conexiones$"))
+    expect(page.locator("dialog")).to_have_count(0)
