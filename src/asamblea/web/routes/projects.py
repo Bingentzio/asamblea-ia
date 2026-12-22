@@ -121,10 +121,12 @@ def archive_project(db: Db, project_id: int, data: ArchiveInput) -> workspaces.P
 def delete_project(db: Db, jobs: Jobs, project_id: int, data: DeleteInput) -> None:
     """Delete the project and everything in the app about it. Its folders are not touched."""
     get_project(db, project_id)
-    ids = [r["id"] for r in db.execute("SELECT id FROM review WHERE project_id = ?", (project_id,))]
+    def project_reviews() -> list[int]:
+        return [r["id"] for r in db.execute("SELECT id FROM review WHERE project_id = ?", (project_id,))]
+
     try:
         # None of its reviews may start while the project goes.
-        with jobs.idle(*ids):
+        with jobs.idle(project_reviews):
             workspaces.delete_project(db, project_id, data.name)
     except ReviewBusy:
         raise conflict("errors.project_has_running_review") from None

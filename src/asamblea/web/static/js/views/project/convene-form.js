@@ -129,27 +129,12 @@ function agendaEditor({ form, redraw }) {
           type: "text",
           value: item.title,
           placeholder: t("ui.project.item_placeholder"),
-          "aria-label": `${t("ui.project.agenda")} ${index + 1}`,
+          "aria-label": t("ui.project.agenda_item_label", { n: index + 1 }),
           onInput: (event) => {
             item.title = event.target.value;
           },
         }),
-        validating
-          ? h("textarea", {
-              rows: 2,
-              value: item.description,
-              placeholder: t("ui.project.decision_placeholder"),
-              "aria-label": t("ui.project.decision_placeholder"),
-              onInput: (event) => {
-                item.description = event.target.value;
-              },
-              // Checked when leaving the box, so typing is never interrupted.
-              onChange: redraw,
-            })
-          : null,
-        validating && looksLikeAQuestion(item.description)
-          ? h("p", { class: "small notice warning" }, t("ui.project.decision_is_a_question"))
-          : null,
+        validating ? decisionBox(item) : null,
       ),
       canRemove
         ? linkButton(t("ui.project.remove_item"), () => {
@@ -220,3 +205,29 @@ function quorumWarning({ state, choosePeople }) {
   );
 }
 
+
+/**
+ * When validating a decision, the decision itself; a warning if it reads like a
+ * question. Checked when leaving the box, and only the warning changes: a redraw
+ * there would swallow the click that took the focus away.
+ */
+function decisionBox(item) {
+  const warning = h("p", { class: "small notice warning" }, t("ui.project.decision_is_a_question"));
+  const check = () => {
+    warning.hidden = !looksLikeAQuestion(item.description);
+  };
+  check();
+  return [
+    h("textarea", {
+      rows: 2,
+      value: item.description,
+      placeholder: t("ui.project.decision_placeholder"),
+      "aria-label": t("ui.project.decision_placeholder"),
+      onInput: (event) => {
+        item.description = event.target.value;
+      },
+      onChange: check,
+    }),
+    warning,
+  ];
+}

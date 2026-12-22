@@ -39,7 +39,6 @@ export function showProject(main, projectId) {
     folderOpen: new Map(), // Folders the person opened or closed.
     fileQuery: "",
     filesScroll: 0,
-    refocusSearch: false,
     preview: null, // Estimated calls and missing viewpoints.
     previewAsked: 0, // Quick changes send several estimates; only the latest answer counts.
     error: null,
@@ -171,10 +170,12 @@ export function showProject(main, projectId) {
 
   /** After any change to the form. A failed estimate shows as one error, not one per change. */
   async function changed() {
+    const asked = state.previewAsked + 1;
     try {
       await refreshPreview();
       state.error = null;
     } catch (error) {
+      if (asked !== state.previewAsked) return; // A newer estimate is on its way.
       state.error = error;
     }
     render();
@@ -297,16 +298,10 @@ export function showProject(main, projectId) {
     keepFilesPlace();
   }
 
-  /** A redraw replaces the file list: keep its scroll, and the search box focused while typing. */
+  /** A redraw replaces the file list: keep its scroll. (The focus is kept by screen.js.) */
   function keepFilesPlace() {
     const box = main.querySelector(".tree-box");
     if (box) box.scrollTop = state.filesScroll;
-    if (state.refocusSearch) {
-      state.refocusSearch = false;
-      const search = main.querySelector("#file-search");
-      search?.focus();
-      search?.setSelectionRange(search.value.length, search.value.length);
-    }
   }
 }
 

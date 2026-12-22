@@ -12,7 +12,7 @@ const BASIS_ORDER = ["code", "document", "person", "general_knowledge", "assumpt
 export function minutesSummary(view, minutes) {
   const { secretary, items } = minutes.payload;
   return [
-    resultCard(view, secretary, items),
+    resultCard(view, minutes.payload),
     secretary.idea ? ideaBlock(secretary.idea) : null,
     agreements(items),
     tasks(view, secretary.tasks),
@@ -30,13 +30,15 @@ export function splitHeadline(text) {
   return match ? [match[1], match[2]] : [text.trim(), ""];
 }
 
-function resultCard(view, secretary, items) {
+function resultCard(view, payload) {
+  const { secretary, items } = payload;
   const colour = CONFIDENCE_COLOUR[secretary.confidence] ?? "qualify";
   const [headline, rest] = splitHeadline(secretary.summary ?? "");
   return h(
     "section",
     { class: "result-card" },
-    view.connection_kind === "demo" ? h("p", { class: "small muted" }, t("minutes.demo_warning")) : null,
+    // From the call log, as in the Markdown minutes: it holds even if the connection is removed.
+    payload.is_demo ? h("p", { class: "small muted" }, t("minutes.demo_warning")) : null,
     h("h1", {}, headline),
     rest ? h("p", { class: "lead" }, rest) : null,
     finalProposals(items),
@@ -55,6 +57,7 @@ function resultCard(view, secretary, items) {
  * nobody objected to. Said plainly when none prospered.
  */
 function finalProposals(items) {
+  if (!items.length) return null;
   const several = items.length > 1;
   return h(
     "div",

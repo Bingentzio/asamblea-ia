@@ -294,6 +294,7 @@ ui:
     show_archived: "Archivadas ({count})"
     back_to_reviews: Volver a las asambleas
     fewer_reviews: Ver solo las últimas
+    agenda_item_label: "Punto {n} del orden del día"
     review_search: Buscar una asamblea
     no_reviews: Todavía no hay ninguna asamblea en este proyecto.
     write_question: Escribe qué llevas a la asamblea.
@@ -307,12 +308,14 @@ ui:
       openai_api: API de OpenAI
     demo_explained: Respuestas de ejemplo, sin cuenta ni gasto. Sirve para ver cómo funciona.
     model: Modelo
+    model_label: "Modelo:"
     models:
       default: El que elija Claude Code
       sonnet: Sonnet
       opus: Opus
       haiku: Haiku
     folder: Carpeta de la sesión
+    folder_label: "Carpeta de la sesión:"
     folder_default: La sesión habitual de Claude Code
     login: "Para iniciar sesión, escribe esto en tu terminal:"
     login_note: La app nunca pide, lee ni guarda tus credenciales. Entras con el programa oficial.

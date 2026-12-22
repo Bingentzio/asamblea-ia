@@ -11,12 +11,14 @@ import { t } from "../texts.js";
  * state: the screen's state, with `view` (the review as the server draws it) and
  * `actionError`; render draws the screen again. Both the room and the minutes have them.
  */
+const LEFT = Symbol("left the screen");
+
 export function reviewActions(state, render) {
   const { view } = state;
   const attempt = async (action) => {
     state.actionError = null;
     try {
-      await action();
+      if ((await action()) === LEFT) return; // Another screen is coming: nothing to draw here.
     } catch (error) {
       state.actionError = error;
     }
@@ -46,6 +48,7 @@ export function reviewActions(state, render) {
             attempt(async () => {
               await api.delete(`/api/reviews/${view.id}`);
               location.hash = `#/proyecto/${view.project_id}`;
+              return LEFT;
             });
           },
         },

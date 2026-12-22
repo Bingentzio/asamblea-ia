@@ -21,7 +21,7 @@ import logging
 import sqlite3
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -87,13 +87,16 @@ class ReviewJobs:
             self.broker.publish({"type": "stopped", "review_id": review_id, "status": status})
 
     @contextmanager
-    def idle(self, *review_ids: int) -> Iterator[None]:
-        """Hold these reviews still: none is running and none can start until the block ends.
+    def idle(self, review_ids: int | Callable[[], Iterable[int]]) -> Iterator[None]:
+        """Hold reviews still: none is running and none can start until the block ends.
 
-        Raises ReviewBusy if one of them is running now.
+        review_ids is one review, or a function that lists them; it is called once
+        the lock is held, so a review created just before cannot slip through.
+        Raises ReviewBusy if one of them is running now. While held, starting any
+        review waits, so keep the block short.
         """
         with self._lock:
-            for review_id in review_ids:
+            for review_id in [review_ids] if isinstance(review_ids, int) else review_ids():
                 if self.is_running(review_id):
                     raise ReviewBusy(review_id)
             yield

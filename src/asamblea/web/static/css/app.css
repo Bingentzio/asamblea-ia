@@ -238,6 +238,7 @@ textarea { resize: vertical; }
 .badge.stance-rebut, .badge.vote-against, .badge.outcome-disagreement, .badge.outcome-rejected { background: var(--rebut-soft); }
 .badge.demo, .badge.draft { color: var(--qualify); background: var(--qualify-soft); }
 .badge.archived { color: var(--muted); background: var(--surface-2); }
+.text-muted { color: var(--muted); }   /* built in side.js: text-${colour} */
 
 /* Comic faces, drawn in faces.js. The ring shows the stance. */
 .avatar { --size: 64px; width: var(--size); height: var(--size); border-radius: 50%; flex: none; overflow: hidden;
@@ -414,7 +415,8 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(
 .seat-name { font-size: .8rem; font-weight: 700; line-height: 1.2; }
 /* A soft halo behind names, so they read over any tier. */
 .seat .participant-name, .seat .participant-title { text-shadow: 0 0 6px var(--hall-1), 0 0 2px var(--hall-1); }
-.seat .avatar { box-shadow: 0 6px 12px -6px rgb(22 24 29 / .45); }
+/* A drop shadow (a filter), so it adds to the stance ring and the next-speaker ring instead of replacing them. */
+.seat .avatar { filter: drop-shadow(0 4px 5px rgb(22 24 29 / .3)); }
 .seat-mood { display: inline-flex; gap: 3px; align-items: center; font-size: .72rem; font-weight: 700; }
 .seat.empty .seat-name { color: var(--muted); font-weight: 500; }
 
@@ -436,7 +438,7 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(
 
 /* Hands up to vote, and the vote on each item under the name. */
 .raised-hand { position: absolute; top: -14px; left: calc(50% + 18px); z-index: 1; display: grid; place-items: center;
-  width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--comic-ink); background: var(--surface); }
+  width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); }
 .raised-hand.vote-for { color: var(--support); background: var(--support-soft); }
 .raised-hand.vote-against { color: var(--rebut); background: var(--rebut-soft); }
 .raised-hand.vote-abstain, .raised-hand.vote-mixed { color: var(--qualify); background: var(--qualify-soft); }
@@ -447,7 +449,7 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(
 .seat-vote.vote-abstain { color: var(--qualify); background: var(--qualify-soft); }
 
 /* Your turn: your seat lights up and you are called to the lectern. */
-.seat.you.turn .avatar { box-shadow: 0 0 0 5px var(--yellow), 0 0 0 8px var(--comic-ink); }
+.seat.you.turn .avatar { box-shadow: 0 0 0 5px var(--yellow), 0 0 0 8px var(--line); }
 .seat.you.turn .seat-name { font-weight: 800; }
 
 /* The lectern, in the middle, with a wooden stand beside it. */
@@ -455,7 +457,7 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(
   background: var(--surface); border: var(--border); border-radius: 16px; padding: 16px; box-shadow: var(--shadow), var(--lift-3); }
 .lectern-speaker { display: flex; gap: 14px; align-items: flex-start; }
 .lectern-speaker p { margin: 4px 0 8px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-.lectern.your-turn { border-color: var(--comic-ink); background: var(--surface); box-shadow: 6px 6px 0 var(--yellow); }
+.lectern.your-turn { border-color: var(--line); background: var(--surface); box-shadow: 6px 6px 0 var(--yellow); }
 /* The result, lower than a statement, so it does not cover the votes under the top seats. */
 .lectern.results { width: min(620px, 70%); top: 60%; padding: 12px 16px; }
 .results ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
@@ -585,7 +587,7 @@ table.ballot tbody th { font-weight: 700; }
 @keyframes pulse { 50% { opacity: .45; } }
 @keyframes pop { 0% { transform: scale(.85); } 70% { transform: scale(1.06); } }
 @keyframes fade { from { opacity: 0; } }
-@keyframes call { 50% { box-shadow: 0 0 0 9px var(--yellow), 0 0 0 12px var(--comic-ink); } }
+@keyframes call { 50% { box-shadow: 0 0 0 9px var(--yellow), 0 0 0 12px var(--line); } }
 @keyframes flow { to { stroke-dashoffset: -13; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
@@ -653,7 +655,7 @@ table.ballot tbody th { font-weight: 700; }
 [data-theme="dark"] .participant-card { box-shadow: 4px 4px 0 #000; }
 [data-theme="dark"] .table { border-color: #000; }
 [data-theme="dark"] .brand-seat { fill: #10131A; }
-[data-theme="dark"] .seat .avatar { box-shadow: 0 6px 12px -6px rgb(0 0 0 / .8); }
+[data-theme="dark"] .seat .avatar { filter: drop-shadow(0 4px 6px rgb(0 0 0 / .7)); }
 
 /* Medium screens: a narrower menu and side column, so the main card keeps its room. */
 @media (max-width: 1180px) and (min-width: 961px) {

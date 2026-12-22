@@ -344,7 +344,7 @@ def test_a_decision_written_as_a_question_is_pointed_out(app_page):
     expect(page.get_by_text(re.compile(r"^Parece una pregunta"))).to_be_visible()
     decision.fill("El precio será 4,99 €")
     decision.blur()
-    expect(page.get_by_text(re.compile(r"^Parece una pregunta"))).to_have_count(0)
+    expect(page.get_by_text(re.compile(r"^Parece una pregunta"))).to_be_hidden()
 
 
 def test_the_minutes_show_the_final_text_and_what_it_cost(app_page, server):
@@ -497,3 +497,18 @@ def test_editing_the_project_keeps_the_files_ticked(app_page):
     expect(page.locator("dialog")).to_have_count(0)
     expect(page.get_by_role("checkbox", name="DECISIONS.md")).to_be_checked()
     expect(box).not_to_be_checked()
+
+
+def test_the_keyboard_keeps_its_place_when_the_screen_is_drawn_again(app_page):
+    page = app_page
+    # Ticking a file redraws the project screen; the same box keeps the focus.
+    box = page.get_by_role("checkbox", name="notifications.py")
+    box.focus()
+    page.evaluate("document.activeElement.dataset.before = 'yes'")
+    page.keyboard.press("Space")
+    expect(box).not_to_be_checked()
+    # Wait until the old box is gone: the screen was drawn again with the new estimate.
+    expect(page.locator("[data-before]")).to_have_count(0)
+    expect(box).to_be_focused()
+    page.keyboard.press("Space")
+    expect(box).to_be_checked()

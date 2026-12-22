@@ -83,7 +83,7 @@ export function filesBlock(ctx) {
     h("p", { class: "small muted" }, t("ui.project.send_explained")),
     filesError ? errorBox(filesError) : null,
     state.project.folders.length ? null : h("p", { class: "muted" }, t("ui.project.no_folders")),
-    files.length && total > budget && !form.selected.size
+    files.length > 0 && total > budget && !form.selected.size
       ? h("p", { class: "small notice warning" }, t("ui.project.too_big", { count: files.length, size: kb(total), budget: kb(budget) }))
       : null,
     files.length ? toolbar(ctx) : null,
@@ -129,7 +129,6 @@ function toolbar(ctx) {
       onInput: (event) => {
         state.fileQuery = event.target.value;
         state.filesScroll = 0;
-        state.refocusSearch = true; // The redraw replaces the box: typing goes on in the new one.
         ctx.redraw();
       },
     }),

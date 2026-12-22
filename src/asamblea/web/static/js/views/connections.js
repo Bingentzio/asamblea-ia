@@ -98,6 +98,13 @@ export function showConnections(main) {
     try {
       await navigator.clipboard.writeText(connection.login_command);
       state.copied = connection.id;
+      // "Copiado" for a moment, then the button is "Copiar" again.
+      setTimeout(() => {
+        if (state.copied === connection.id) {
+          state.copied = null;
+          render();
+        }
+      }, 2000);
     } catch {
       state.copied = null; // No clipboard (plain http on another host): the command is in sight.
     }
@@ -160,11 +167,12 @@ export function showConnections(main) {
     return h(
       "div",
       { class: "connection-details" },
-      h("p", {}, h("span", { class: "label" }, `${t("ui.connections.model")}: `), model),
+      h("p", {}, h("span", { class: "label" }, t("ui.connections.model_label")), " ", model),
       h(
         "p",
         {},
-        h("span", { class: "label" }, `${t("ui.connections.folder")}: `),
+        h("span", { class: "label" }, t("ui.connections.folder_label")),
+        " ",
         connection.config_dir ? h("code", {}, connection.config_dir) : t("ui.connections.folder_default"),
       ),
       accountLine(connection.id),

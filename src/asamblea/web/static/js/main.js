@@ -41,21 +41,22 @@ function route() {
   const main = document.getElementById("main");
   enter(main);
   const hash = location.hash;
+  const connections = hash === "#/conexiones";
   const room = hash.match(/^#\/revision\/(\d+)$/);
   const minutes = hash.match(/^#\/revision\/(\d+)\/acta$/);
   const project = hash.match(/^#\/proyecto\/(\d+)$/);
   // No screen in the address: the first project not archived.
   const first = app.projects.find((p) => !p.archived);
-  if (hash !== "#/conexiones" && !room && !minutes && !project && first) {
+  if (!connections && !room && !minutes && !project && first) {
     location.replace(`#/proyecto/${first.id}`);
     return; // The address changed: route() runs again.
   }
   // The menu is drawn once, knowing the screen. A review sets its project once loaded.
-  app.section = hash === "#/conexiones" ? "connections" : "project";
+  app.section = connections ? "connections" : "project";
   if (project) app.projectId = Number(project[1]);
-  else if (!room && !minutes && hash !== "#/conexiones") app.projectId = null;
+  else if (!room && !minutes && !connections) app.projectId = null;
   renderMenu();
-  if (hash === "#/conexiones") app.cleanup = showConnections(main);
+  if (connections) app.cleanup = showConnections(main);
   else if (minutes) app.cleanup = showMinutes(main, Number(minutes[1]));
   else if (room) app.cleanup = showRoom(main, Number(room[1]));
   else if (project) app.cleanup = showProject(main, app.projectId);

@@ -9,6 +9,9 @@ const SECTIONS = ["project", "participants", "libraries", "minutes_book", "conne
 // Sections that work; the rest arrive in later phases.
 const ADDRESSES = { connections: "#/conexiones" };
 
+// Whether the person opened the archived projects: the menu is drawn again often.
+let archivedOpen = false;
+
 export function renderMenu() {
   const nav = document.getElementById("menu");
   if (!nav || !app.workspace) return;
@@ -54,7 +57,13 @@ export function renderMenu() {
     archived.length
       ? h(
           "details",
-          { class: "archived-projects", open: archived.some((p) => p.id === app.projectId) },
+          {
+            class: "archived-projects",
+            open: archivedOpen || archived.some((p) => p.id === app.projectId),
+            onToggle: (event) => {
+              archivedOpen = event.target.open;
+            },
+          },
           h("summary", {}, t("ui.menu.archived", { count: archived.length })),
           h("ul", { class: "projects" }, archived.map(projectLink)),
         )

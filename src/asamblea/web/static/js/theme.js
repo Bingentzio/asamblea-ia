@@ -4,18 +4,32 @@
 (() => {
   const KEY = "asamblea.theme";
   const system = matchMedia("(prefers-color-scheme: dark)");
-  const chosen = () => localStorage.getItem(KEY) || "auto";
+  // Storage can be blocked (private mode, strict settings): then the system decides.
+  const stored = () => {
+    try {
+      return localStorage.getItem(KEY);
+    } catch {
+      return null;
+    }
+  };
+  const chosen = () => stored() || "auto";
+  let override = null; // The choice of this visit, if it could not be stored.
   const apply = () => {
-    const choice = chosen();
+    const choice = override ?? chosen();
     const dark = choice === "dark" || (choice === "auto" && system.matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   };
   system.addEventListener("change", apply);
   window.asambleaTheme = {
-    chosen,
+    chosen: () => override ?? chosen(),
     choose(choice) {
-      if (choice === "auto") localStorage.removeItem(KEY);
-      else localStorage.setItem(KEY, choice);
+      override = choice;
+      try {
+        if (choice === "auto") localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, choice);
+      } catch {
+        // Not kept for the next visit; it still applies now.
+      }
       apply();
     },
   };

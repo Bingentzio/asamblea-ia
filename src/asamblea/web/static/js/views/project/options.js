@@ -9,7 +9,8 @@ const QUICK_MODE = { speakers: 3, rounds: 1 };
 export function options({ state, form, redraw, changed }) {
   // Without a cap of their own, real connections get one a little above the estimate.
   const fallback = state.preview?.default_max_calls ?? null;
-  const limit = Number.parseInt(form.max_calls, 10) > 0 ? Number.parseInt(form.max_calls, 10) : fallback;
+  const typed = Number.parseInt(form.max_calls, 10);
+  const limit = typed > 0 ? typed : fallback;
   const summary = t("ui.project.options_summary", {
     rounds: form.rounds,
     limit: limit ? t("ui.project.limit_summary", { count: limit }) : t("ui.project.no_limit_summary"),
@@ -49,7 +50,7 @@ export function options({ state, form, redraw, changed }) {
     type: "number",
     min: Math.round(min / 1000),
     max: Math.round(max / 1000),
-    step: 10,
+    step: 1,
     value: Math.round(form.budget / 1000),
     inputmode: "numeric",
     onChange: (event) => {
