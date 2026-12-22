@@ -584,3 +584,33 @@ def test_the_minutes_book_follows_tasks_and_decisions(app_page, server):
     page.goto(f"{server.url}/#/proyecto/1")
     page.get_by_role("link", name="Libro de actas").click()
     expect(page).to_have_url(re.compile(r"#/proyecto/1/actas$"))
+
+
+def test_profiles_are_duplicated_changed_written_freely_and_deleted(app_page, server):
+    page = app_page
+    page.get_by_role("link", name="Participantes").click()
+    expect(page).to_have_url(re.compile(r"#/participantes$"))
+    page.locator(".catalogue-card", has_text="Amaia").click()
+    panel = page.locator(".profile-panel")
+    expect(panel).to_contain_text("Ficha de serie")
+    panel.get_by_role("button", name="Duplicar para cambiarla").click()
+    expect(panel).to_contain_text("Copia tuya, editable")
+    panel.get_by_role("button", name="Cambiar la ficha").click()
+    panel.get_by_label("Rol corto").fill("QA prudente")
+    panel.get_by_label("Modelo de Claude").select_option("haiku")
+    panel.get_by_role("button", name="Guardar").click()
+    expect(panel).to_contain_text("Ficha guardada.")
+    expect(panel).to_contain_text("QA prudente")
+    expect(panel).to_contain_text("Haiku")
+
+    page.get_by_role("button", name="Escribir en texto libre").click()
+    panel.get_by_label("Nombre").fill("Oihana")
+    panel.get_by_label("Cómo es este participante").fill("Mira siempre cuánto cuesta mantenerlo.")
+    panel.get_by_role("button", name="Guardar").click()
+    expect(panel).to_contain_text("Ficha creada.")
+    expect(page.locator(".catalogue-card", has_text="Oihana")).to_be_visible()
+
+    page.once("dialog", lambda dialog: dialog.accept())
+    panel.get_by_role("button", name="Borrar").click()
+    expect(panel).to_contain_text("Ficha de Oihana borrada.")
+    expect(page.locator(".catalogue-card", has_text="Oihana")).to_have_count(0)

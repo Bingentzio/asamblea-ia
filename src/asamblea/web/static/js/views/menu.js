@@ -7,7 +7,7 @@ import { openNewProject } from "./project-dialog.js";
 
 const SECTIONS = ["project", "participants", "libraries", "minutes_book", "connections"];
 // Sections that work; the rest arrive in later phases.
-const ADDRESSES = { connections: "#/conexiones" };
+const ADDRESSES = { participants: "#/participantes", connections: "#/conexiones" };
 // Sections of the project open: they need one.
 const PROJECT_ADDRESSES = { minutes_book: (id) => `#/proyecto/${id}/actas` };
 
@@ -22,7 +22,9 @@ export function renderMenu() {
   const archived = app.projects.filter((p) => p.archived);
   const href = (key) => {
     if (key === "project") return projectHref;
-    if (PROJECT_ADDRESSES[key]) return app.projectId ? PROJECT_ADDRESSES[key](app.projectId) : null;
+    // Outside a project, the one open last, or else the first.
+    const id = app.projectId ?? app.lastProjectId ?? active[0]?.id;
+    if (PROJECT_ADDRESSES[key]) return id ? PROJECT_ADDRESSES[key](id) : null;
     return ADDRESSES[key];
   };
   const link = (key) => {

@@ -134,3 +134,20 @@ def test_changing_the_model_of_a_builtin_profile_makes_one_copy_that_replaces_it
 def test_only_claude_models_can_be_set(db):
     with pytest.raises(ValueError):
         profiles.set_model(db, "qa", "gpt-5")
+
+
+def test_a_profile_file_goes_out_and_comes_back_the_same(db):
+    original = profiles.get_profile(db, "qa")
+    text = profiles.export_yaml(original)
+    assert "name: Amaia" in text and "model: sonnet" in text and "is_builtin" not in text
+    again = profiles.import_yaml(db, text)
+    assert not again.is_builtin and again.id != "qa"
+    same = ("name", "title", "role", "category", "tags", "concerns", "review_focus", "stubbornness", "model")
+    assert {f: getattr(again, f) for f in same} == {f: getattr(original, f) for f in same}
+    assert again.face_seed == original.face_seed  # Same face.
+
+
+@pytest.mark.parametrize("text", ["- a list", "name: [unclosed", "name: Ane\nsalary: 3", "role: sin nombre"])
+def test_a_file_that_is_not_a_profile_is_refused(db, text):
+    with pytest.raises(profiles.InvalidProfileFile):
+        profiles.import_yaml(db, text)

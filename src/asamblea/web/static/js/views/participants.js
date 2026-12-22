@@ -1,0 +1,370 @@
+// Participants: the catalogue of profiles, and the panel to see, change or create one.
+//
+// Built-in profiles are read-only: they are duplicated to change them. Three ways to
+// create one, all without AI: duplicate from the catalogue, fill in the form, or write a
+// free text. A profile can also be exported and imported as a YAML file.
+import { api } from "../api.js";
+import { avatar, errorBox, modelName } from "../components.js";
+import { h } from "../dom.js";
+import { createScreen } from "../screen.js";
+import { t } from "../texts.js";
+
+const CATEGORIES = ["development", "tech_leadership", "product", "risk", "business", "general", "warehouse", "games"];
+const STUBBORNNESS = ["low", "medium", "high"];
+const MODELS = ["", "opus", "sonnet", "haiku"];
+
+const lines = (text) => text.split("\n").map((l) => l.trim()).filter(Boolean);
+
+export function showParticipants(main) {
+  const screen = createScreen(main);
+  const state = {
+    profiles: null,
+    tags: [],
+    category: "all",
+    selected: null, // id of the profile in the panel
+    mode: "view", // view | edit | new | free
+    form: null,
+    error: null,
+    panelError: null,
+    notice: null,
+  };
+
+  load();
+  return () => screen.close();
+
+  async function load(select) {
+    try {
+      const [profiles, tags] = await Promise.all([api.get("/api/profiles"), api.get("/api/tags")]);
+      Object.assign(state, { profiles, tags, error: null });
+      if (select) state.selected = select;
+      if (!state.profiles.some((p) => p.id === state.selected)) state.selected = state.profiles[0]?.id ?? null;
+    } catch (error) {
+      state.error = error;
+    }
+    render();
+  }
+
+  function current() {
+    return state.profiles.find((p) => p.id === state.selected);
+  }
+  function tagLabel(slug) {
+    return state.tags.find((tag) => tag.slug === slug)?.label ?? slug;
+  }
+  function tagSlug(label) {
+    return state.tags.find((tag) => tag.label.toLowerCase() === label.toLowerCase())?.slug ?? label;
+  }
+
+  function open(mode, profile = null) {
+    state.mode = mode;
+    state.panelError = null;
+    state.notice = null;
+    state.form = formOf(profile);
+    render();
+  }
+
+  function formOf(p) {
+    return {
+      name: p?.name ?? "",
+      title: p?.title ?? "",
+      role: p?.role ?? "",
+      category: p?.category ?? "general",
+      tags: (p?.tags ?? []).map(tagLabel).join(", "),
+      concerns: p?.concerns ?? "",
+      review_focus: (p?.review_focus ?? []).join("\n"),
+      experience: p?.experience ?? "",
+      stubbornness: p?.stubbornness ?? "medium",
+      sources: (p?.sources ?? []).join("\n"),
+      model: p?.model ?? "",
+      face_seed: p?.face_seed ?? `face-${Math.random().toString(36).slice(2, 10)}`,
+      pack: p?.pack ?? null,
+    };
+  }
+
+  function payload(form) {
+    return {
+      ...form,
+      tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean).map(tagSlug),
+      review_focus: lines(form.review_focus),
+      sources: lines(form.sources),
+    };
+  }
+
+  /** Run a change; show its error in the panel, or select what it returns. */
+  async function act(change, notice = null) {
+    try {
+      const profile = await change();
+      state.mode = "view";
+      state.notice = notice;
+      await load(profile?.id);
+    } catch (error) {
+      state.panelError = error;
+      render();
+    }
+  }
+
+  function save() {
+    const body = payload(state.form);
+    if (state.mode === "edit") act(() => api.put(`/api/profiles/${state.selected}`, body), t("ui.participants.saved"));
+    else act(() => api.post("/api/profiles", body), t("ui.participants.created"));
+  }
+
+  function duplicate(profile) {
+    act(() => api.post(`/api/profiles/${profile.id}/duplicate`), t("ui.participants.duplicated"));
+  }
+
+  async function remove(profile) {
+    if (!confirm(t("ui.participants.confirm_delete", { name: profile.name }))) return;
+    try {
+      await api.delete(`/api/profiles/${profile.id}`);
+      state.selected = null;
+      state.notice = t("ui.participants.deleted", { name: profile.name });
+      await load();
+    } catch (error) {
+      state.panelError = error;
+      render();
+    }
+  }
+
+  function importFile() {
+    const input = h("input", { type: "file", accept: ".yaml,.yml,text/yaml" });
+    input.addEventListener("change", async () => {
+      const [file] = input.files;
+      if (!file) return;
+      const text = await file.text();
+      act(() => api.post("/api/profiles/import", { text }), t("ui.participants.imported"));
+    });
+    input.click();
+  }
+
+  // --- the screen --------------------------------------------------------------------------
+
+  function render() {
+    if (!state.profiles) return screen.drawWaiting(state.error, () => load());
+    const shown = state.profiles.filter((p) => state.category === "all" || p.category === state.category);
+    const present = CATEGORIES.filter((c) => state.profiles.some((p) => p.category === c));
+    screen.draw(
+      h(
+        "header",
+        { class: "page-header" },
+        h("div", {}, h("h1", {}, t("ui.participants.title")), h("p", { class: "muted" }, t("ui.participants.subtitle"))),
+        h(
+          "div",
+          {},
+          h("button", { type: "button", onClick: importFile }, t("ui.participants.import")),
+          h("button", { type: "button", onClick: () => open("free") }, t("ui.participants.free_text")),
+          h("button", { type: "button", class: "primary", onClick: () => open("new") }, t("ui.participants.new")),
+        ),
+      ),
+      h(
+        "div",
+        { class: "chips", role: "group", "aria-label": t("ui.participants.filter") },
+        ["all", ...present].map((key) =>
+          h(
+            "button",
+            {
+              type: "button",
+              class: "chip",
+              "aria-pressed": String(state.category === key),
+              onClick: () => {
+                state.category = key;
+                render();
+              },
+            },
+            key === "all" ? t("ui.picker.all") : t(`categories.${key}`),
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { class: "participants-layout" },
+        h("ul", { class: "catalogue", "aria-label": t("ui.participants.catalogue") }, shown.map(card)),
+        h("section", { class: "profile-panel", "aria-label": t("ui.participants.panel") }, panel()),
+      ),
+    );
+  }
+
+  function card(p) {
+    const on = p.id === state.selected && state.mode !== "new" && state.mode !== "free";
+    return h(
+      "li",
+      {},
+      h(
+        "button",
+        {
+          type: "button",
+          class: on ? "catalogue-card on" : "catalogue-card",
+          "aria-pressed": String(on),
+          onClick: () => {
+            state.selected = p.id;
+            state.mode = "view";
+            state.panelError = null;
+            state.notice = null;
+            render();
+            // On a narrow screen the panel is above the catalogue: bring it into view.
+            if (matchMedia("(max-width: 900px)").matches) main.querySelector(".profile-panel")?.scrollIntoView();
+          },
+        },
+        avatar(p, { size: 72 }),
+        h("strong", {}, p.name),
+        h("span", { class: "small muted" }, p.title || t(`categories.${p.category}`)),
+        h("span", { class: "small muted" }, p.is_builtin ? t("ui.participants.builtin") : t("ui.participants.yours")),
+      ),
+    );
+  }
+
+  function panel() {
+    const top = [
+      state.notice ? h("p", { class: "notice", role: "status" }, state.notice) : null,
+      state.panelError ? errorBox(state.panelError) : null,
+    ];
+    if (state.mode === "free") return [...top, freeForm()];
+    if (state.mode === "new" || state.mode === "edit") return [...top, editForm()];
+    const p = current();
+    return p ? [...top, profileView(p)] : top;
+  }
+
+  function profileView(p) {
+    const field = (label, value) => (value ? h("div", { class: "profile-field" }, h("b", {}, label), value) : null);
+    const list = (label, items) =>
+      items.length ? h("div", { class: "profile-field" }, h("b", {}, label), h("ul", {}, items.map((i) => h("li", {}, i)))) : null;
+    return [
+      h("div", { class: "panel-face" }, avatar(p, { size: 92 }), h("div", {}, h("h2", {}, p.name), h("p", { class: "muted" }, p.title))),
+      h("p", { class: "small muted" }, p.is_builtin ? t("ui.participants.builtin_note") : t("ui.participants.yours_note")),
+      field(t("ui.participants.fields.role"), p.role),
+      field(t("ui.participants.fields.category"), t(`categories.${p.category}`)),
+      p.tags.length ? field(t("ui.participants.fields.tags"), p.tags.map(tagLabel).join(", ")) : null,
+      field(t("ui.participants.fields.concerns"), p.concerns),
+      list(t("ui.participants.fields.review_focus"), p.review_focus),
+      field(t("ui.participants.fields.experience"), p.experience),
+      field(t("ui.participants.fields.stubbornness"), t(`stubbornness.${p.stubbornness}`)),
+      list(t("ui.participants.fields.sources"), p.sources),
+      field(t("ui.participants.fields.model"), modelName(p.model)),
+      h(
+        "div",
+        { class: "panel-actions" },
+        p.is_builtin
+          ? h("button", { type: "button", class: "primary", onClick: () => duplicate(p) }, t("ui.participants.duplicate_to_change"))
+          : h("button", { type: "button", class: "primary", onClick: () => open("edit", p) }, t("ui.participants.edit")),
+        p.is_builtin ? null : h("button", { type: "button", onClick: () => duplicate(p) }, t("ui.participants.duplicate")),
+        h("a", { class: "button", href: `/api/profiles/${p.id}/file`, download: "" }, t("ui.participants.export")),
+        p.is_builtin ? null : h("button", { type: "button", class: "link danger", onClick: () => remove(p) }, t("ui.participants.delete")),
+      ),
+    ];
+  }
+
+  function input(key, label, { area = 0, hint = null, required = false } = {}) {
+    const attrs = {
+      value: state.form[key],
+      required,
+      onInput: (event) => (state.form[key] = event.target.value),
+    };
+    return h(
+      "label",
+      { class: "form-field" },
+      h("span", { class: "label" }, label),
+      area ? h("textarea", { ...attrs, rows: area }) : h("input", { ...attrs, type: "text" }),
+      hint ? h("small", { class: "muted" }, hint) : null,
+    );
+  }
+
+  function select(key, label, options, text) {
+    return h(
+      "label",
+      { class: "form-field" },
+      h("span", { class: "label" }, label),
+      h(
+        "select",
+        { onChange: (event) => (state.form[key] = event.target.value) },
+        options.map((o) => h("option", { value: o, selected: o === state.form[key] }, text(o))),
+      ),
+    );
+  }
+
+  function faceRow() {
+    return h(
+      "div",
+      { class: "panel-face" },
+      avatar({ ...state.form, id: "draft" }, { size: 92 }),
+      h(
+        "button",
+        {
+          type: "button",
+          onClick: () => {
+            state.form.face_seed = `face-${Math.random().toString(36).slice(2, 10)}`;
+            render();
+          },
+        },
+        t("ui.participants.other_face"),
+      ),
+    );
+  }
+
+  function editForm() {
+    const f = "ui.participants.fields";
+    return h(
+      "form",
+      {
+        class: "profile-form",
+        onSubmit: (event) => {
+          event.preventDefault();
+          save();
+        },
+      },
+      h("h2", {}, state.mode === "new" ? t("ui.participants.new") : t("ui.participants.editing")),
+      faceRow(),
+      input("name", t(`${f}.name`), { required: true }),
+      input("title", t(`${f}.title`), { hint: t(`${f}.title_hint`) }),
+      input("role", t(`${f}.role`), { area: 2 }),
+      select("category", t(`${f}.category`), CATEGORIES, (c) => t(`categories.${c}`)),
+      input("tags", t(`${f}.tags`), { hint: t(`${f}.tags_hint`) }),
+      input("concerns", t(`${f}.concerns`), { area: 2 }),
+      input("review_focus", t(`${f}.review_focus`), { area: 4, hint: t(`${f}.one_per_line`) }),
+      input("experience", t(`${f}.experience`), { area: 2 }),
+      select("stubbornness", t(`${f}.stubbornness`), STUBBORNNESS, (s) => t(`stubbornness.${s}`)),
+      input("sources", t(`${f}.sources`), { area: 2, hint: t(`${f}.one_per_line`) }),
+      select("model", t(`${f}.model`), MODELS, modelName),
+      formButtons(),
+    );
+  }
+
+  /** Only a name and a free text: what the profile cares about, in the person's words. */
+  function freeForm() {
+    return h(
+      "form",
+      {
+        class: "profile-form",
+        onSubmit: (event) => {
+          event.preventDefault();
+          save();
+        },
+      },
+      h("h2", {}, t("ui.participants.free_text")),
+      h("p", { class: "small muted" }, t("ui.participants.free_text_hint")),
+      faceRow(),
+      input("name", t("ui.participants.fields.name"), { required: true }),
+      input("role", t("ui.participants.free_text_label"), { area: 7 }),
+      formButtons(),
+    );
+  }
+
+  function formButtons() {
+    return h(
+      "div",
+      { class: "panel-actions" },
+      h("button", { type: "submit", class: "primary" }, t("ui.common.save")),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "link",
+          onClick: () => {
+            state.mode = "view";
+            state.panelError = null;
+            render();
+          },
+        },
+        t("ui.common.cancel"),
+      ),
+    );
+  }
+}

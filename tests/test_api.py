@@ -553,3 +553,25 @@ def test_a_participant_model_is_saved_and_an_unknown_one_refused(client):
     assert saved.status_code == 200 and saved.json()["model"] == "haiku"
     refused = client.put("/api/profiles/qa/model", json={"model": "gpt-5"}, headers=WRITE)
     assert refused.status_code == 422 and "no es de Claude" in refused.json()["detail"]["message"]
+
+
+def test_profiles_are_created_edited_and_deleted_but_builtin_ones_never(client):
+    created = client.post(
+        "/api/profiles", json={"name": "Nerea", "role": "Prudente con los plazos"}, headers=WRITE
+    ).json()
+    changes = {"name": "Nerea", "title": "Tech lead", "model": "haiku"}
+    edited = client.put(f"/api/profiles/{created['id']}", json=changes, headers=WRITE)
+    assert edited.json()["title"] == "Tech lead" and edited.json()["face_seed"] == created["face_seed"]
+    assert client.put("/api/profiles/qa", json={"name": "Otra"}, headers=WRITE).status_code == 409
+    assert client.delete("/api/profiles/qa", headers=WRITE).status_code == 409
+    assert client.delete(f"/api/profiles/{created['id']}", headers=WRITE).status_code == 204
+    assert client.get(f"/api/profiles/{created['id']}").status_code == 404
+
+
+def test_a_profile_is_exported_and_imported_as_a_file(client):
+    exported = client.get("/api/profiles/qa/file")
+    assert "attachment" in exported.headers["content-disposition"] and "name: Amaia" in exported.text
+    imported = client.post("/api/profiles/import", json={"text": exported.text}, headers=WRITE)
+    assert imported.status_code == 201 and imported.json()["name"] == "Amaia"
+    refused = client.post("/api/profiles/import", json={"text": "hola"}, headers=WRITE)
+    assert refused.status_code == 422 and "no es una ficha" in refused.json()["detail"]["message"]

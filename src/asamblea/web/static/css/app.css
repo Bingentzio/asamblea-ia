@@ -840,3 +840,24 @@ table.ballot tbody th { font-weight: 700; }
   .book-layout { grid-template-columns: 1fr; }
   .book-side { order: -1; }
 }
+
+/* --- Participants ---------------------------------------------------------------------- */
+.participants-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 24px; align-items: start; margin-top: 16px; }
+.catalogue { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.catalogue-card { width: 100%; height: 100%; display: grid; justify-items: center; gap: 4px; padding: 14px 10px; text-align: center; }
+.catalogue-card strong { font-family: var(--head); }
+.catalogue-card.on { border-color: var(--blue); background: var(--blue-soft); box-shadow: inset 0 0 0 1px var(--blue); }
+.profile-panel { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 18px 20px; display: grid; gap: 12px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+.profile-panel h2 { margin: 0; font-size: 1.3rem; }
+.panel-face { display: flex; align-items: center; gap: 14px; }
+.panel-face p { margin: 2px 0 0; }
+.profile-field { display: grid; gap: 2px; }
+.profile-field ul { margin: 0; padding-left: 1.2em; }
+.profile-form { display: grid; gap: 12px; }
+.form-field { display: grid; gap: 4px; }
+.panel-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 6px; }
+.link.danger { color: var(--rebut); }
+@media (max-width: 900px) {
+  .participants-layout { grid-template-columns: 1fr; }
+  .profile-panel { position: static; max-height: none; order: -1; }
+}

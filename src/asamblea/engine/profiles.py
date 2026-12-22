@@ -332,6 +332,33 @@ def update_profile(conn: sqlite3.Connection, profile_id: str, data: ProfileData)
     return get_profile(conn, profile_id)
 
 
+class InvalidProfileFile(ValueError):
+    """A profile file that is not YAML, or whose fields are not a profile's."""
+
+
+def export_yaml(profile: Profile) -> str:
+    """The profile as a file, in the same form as the built-in ones; empty fields left out."""
+    data = ProfileData.model_validate(profile.model_dump(include=set(ProfileData.model_fields)))
+    fields = data.model_dump(exclude_defaults=True, exclude={"image_path"})
+    fields.setdefault("face_seed", profile.face_seed)
+    return yaml.safe_dump(fields, allow_unicode=True, sort_keys=False, width=100)
+
+
+def import_yaml(conn: sqlite3.Connection, text: str) -> Profile:
+    """A new profile from a file made by ``export_yaml`` or written by hand."""
+    try:
+        fields = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        raise InvalidProfileFile(str(error)) from None
+    if not isinstance(fields, dict):
+        raise InvalidProfileFile("not a profile")
+    try:
+        data = ProfileData.model_validate(fields)
+    except ValueError as error:
+        raise InvalidProfileFile(str(error)) from None
+    return create_profile(conn, data)
+
+
 def delete_profile(conn: sqlite3.Connection, profile_id: str) -> None:
     if get_profile(conn, profile_id).is_builtin:
         raise BuiltinProfileReadOnly(profile_id)

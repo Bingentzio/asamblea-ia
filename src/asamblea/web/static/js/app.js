@@ -7,6 +7,8 @@ export const app = {
   workspace: null,
   projects: [],
   projectId: null,
+  // The last project open: sections of a project reach it from other screens.
+  lastProjectId: null,
   section: "project", // Menu section of the current screen.
   // Closes what the current screen opened, and stops it drawing once the person has left.
   cleanup: null,

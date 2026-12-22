@@ -78,6 +78,8 @@ errors:
   profile_not_found: No existe esa ficha.
   unknown_model: "Ese modelo no es de Claude: elige Opus, Sonnet, Haiku o un nombre que empiece por claude-."
   follow_up_needs_approval: Solo se revisa la decisión de un acta aprobada.
+  builtin_profile_read_only: Las fichas de serie no se cambian ni se borran. Duplícala y cambia la copia.
+  invalid_profile_file: "Ese fichero no es una ficha: tiene que ser YAML con los campos de una ficha (name, role, concerns…)."
   connection_not_found: No existe esa conexión.
   connection_not_available: Este tipo de conexión todavía no está disponible.
   claude_code_missing: "No se encuentra el programa claude. Instala Claude Code y vuelve a probar."
@@ -254,6 +256,49 @@ ui:
     my_projects: Mis proyectos
     archived: "Archivados ({count})"
     new_project: + Nuevo proyecto
+  participants:
+    title: Participantes
+    subtitle: Lo que diferencia a cada uno es lo que revisa, no el cargo.
+    filter: Filtrar por categoría
+    catalogue: Catálogo
+    panel: Ficha
+    builtin: De serie
+    yours: Tuya
+    builtin_note: Ficha de serie. No se cambia; duplícala para tener una copia tuya que sí puedes cambiar.
+    yours_note: Copia tuya, editable.
+    new: Nueva ficha
+    free_text: Escribir en texto libre
+    free_text_hint: Escribe con tus palabras qué es, qué le preocupa y qué miraría. Se guarda tal cual, sin IA.
+    free_text_label: Cómo es este participante
+    import: Importar ficha
+    export: Exportar
+    edit: Cambiar la ficha
+    editing: Cambiar la ficha
+    duplicate: Duplicar
+    duplicate_to_change: Duplicar para cambiarla
+    delete: Borrar
+    confirm_delete: "¿Borrar la ficha de {name}? Las actas en las que habló no cambian."
+    other_face: Otra cara
+    saved: Ficha guardada.
+    created: Ficha creada.
+    duplicated: Copia creada. Ya puedes cambiarla.
+    imported: Ficha importada.
+    deleted: "Ficha de {name} borrada."
+    fields:
+      name: Nombre
+      title: Rol corto
+      title_hint: Una o dos palabras bajo el nombre, por ejemplo «QA» o «Seguridad».
+      role: Qué es
+      category: Categoría
+      tags: Etiquetas
+      tags_hint: Separadas por comas. Sirven para avisar si falta un punto de vista.
+      concerns: Qué le preocupa
+      review_focus: Qué revisa
+      one_per_line: Una cosa por línea.
+      experience: Experiencia
+      stubbornness: Le cuesta cambiar de opinión
+      sources: Fuentes que consulta
+      model: Modelo de Claude
   book:
     title: Libro de actas
     subtitle: "Lo que se ha acordado en {name} y qué queda por hacer."

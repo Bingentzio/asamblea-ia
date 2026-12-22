@@ -55,6 +55,62 @@ def get_profile(db: Db, profile_id: str) -> profiles.Profile:
         raise not_found("errors.profile_not_found") from None
 
 
+def _read_only() -> HTTPException:
+    return HTTPException(status_code=409, detail=text("errors.builtin_profile_read_only"))
+
+
+@router.post("/profiles", status_code=201)
+def create_profile(db: Db, data: profiles.ProfileData) -> profiles.Profile:
+    return profiles.create_profile(db, data)
+
+
+@router.put("/profiles/{profile_id}")
+def update_profile(db: Db, profile_id: str, data: profiles.ProfileData) -> profiles.Profile:
+    try:
+        return profiles.update_profile(db, profile_id, data)
+    except profiles.ProfileNotFound:
+        raise not_found("errors.profile_not_found") from None
+    except profiles.BuiltinProfileReadOnly:
+        raise _read_only() from None
+
+
+@router.delete("/profiles/{profile_id}", status_code=204, response_class=Response)
+def delete_profile(db: Db, profile_id: str) -> None:
+    """Reviews keep a copy of each profile as it was, so their minutes do not change."""
+    try:
+        profiles.delete_profile(db, profile_id)
+    except profiles.ProfileNotFound:
+        raise not_found("errors.profile_not_found") from None
+    except profiles.BuiltinProfileReadOnly:
+        raise _read_only() from None
+
+
+@router.get("/profiles/{profile_id}/file")
+def export_profile(db: Db, profile_id: str) -> Response:
+    try:
+        profile = profiles.get_profile(db, profile_id)
+    except profiles.ProfileNotFound:
+        raise not_found("errors.profile_not_found") from None
+    return Response(
+        profiles.export_yaml(profile),
+        media_type="application/x-yaml; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="ficha-{profile.id}.yaml"'},
+    )
+
+
+class ProfileFile(BaseModel):
+    text: str
+
+
+@router.post("/profiles/import", status_code=201)
+def import_profile(db: Db, file: ProfileFile) -> profiles.Profile:
+    try:
+        return profiles.import_yaml(db, file.text)
+    except profiles.InvalidProfileFile:
+        detail = {"message": text("errors.invalid_profile_file")}
+        raise HTTPException(status_code=422, detail=detail) from None
+
+
 @router.post("/profiles/{profile_id}/duplicate", status_code=201)
 def duplicate_profile(db: Db, profile_id: str) -> profiles.Profile:
     try:

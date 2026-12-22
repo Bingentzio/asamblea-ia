@@ -65,6 +65,13 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Las caras se arrastran y el mapa se mueve y se amplía.
   - Crece en directo durante el debate.
 
+### Participantes
+
+- **El catálogo de fichas,** filtrado por categoría, con la cara, el nombre y el rol de cada una. Al elegir una se ve entera: qué es, qué le preocupa, qué revisa, cuánto le cuesta cambiar de opinión y con qué modelo de Claude habla.
+- **Las fichas de serie no se cambian:** se duplican, y la copia es tuya y se puede cambiar o borrar. Borrar una ficha no cambia las actas en las que habló.
+- **Tres formas de crear una ficha, sin IA:** duplicar una del catálogo, rellenar el formulario o escribir solo un texto libre.
+- **Exportar e importar** cada ficha como un fichero YAML, con el mismo formato que las de serie.
+
 ### El libro de actas
 
 - **Todas las actas del proyecto,** de la más reciente a la más antigua, con su número, la primera frase del resultado y su estado: sin aprobar, aceptada, rechazada o pendiente.
