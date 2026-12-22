@@ -21,6 +21,7 @@ export function showMinutes(main, reviewId) {
     draft: null, // The corrected Markdown, while correcting.
     decision: { value: null, reason: null }, // Until saved.
     voteReasons: {}, // agenda item id -> reason for the person's vote.
+    justApproved: false, // The stamp comes down once, right after approving.
   };
 
   // What the pieces of the screen may read and do.
@@ -44,9 +45,11 @@ export function showMinutes(main, reviewId) {
       // Stop at the first failure: reloading would clear its error from the screen.
       if (!(await act("post", "decision", { decision: value, reason }))) return;
       if (!(await act("post", "approve"))) return;
+      state.justApproved = true;
       await attempt(async () => {
         state.view = await api.get(base);
       });
+      state.justApproved = false; // Later redraws leave the stamp where it fell.
     },
   };
 
@@ -93,7 +96,7 @@ export function showMinutes(main, reviewId) {
     }
     const approved = minutes.status === "approved";
     screen.draw(
-      header(reviewId, approved, state.view ? reviewActions(state, render) : null, state.view),
+      header(reviewId, minutes, state, state.view ? reviewActions(state, render) : null),
       state.actionError ? errorBox(state.actionError) : null,
       h(
         "div",
@@ -105,7 +108,10 @@ export function showMinutes(main, reviewId) {
   }
 }
 
-function header(reviewId, approved, actions, view) {
+/** "Acta", or "Acta n.º 3" once approved, with its stamp: Borrador or Aprobada. */
+function header(reviewId, minutes, state, actions) {
+  const approved = minutes.status === "approved";
+  const { view } = state;
   const link = (href, label, download = false) => h("a", { href, class: "button secondary", download }, label);
   return h(
     "header",
@@ -113,10 +119,10 @@ function header(reviewId, approved, actions, view) {
     h(
       "div",
       { class: "badges" },
-      h("span", { class: "strong" }, t("ui.minutes.title")),
+      h("span", { class: "strong" }, approved ? t("ui.minutes.numbered", { number: minutes.number }) : t("ui.minutes.title")),
       h(
         "span",
-        { class: `stamp ${approved ? "approved" : "draft"}` },
+        { class: `stamp ${approved ? "approved" : "draft"}${state.justApproved ? " falling" : ""}` },
         approved ? t("minutes.status_approved") : t("minutes.status_draft"),
       ),
     ),

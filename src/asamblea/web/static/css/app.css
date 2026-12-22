@@ -257,6 +257,7 @@ textarea { resize: vertical; }
   padding: 6px 10px 5px; border: 3px double currentColor; border-radius: 6px; transform: rotate(-4deg); }
 .stamp.draft { color: var(--qualify); }
 .stamp.approved { color: var(--support); }
+/* Right after approving, the stamp comes down onto the paper (see the motion section). */
 .badge.demo, .badge.draft { color: var(--qualify); background: var(--qualify-soft); }
 .badge.archived { color: var(--muted); background: var(--surface-2); }
 .text-muted { color: var(--muted); }   /* built in side.js: text-${colour} */
@@ -675,6 +676,12 @@ table.ballot tbody th { font-weight: 700; }
 @keyframes pulse { 50% { opacity: .45; } }
 @keyframes pop { 0% { transform: scale(.85); } 70% { transform: scale(1.06); } }
 @keyframes fade { from { opacity: 0; } }
+/* From above the paper, big and faint, down with a small thump, ending crooked as it rests. */
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(2.6) rotate(-14deg); }
+  60% { opacity: 1; transform: scale(.92) rotate(-3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-4deg); }
+}
 @keyframes call { 50% { box-shadow: 0 0 0 9px var(--yellow), 0 0 0 12px var(--face-line); } }
 @keyframes flow { to { stroke-dashoffset: -13; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
@@ -684,6 +691,7 @@ table.ballot tbody th { font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) {
   .participant-card:not([hidden]) { animation: fade .15s ease-out; }
   .avatar.arriving { animation: pop .35s ease-out; }
+  .stamp.falling { animation: stamp .45s cubic-bezier(.3, 1.4, .5, 1) both; }
   .seat.you.turn .avatar { animation: call 1.6s ease-in-out infinite; }
   .answer-arrow line { animation: flow 1.2s linear infinite; }
   .phases li.current::before { animation: shine 2.4s linear infinite; }

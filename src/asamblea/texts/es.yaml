@@ -144,6 +144,7 @@ amendment_resolution:
 
 minutes:
   title: "Acta: {question}"
+  numbered_title: "Acta n.º {number}: {question}"
   status_draft: Borrador
   status_approved: Aprobada
   status_line: "Estado: {status} · Decisión: {decision} · Fecha: {date}"
@@ -498,6 +499,7 @@ ui:
     tokens: "{read} mil tokens leídos"
   minutes:
     title: Acta
+    numbered: "Acta n.º {number}"
     back_to_room: Ver la asamblea
     download: Descargar acta
     download_log: Registro completo (JSONL)

@@ -160,13 +160,18 @@ def _final_proposal(item: dict) -> str:
 
 
 def render_markdown(
-    state: ReviewState, payload: dict, decision: str, decision_reason: str, approved: bool = False
+    state: ReviewState, payload: dict, decision: str, decision_reason: str, number: int | None = None
 ) -> str:
+    """The minutes in Markdown. Only approved minutes have a number."""
     secretary = payload["secretary"]
     names = payload["speakers"]
-    status = "status_approved" if approved else "status_draft"
+    status = "status_draft" if number is None else "status_approved"
+    if number is None:
+        title = text("minutes.title", question=state.question)
+    else:
+        title = text("minutes.numbered_title", number=number, question=state.question)
     out: list[str] = [
-        f"# {text('minutes.title', question=state.question)}",
+        f"# {title}",
         "",
         text(
             "minutes.status_line",
@@ -401,27 +406,32 @@ def decide(conn: sqlite3.Connection, review_id: int, decision: Decision, reason:
 
 
 def approve(conn: sqlite3.Connection, review_id: int) -> None:
-    """Approve the minutes. After this nothing in them can change."""
+    """Approve the minutes and give them the next number of their project's minutes
+    book. After this nothing in them can change."""
     row = _row(conn, review_id)
     _require_draft(row)
-    markdown = row["markdown"]
-    if not row["is_edited"]:
-        # Render once more so the text says "approved".
-        markdown = render_markdown(
-            load_review(conn, review_id),
-            json.loads(row["payload"]),
-            row["decision"],
-            row["decision_reason"],
-            approved=True,
-        )
+    state = load_review(conn, review_id)
     with transaction(conn):
+        conn.execute(
+            "UPDATE project SET last_minutes_number = last_minutes_number + 1 WHERE id = ?",
+            (state.project_id,),
+        )
+        number = conn.execute(
+            "SELECT last_minutes_number FROM project WHERE id = ?", (state.project_id,)
+        ).fetchone()[0]
+        markdown = row["markdown"]
+        if not row["is_edited"]:
+            # Render once more so the text says "approved" and carries the number.
+            markdown = render_markdown(
+                state, json.loads(row["payload"]), row["decision"], row["decision_reason"], number=number
+            )
         conn.execute(
             "UPDATE review SET status = 'approved', updated_at = ? WHERE id = ?",
             (utc_now(), review_id),
         )
         conn.execute(
-            "UPDATE minutes SET markdown = ?, status = 'approved', approved_at = ? WHERE id = ?",
-            (markdown, utc_now(), row["id"]),
+            "UPDATE minutes SET markdown = ?, status = 'approved', approved_at = ?, number = ? WHERE id = ?",
+            (markdown, utc_now(), number, row["id"]),
         )
 
 
@@ -435,4 +445,5 @@ def get_minutes(conn: sqlite3.Connection, review_id: int) -> dict:
         "decision_reason": row["decision_reason"],
         "is_edited": bool(row["is_edited"]),
         "approved_at": row["approved_at"],
+        "number": row["number"],
     }

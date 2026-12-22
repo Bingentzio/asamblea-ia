@@ -122,6 +122,9 @@ def test_a_whole_review_from_the_page(app_page):
     page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Aprobar el acta").click()
     expect(page.get_by_text("Acta aprobada. Ya no se puede cambiar.")).to_be_visible()
+    # Approved minutes take the next number of the project's minutes book, and the stamp falls.
+    expect(page.get_by_text("Acta n.º 1", exact=True)).to_be_visible()
+    expect(page.locator(".stamp.approved")).to_have_text("Aprobada")
     page.get_by_text("El acta completa").click()
     expect(page.get_by_text("Me convence").first).to_be_visible()
 

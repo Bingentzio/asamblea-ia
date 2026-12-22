@@ -20,7 +20,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - El código va entero solo en los informes previos, hasta 120 KB por defecto (se cambia en las opciones avanzadas). Con Claude Code, lo marcado que no cabe entero va a la carpeta de trabajo y los ponentes lo abren si lo necesitan. En las rondas, cada ponente recibe la lista de ficheros y los fragmentos citados en el debate, y puede abrir los ficheros si los necesita. Lo que es igual para todos va al principio de cada prompt, para que el proveedor pueda reutilizarlo de su caché.
   - Si una revisión se corta, se reanuda sin repetir lo hecho.
   - El gasto de cada revisión (llamadas, tokens leídos y escritos, tiempo y modelo) se ve en la sala y en el acta.
-  - Tu voto se muestra aparte y nunca se suma al de los ponentes. Un acta aprobada ya no cambia.
+  - Tu voto se muestra aparte y nunca se suma al de los ponentes. Un acta aprobada ya no cambia y recibe el siguiente número del libro de actas de su proyecto (Acta n.º 1, n.º 2…), que no se reutiliza nunca.
   - Exportación del registro completo en JSONL.
 - La app solo lee las carpetas del proyecto: no sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos (`.env`, claves, certificados).
 - La conexión demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto.
