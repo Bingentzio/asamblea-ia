@@ -158,6 +158,8 @@ def spending_line(spending: Spending) -> str:
         written=_thousands(spending.output_tokens),
         minutes=spending.minutes,
     )
+    if spending.cache_read_tokens:
+        line += " · " + text("minutes.spending_cached", cached=_thousands(spending.cache_read_tokens))
     if spending.models:
         line += " · " + ", ".join(spending.models)
     if spending.cost is not None:

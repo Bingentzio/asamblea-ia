@@ -108,3 +108,15 @@ def test_approved_minutes_are_numbered_in_their_project_and_never_renumbered(db,
     db.execute("DELETE FROM deletion_permit")
     minutes.approve(db, third)
     assert minutes.get_minutes(db, third)["number"] == 3
+
+
+def test_the_spending_line_says_how_much_came_from_the_cache():
+    from asamblea.engine.minutes import spending_line
+    from asamblea.engine.spending import Spending
+
+    line = spending_line(Spending(calls=3, input_tokens=40_000, cache_read_tokens=30_000, output_tokens=2_000,
+                                  models=["claude-sonnet-5-6"], cost=None, minutes=2))
+    assert "40 mil tokens leídos" in line and "30 mil de ellos, de la caché" in line
+    plain = spending_line(Spending(calls=3, input_tokens=40_000, output_tokens=2_000, models=[],
+                                   cost=None, minutes=2))
+    assert "caché" not in plain

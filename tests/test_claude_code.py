@@ -55,6 +55,7 @@ def test_a_call_runs_read_only_with_the_prompt_on_standard_input(fake_claude, mo
     assert result.text == '{"ok": true}'
     assert result.model == "claude-test-1"
     assert result.input_tokens == 1110 and result.output_tokens == 50
+    assert result.cache_read_tokens == 1000  # counted apart: it costs far less
     assert result.cost is None
 
 

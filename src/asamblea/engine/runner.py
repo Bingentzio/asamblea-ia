@@ -214,8 +214,8 @@ class ReviewRunner:
         """Record the call and count it. Runs inside a transaction."""
         call_id = self.conn.execute(
             "INSERT INTO call_log (review_id, task, profile_id, round, system, prompt, response,"
-            " model, is_demo, input_tokens, output_tokens, cost, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " model, is_demo, input_tokens, cache_read_tokens, output_tokens, cost, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 state.id,
                 request.task,
@@ -227,6 +227,7 @@ class ReviewRunner:
                 result.model,
                 int(result.is_demo),
                 result.input_tokens,
+                result.cache_read_tokens,
                 result.output_tokens,
                 result.cost,
                 utc_now(),

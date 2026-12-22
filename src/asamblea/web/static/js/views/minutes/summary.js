@@ -371,8 +371,9 @@ export function spendingLine(spending) {
       written: thousands(spending.output_tokens),
       minutes: spending.minutes,
     }),
-    ...spending.models,
   ];
+  if (spending.cache_read_tokens) parts.push(t("minutes.spending_cached", { cached: thousands(spending.cache_read_tokens) }));
+  parts.push(...spending.models);
   if (spending.cost !== null && spending.cost !== undefined) parts.push(t("minutes.spending_cost", { cost: decimal(spending.cost, 2) }));
   return h("p", { class: "spending small" }, h("strong", {}, t("ui.minutes.spending_title")), " ", parts.join(" · "));
 }

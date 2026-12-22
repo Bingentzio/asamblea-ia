@@ -47,6 +47,8 @@ class CompletionResult(BaseModel):
     model: str
     is_demo: bool = False
     input_tokens: int = 0
+    # Of those, read from the provider's cache: cheaper, and lighter on a subscription.
+    cache_read_tokens: int = 0
     output_tokens: int = 0
     # None when the connection is not paid per use (demo, subscription).
     cost: float | None = None

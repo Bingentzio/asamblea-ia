@@ -227,6 +227,8 @@ minutes:
   files_on_request: "Ficheros: {count}. {on_request} no cabían enteros y los ponentes podían abrirlos si hacía falta."
   spending: "Gasto: {calls} llamadas, {read} mil tokens leídos y {written} mil escritos, en {minutes} min"
   spending_cost: "coste {cost}"
+  # Of the tokens read: they cost about a tenth with the API.
+  spending_cached: "{cached} mil de ellos, de la caché"
   commit: "Código en el commit {commit}"
   agreements: Acuerdos por punto
   item_heading: "Punto {position}. {title}"
