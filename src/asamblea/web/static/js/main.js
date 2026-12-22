@@ -39,7 +39,7 @@ function route() {
   // A dialog belongs to the screen that opened it: leaving the screen closes it.
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   const main = document.getElementById("main");
-  enter(main);
+  window.scrollTo(0, 0); // A new screen starts at its top.
   const hash = location.hash;
   const connections = hash === "#/conexiones";
   const room = hash.match(/^#\/revision\/(\d+)$/);
@@ -89,14 +89,3 @@ async function boot() {
 
 boot();
 
-/**
- * A new screen comes in softly. Only for a moment after the route changes:
- * a screen drawn again on each live event must not move again.
- */
-function enter(main) {
-  main.classList.remove("entering");
-  void main.offsetWidth; // Restart the animation when the class goes back.
-  main.classList.add("entering");
-  clearTimeout(enter.timer);
-  enter.timer = setTimeout(() => main.classList.remove("entering"), 700);
-}
