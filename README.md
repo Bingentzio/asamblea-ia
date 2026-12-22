@@ -9,7 +9,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - La base de datos local, que se crea y se actualiza sola al arrancar.
 - El catálogo de 21 fichas de serie y sus etiquetas. Las fichas de serie no se editan: se duplican, y la copia es tuya.
 - Los paquetes de fichas por proyecto (almacén, juegos): una ficha de un paquete solo aparece en los proyectos que lo activan.
-- **El motor completo de una revisión, de momento solo con la conexión demo y desde la terminal:**
+- **El motor completo de una revisión, de momento solo con la conexión demo:**
   - Convocatoria con orden del día (de uno a tres puntos), ponentes (de 2 a 8), estimación de llamadas y aviso de quórum si falta un punto de vista.
   - Informes previos a ciegas, primera propuesta, rondas con turnos y enmiendas, votación consultiva y acta en borrador con formato de ADR.
   - Comprobación de citas sin IA: comprobada, encontrada en otro lugar, no encontrada o suposición.
@@ -20,7 +20,14 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Exportación del registro completo en JSONL.
 - La app solo lee las carpetas del proyecto: no sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos (`.env`, claves, certificados).
 - La conexión demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto.
-- Una API local de consulta. Todavía no hay interfaz.
+- **La interfaz web, en el navegador:**
+  - La primera vez se abre un proyecto de ejemplo inventado. Puedes crear proyectos y editar su contexto, prioridades, carpetas, ficheros que no se envían y paquetes de fichas.
+  - En el proyecto, «¿Qué llevas a la asamblea?»: tipo de revisión, pregunta, orden del día, ponentes elegidos del catálogo, aviso de quórum, ficheros que se van a enviar (se pueden desmarcar), estimación de llamadas y opciones plegadas (rondas, pausa, tope y modo rápido).
+  - La sala, en directo: fases, orden del día, propuesta con las enmiendas incorporadas subrayadas, asientos en semicírculo, atril, mesa e intervenciones con su postura y sus citas comprobadas.
+  - Entre rondas tienes la palabra: añadir un dato o una corrección, seguir o levantar la sesión. Si la revisión se detiene, se reanuda con un botón.
+  - El acta: resultado primero, tu voto aparte, tu decisión con su motivo, corrección del borrador y aprobación. Se descarga en Markdown, y el registro completo en JSONL.
+  - Modo claro y oscuro según el sistema, y versión para pantallas estrechas.
+  - Por ahora las caras son iniciales; las caras de cómic llegan más adelante.
 
 ## Instalar y arrancar
 
@@ -33,7 +40,9 @@ pip install -e ".[dev]"
 asamblea
 ```
 
-La app escucha en `http://127.0.0.1:8000`. Los datos se guardan en la carpeta de datos de tu usuario, o en la que indiques con `--data-dir` o con la variable `ASAMBLEA_DATA_DIR`.
+Abre `http://127.0.0.1:8000` en el navegador. Las opciones van antes de la orden: `asamblea --port 8001 serve`. Con la conexión demo, cada respuesta tarda un poco a propósito, para que se pueda seguir el debate.
+
+Los datos se guardan en la carpeta de datos de tu usuario, o en la que indiques con `--data-dir` o con la variable `ASAMBLEA_DATA_DIR`.
 
 Para ver una revisión completa con la conexión demo, sin guardar nada:
 
@@ -62,6 +71,17 @@ El motor (`src/asamblea/engine/`) no depende de la web: se puede usar desde la t
 | `state.py` | Todo lo que se sabe de una revisión, leído de la base de datos |
 | `connections/` | Conexiones con la IA; de momento, la demo |
 | `profiles.py`, `tags.py`, `workspaces.py` | Fichas, etiquetas, espacios y proyectos |
+
+La web (`src/asamblea/web/`) solo llama al motor:
+
+| Módulo | Qué hace |
+|---|---|
+| `app.py` | Junta las rutas, los trabajos en segundo plano y la página |
+| `routes/` | La API: catálogo, proyectos y revisiones |
+| `jobs.py` | Ejecuta cada revisión en segundo plano y avisa a la página en directo (SSE) |
+| `views.py` | Lo que la página necesita para dibujar una revisión |
+| `security.py` | Solo atiende en este equipo y exige una cabecera propia en lo que cambia datos |
+| `static/` | La página: HTML, CSS y JavaScript sin compilar. El texto de los modelos se muestra siempre como texto |
 
 Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de serie en `src/asamblea/profiles/`.
 
@@ -146,3 +166,5 @@ Y entra en `http://localhost:8000`.
 ## Licencia
 
 MIT.
+
+Las fuentes Figtree y Bricolage Grotesque van incluidas para que la app funcione sin conexión. Tienen licencia SIL Open Font License 1.1 (`src/asamblea/web/static/fonts/`).

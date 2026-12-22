@@ -25,6 +25,9 @@ class Settings:
     data_dir: Path = field(default_factory=default_data_dir)
     host: str = DEFAULT_HOST
     port: int = DEFAULT_PORT
+    # Seconds the demo connection waits before each answer, so the live debate
+    # can be followed on screen. Real connections are never slowed down.
+    demo_delay: float = 0.0
 
     @property
     def db_path(self) -> Path:

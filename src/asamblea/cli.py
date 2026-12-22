@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import argparse
 import sys
-from importlib import resources
 from pathlib import Path
 
 from asamblea.config import DEFAULT_HOST, DEFAULT_PORT, Settings, default_data_dir
 from asamblea.texts import text
 
+DEMO_DELAY_SECONDS = 0.8
 DEMO_SPEAKERS = ["senior-developer", "security", "support", "future-maintainer", "devils-advocate"]
 
 
@@ -35,7 +35,12 @@ def _parser() -> argparse.ArgumentParser:
 
 def parse_args(argv: list[str] | None = None) -> tuple[argparse.Namespace, Settings]:
     args = _parser().parse_args(argv)
-    settings = Settings(data_dir=args.data_dir or default_data_dir(), host=args.host, port=args.port)
+    settings = Settings(
+        data_dir=args.data_dir or default_data_dir(),
+        host=args.host,
+        port=args.port,
+        demo_delay=DEMO_DELAY_SECONDS,
+    )
     return args, settings
 
 
@@ -56,9 +61,10 @@ def serve(settings: Settings) -> int:
 
 
 def demo(args: argparse.Namespace) -> int:
+    from asamblea.engine.bootstrap import sample_project_folder
     from asamblea.engine.demo_review import run_demo_review
 
-    folder = args.folder or Path(str(resources.files("asamblea.catalog") / "sample_project"))
+    folder = args.folder or sample_project_folder()
     print(run_demo_review(folder, args.question, args.speakers, args.rounds))
     return 0
 

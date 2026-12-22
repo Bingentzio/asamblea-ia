@@ -157,3 +157,45 @@ def set_project_folders(
             [(project_id, f) for f in folders],
         )
     return get_project(conn, project_id)
+
+
+def list_projects(conn: sqlite3.Connection, workspace_id: int) -> list[Project]:
+    ids = [
+        r["id"]
+        for r in conn.execute(
+            "SELECT id FROM project WHERE workspace_id = ? ORDER BY name", (workspace_id,)
+        )
+    ]
+    return [get_project(conn, project_id) for project_id in ids]
+
+
+def update_project(
+    conn: sqlite3.Connection,
+    project_id: int,
+    name: str,
+    context: str = "",
+    priorities: str = "",
+    folders: Iterable[str | Path] = (),
+    ignore_patterns: Iterable[str] = (),
+    packs: Iterable[str] = (),
+) -> Project:
+    """Replace the editable fields of a project in one go."""
+    packs = _check_packs(packs)
+    folders = _check_folders(folders)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE project SET name = ?, context = ?, priorities = ?, ignore_patterns = ?"
+            " WHERE id = ?",
+            (name, context, priorities, json.dumps(list(ignore_patterns)), project_id),
+        )
+        conn.execute("DELETE FROM project_pack WHERE project_id = ?", (project_id,))
+        conn.executemany(
+            "INSERT INTO project_pack (project_id, pack) VALUES (?, ?)",
+            [(project_id, p) for p in packs],
+        )
+        conn.execute("DELETE FROM project_folder WHERE project_id = ?", (project_id,))
+        conn.executemany(
+            "INSERT INTO project_folder (project_id, path) VALUES (?, ?)",
+            [(project_id, f) for f in folders],
+        )
+    return get_project(conn, project_id)

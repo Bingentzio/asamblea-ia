@@ -1,0 +1,130 @@
+"""What the interface needs to draw a review, built from the engine's state.
+
+File contents stay on the server: the interface only needs their names.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel
+
+from asamblea.engine import moderator
+from asamblea.engine.reviews import estimate_calls
+from asamblea.engine.state import (
+    AgendaItem,
+    AmendmentRecord,
+    PersonNote,
+    ReviewState,
+    StatementRecord,
+    VoteRecord,
+)
+
+Phase = Literal["initial_reports", "proposal", "rounds", "minutes", "done"]
+
+
+class SpeakerView(BaseModel):
+    id: str
+    name: str
+    role: str
+    category: str
+
+
+class ItemView(AgendaItem):
+    proposal: str | None
+    # Texts added by incorporated amendments, to mark them in the proposal.
+    amended_texts: list[str]
+    outcome: str | None
+    speaker_votes: dict[str, int]
+
+
+class ReviewView(BaseModel):
+    id: int
+    project_id: int
+    question: str
+    review_type: str
+    # "demo", "claude_code"...: the page marks demo answers as such.
+    connection_kind: str | None
+    status: str
+    stop_reason: str | None
+    adjourned: bool
+    is_running: bool
+    phase: Phase
+    current_round: int | None
+    rounds_planned: int
+    rounds_allowed: int
+    pause_between_rounds: bool
+    calls_made: int
+    max_calls: int | None
+    estimated_calls: int
+    items: list[ItemView]
+    speakers: list[SpeakerView]
+    statements: list[StatementRecord]
+    amendments: list[AmendmentRecord]
+    votes: list[VoteRecord]
+    notes: list[PersonNote]
+    files: list[str]
+    context_left_out: list[str]
+
+
+def phase_of(state: ReviewState) -> tuple[Phase, int | None]:
+    if state.status == "approved":
+        return "done", None
+    if state.status == "minutes_draft":
+        return "minutes", None
+    if len(state.statements_in(0)) < len(state.speakers):
+        return "initial_reports", None
+    if not state.proposals:
+        return "proposal", None
+    done = state.last_completed_round
+    if state.adjourned or done >= state.rounds_planned:
+        return "minutes", None
+    return "rounds", done + 1
+
+
+def review_view(state: ReviewState, is_running: bool, connection_kind: str | None = None) -> ReviewView:
+    phase, current_round = phase_of(state)
+    voted = phase in ("minutes", "done")
+    items = []
+    for item in state.items:
+        items.append(
+            ItemView(
+                **item.model_dump(),
+                proposal=state.proposals.get(item.id),
+                amended_texts=[
+                    a.new_text for a in state.amendments
+                    if a.agenda_item_id == item.id and a.status == "incorporated"
+                ],
+                outcome=moderator.item_outcome(state, item.id) if voted else None,
+                speaker_votes=moderator.tally(state, item.id),
+            )
+        )
+    return ReviewView(
+        id=state.id,
+        project_id=state.project_id,
+        question=state.question,
+        review_type=state.review_type,
+        connection_kind=connection_kind,
+        status=state.status,
+        stop_reason=state.stop_reason,
+        adjourned=state.adjourned,
+        is_running=is_running,
+        phase=phase,
+        current_round=current_round,
+        rounds_planned=state.rounds_planned,
+        rounds_allowed=state.rounds_allowed,
+        pause_between_rounds=state.pause_between_rounds,
+        calls_made=state.calls_made,
+        max_calls=state.max_calls,
+        estimated_calls=estimate_calls(len(state.speakers), state.rounds_planned, state.review_type),
+        items=items,
+        speakers=[
+            SpeakerView(id=p.id, name=p.name, role=p.role, category=p.category) for p in state.speakers
+        ],
+        statements=state.statements,
+        amendments=state.amendments,
+        votes=state.votes,
+        notes=state.notes,
+        files=list(state.files),
+        context_left_out=state.context_left_out,
+    )
