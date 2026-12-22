@@ -29,6 +29,8 @@ class CompletionRequest(BaseModel):
     # Debate round (0 is the initial report); None for the proposal and the minutes.
     round: int | None = None
     expect_json: bool = False
+    # The model for this call, chosen in the speaker's profile. Empty: the connection's.
+    model: str = ""
     # The review the call belongs to. Real connections only send ``system`` and
     # ``prompt``; the demo connection reads the review to build valid answers.
     review: ReviewState | None = Field(default=None, exclude=True, repr=False)

@@ -140,8 +140,9 @@ class ClaudeCodeProvider:
                 "--settings", str(settings_file),
                 "--system-prompt-file", str(system_file),
             ]
-            if self.model and self.model != DEFAULT_MODEL:
-                command += ["--model", self.model]
+            model = request.model or self.model
+            if model and model != DEFAULT_MODEL:
+                command += ["--model", model]
             try:
                 done = subprocess.run(
                     command,

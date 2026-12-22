@@ -1,5 +1,5 @@
 // Choose who debates: the catalogue of profiles, filtered by category.
-import { avatar } from "../components.js";
+import { avatar, modelName } from "../components.js";
 import { h, mount } from "../dom.js";
 import { t } from "../texts.js";
 
@@ -78,6 +78,7 @@ export function openPicker({ profiles, selected, max, highlightTags = [], onDone
                   {},
                   h("strong", {}, profile.title ? `${profile.name} · ${profile.title}` : profile.name),
                   h("span", { class: "small muted" }, profile.role),
+                  h("span", { class: "small muted" }, t("ui.person.model"), " ", modelName(profile.model)),
                 ),
               ),
             );

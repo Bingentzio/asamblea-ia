@@ -33,6 +33,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Una enmienda se incorpora si nadie se opone en la ronda siguiente. Si alguien se opone, queda como alternativa en el acta, con quién la apoyaba y quién se opuso.
   - En la última ronda se vota el texto que queda.
 - **Sin repeticiones:** los ponentes no repiten lo ya dicho y la secretaria dice cada cosa una sola vez.
+- **Un modelo por ficha:** con Claude Code, cada ponente habla con el modelo de su ficha (`model:` en su YAML: `opus`, `sonnet`, `haiku` o un nombre completo como `claude-opus-5-5`). Sin él, usa el de la conexión, igual que la secretaria. De serie, Opus para los perfiles más técnicos y el abogado del diablo, Sonnet para la mayoría y Haiku para las voces de usuario. La tarjeta de cada participante dice su modelo.
 - **Citas comprobadas sin IA:** comprobada, encontrada en otro lugar, no encontrada o suposición.
 - **Objeción con pruebas:** una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación.
 - **Qué recibe cada ponente:**

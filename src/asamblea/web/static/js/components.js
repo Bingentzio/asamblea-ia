@@ -76,6 +76,12 @@ function hideCard() {
   if (card) card.hidden = true;
 }
 
+/** The Claude model a participant speaks with, as people say it: "Sonnet", "claude-opus-5-5". */
+export function modelName(model) {
+  if (!model) return t("ui.person.model_of_connection");
+  return ["opus", "sonnet", "haiku"].includes(model) ? t(`ui.connections.models.${model}`) : model;
+}
+
 function cardContent(speaker) {
   const focus = speaker.review_focus ?? [];
   return [
@@ -88,6 +94,7 @@ function cardContent(speaker) {
     speaker.role ? h("p", {}, speaker.role) : null,
     speaker.concerns ? h("p", {}, h("b", {}, t("ui.person.concerns")), " ", speaker.concerns) : null,
     focus.length ? h("div", {}, h("b", {}, t("ui.person.reviews")), h("ul", {}, focus.map((item) => h("li", {}, item)))) : null,
+    h("p", { class: "small muted" }, h("b", {}, t("ui.person.model")), " ", modelName(speaker.model)),
   ];
 }
 

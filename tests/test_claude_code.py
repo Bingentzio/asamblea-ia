@@ -15,6 +15,7 @@ from asamblea.engine.connections.claude_code import (
     login_command,
     settings,
 )
+from asamblea.engine.profiles import ProfileData
 from asamblea.engine.runner import ReviewRunner
 from asamblea.engine.state import load_review
 
@@ -142,6 +143,34 @@ def test_a_whole_review_runs_through_claude_code(db, convene, fake_claude, monke
     assert len(calls) == state.calls_made
     reports = [c for c in calls if "def send(message):" in c["stdin"]]
     assert len(reports) == 3, "Only the initial reports carry the code whole"
+
+
+def test_each_participant_speaks_with_the_model_of_their_profile(
+    db, convene, fake_claude, monkeypatch, scripted
+):
+    script = scripted()
+    who = []
+
+    class Relay(ClaudeCodeProvider):
+        def complete(self, request):
+            who.append(request.speaker_id)
+            monkeypatch.setenv("FAKE_ANSWER", script.complete(request).text)
+            return super().complete(request)
+
+    # The secretary has no profile: she uses the connection's model.
+    ReviewRunner(db, Relay("haiku", executable=fake_claude.path)).run(convene(rounds=1))
+    models = {}
+    for speaker, call in zip(who, fake_claude.calls(), strict=True):
+        models.setdefault(speaker, set()).add(call["args"][call["args"].index("--model") + 1])
+    assert models == {
+        "senior-developer": {"opus"}, "security": {"opus"}, "qa": {"sonnet"}, None: {"haiku"},
+    }
+
+
+def test_a_profile_model_must_be_a_claude_one():
+    assert ProfileData(name="Ane", model="claude-opus-5-5").model == "claude-opus-5-5"
+    with pytest.raises(ValueError):
+        ProfileData(name="Ane", model="gpt-5")
 
 
 # --- stored connections ------------------------------------------------------------

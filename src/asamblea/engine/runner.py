@@ -195,6 +195,11 @@ class ReviewRunner:
             "call_started", state.id, task=request.task, profile_id=request.speaker_id,
             round=request.round,
         )
+        speaker = state.speaker(request.speaker_id) if request.speaker_id else None
+        if speaker and speaker.model:
+            # Each participant speaks with the model of their profile; the secretary with
+            # the connection's.
+            request = request.model_copy(update={"model": speaker.model})
         result = self._provider_for(state).complete(request)
         with transaction(self.conn):
             call_id = self._log_call(state, request, result)

@@ -445,6 +445,8 @@ ui:
   person:
     concerns: "Le preocupa:"
     reviews: "Revisa:"
+    model: "Modelo:"
+    model_of_connection: el de la conexión
   room:
     of_project: "Asamblea de {name}"
     phases_label: Fases

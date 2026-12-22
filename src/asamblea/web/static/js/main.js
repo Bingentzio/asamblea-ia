@@ -51,6 +51,13 @@ function route() {
   main.focus({ preventScroll: true });
 }
 
+// "Ir al contenido" moves the focus without touching the address: "#main" is not a screen,
+// and the router would leave for the first project.
+document.querySelector("a.skip")?.addEventListener("click", (event) => {
+  event.preventDefault();
+  document.getElementById("main").focus();
+});
+
 // An unexpected error never leaves a blank screen: it is shown at the top.
 function showUnexpected(error) {
   const main = document.getElementById("main");

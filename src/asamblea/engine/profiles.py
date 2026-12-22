@@ -17,10 +17,13 @@ from importlib.resources.abc import Traversable
 from typing import Literal, get_args
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.tags import ensure_tag
+
+# Claude Code aliases that always point to the latest model of each kind.
+MODEL_ALIASES = ("opus", "sonnet", "haiku")
 
 Category = Literal[
     "development",
@@ -68,6 +71,17 @@ class ProfileData(BaseModel):
     sources: list[str] = []
     face_seed: str | None = None
     image_path: str | None = None
+    # The Claude model this participant speaks with: an alias of Claude Code ("opus",
+    # "sonnet", "haiku") or a full model name ("claude-opus-5-5"). Empty: the connection's.
+    model: str = ""
+
+    @field_validator("model")
+    @classmethod
+    def _known_model(cls, value: str) -> str:
+        value = value.strip()
+        if value and value not in MODEL_ALIASES and not value.startswith("claude-"):
+            raise ValueError(f"unknown model {value!r}: use {', '.join(MODEL_ALIASES)} or a claude-* name")
+        return value
 
 
 class Profile(ProfileData):
@@ -122,9 +136,9 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
         """
         INSERT INTO profile (
             id, name, title, role, category, pack, concerns, review_focus, experience,
-            stubbornness, sources, face_seed, image_path, is_builtin, is_retired,
+            stubbornness, sources, face_seed, image_path, model, is_builtin, is_retired,
             source_profile_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET
             name = excluded.name, title = excluded.title, role = excluded.role,
             category = excluded.category,
@@ -132,7 +146,7 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
             review_focus = excluded.review_focus, experience = excluded.experience,
             stubbornness = excluded.stubbornness, sources = excluded.sources,
             face_seed = excluded.face_seed, image_path = excluded.image_path,
-            is_retired = excluded.is_retired, updated_at = excluded.updated_at
+            model = excluded.model, is_retired = excluded.is_retired, updated_at = excluded.updated_at
         """,
         (
             profile.id,
@@ -148,6 +162,7 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
             json.dumps(profile.sources, ensure_ascii=False),
             profile.face_seed,
             profile.image_path,
+            profile.model,
             int(profile.is_builtin),
             int(profile.is_retired),
             profile.source_profile_id,
@@ -204,6 +219,7 @@ def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
         sources=json.loads(row["sources"]),
         face_seed=row["face_seed"],
         image_path=row["image_path"],
+        model=row["model"],
         is_builtin=bool(row["is_builtin"]),
         is_retired=bool(row["is_retired"]),
         source_profile_id=row["source_profile_id"],
