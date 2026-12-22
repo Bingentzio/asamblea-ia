@@ -176,7 +176,10 @@ class DemoProvider:
                 "convinced_by": None,
             }
             words = review.proposals.get(item.id, "").split()
-            if not is_final and len(words) >= 4 and rng.random() < 0.35:
+            # The first to speak in the rounds always amends item 1, so every demo shows
+            # how amendments work; after that, by chance.
+            first_amendment = not review.amendments and item.position == 1
+            if not is_final and len(words) >= 4 and (first_amendment or rng.random() < 0.35):
                 old_text = " ".join(words[-3:])
                 entry["amendment"] = {
                     "old_text": old_text,
