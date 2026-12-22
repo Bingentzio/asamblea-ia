@@ -246,6 +246,11 @@ def list_profiles(
     params: list[object] = []
     if not include_retired:
         sql += " AND is_retired = 0"
+        # A built-in profile changed by the person appears as its copy, not twice.
+        sql += (
+            " AND NOT (is_builtin = 1 AND EXISTS (SELECT 1 FROM profile c"
+            " WHERE c.source_profile_id = profile.id AND c.is_builtin = 0 AND c.is_retired = 0))"
+        )
     if packs is not None:
         packs = list(packs)
         sql += " AND (pack IS NULL"
@@ -290,6 +295,29 @@ def duplicate_profile(conn: sqlite3.Connection, profile_id: str, name: str | Non
     with transaction(conn):
         _write(conn, copy)
     return get_profile(conn, copy.id)
+
+
+def set_model(conn: sqlite3.Connection, profile_id: str, model: str) -> Profile:
+    """Change the model a profile speaks with. Returns the profile that now has it.
+
+    A built-in profile is read-only: the first change makes its copy, which replaces
+    it in the catalogue, and later changes go to that copy.
+    """
+    current = get_profile(conn, profile_id)
+    model = ProfileData(name=current.name, model=model).model
+    target = current
+    if current.is_builtin:
+        copy = conn.execute(
+            "SELECT id FROM profile WHERE source_profile_id = ? AND is_builtin = 0"
+            " AND is_retired = 0 ORDER BY created_at LIMIT 1",
+            (profile_id,),
+        ).fetchone()
+        target = get_profile(conn, copy["id"]) if copy else duplicate_profile(conn, profile_id)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE profile SET model = ?, updated_at = ? WHERE id = ?", (model, utc_now(), target.id)
+        )
+    return get_profile(conn, target.id)
 
 
 def update_profile(conn: sqlite3.Connection, profile_id: str, data: ProfileData) -> Profile:

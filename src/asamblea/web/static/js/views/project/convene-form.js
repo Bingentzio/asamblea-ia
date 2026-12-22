@@ -3,7 +3,7 @@
 // ctx (from index.js): { state, form, redraw, changed, convene, choosePeople,
 // setReviewType, chooseSpeakers }. Typing only updates `form`; choices that
 // change the estimate call `changed`, which redraws.
-import { errorBox, linkButton, person } from "../../components.js";
+import { errorBox, linkButton, modelName, person } from "../../components.js";
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 import { accountName } from "../connections.js";
@@ -186,7 +186,23 @@ export function looksLikeAQuestion(text) {
   return clean.includes("?") || /\bo no\.?$/i.test(clean);
 }
 
-function speakers({ state, form, choosePeople }) {
+const MODEL_CHOICES = ["", "opus", "sonnet", "haiku"];
+
+/** Which Claude model a speaker talks with. Saved in their profile at once. */
+function modelChooser(profile, setModel) {
+  const choices = MODEL_CHOICES.includes(profile.model) ? MODEL_CHOICES : [...MODEL_CHOICES, profile.model];
+  return h(
+    "select",
+    {
+      class: "model-choice",
+      "aria-label": t("ui.project.model_of", { name: profile.name }),
+      onChange: (event) => setModel(profile.id, event.target.value),
+    },
+    choices.map((m) => h("option", { value: m, selected: m === profile.model }, modelName(m))),
+  );
+}
+
+function speakers({ state, form, choosePeople, setModel }) {
   const chosen = form.speaker_ids.map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
   const [min, max] = state.preview?.recommended_speakers ?? [4, 6];
   const limit = state.preview?.max_speakers ?? 8;
@@ -200,9 +216,10 @@ function speakers({ state, form, choosePeople }) {
       linkButton(t("ui.project.change_speakers"), () => choosePeople()),
     ),
     chosen.length
-      ? h("ul", { class: "people" }, chosen.map((p) => h("li", {}, person(p, { size: 56 }))))
+      ? h("ul", { class: "people" }, chosen.map((p) => h("li", {}, person(p, { size: 56 }), modelChooser(p, setModel))))
       : h("p", { class: "muted" }, t("ui.project.no_speakers")),
     h("small", { class: "muted" }, t("ui.project.speakers_hint", { min, max, limit })),
+    h("p", { class: "small muted models-hint" }, t("ui.project.models_hint")),
   );
 }
 

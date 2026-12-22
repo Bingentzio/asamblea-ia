@@ -546,3 +546,10 @@ def test_a_project_is_deleted_only_with_its_name(client, sample, tmp_path):
     assert right.status_code == 204
     assert client.get(url).status_code == 404
     assert client.get(f"/api/reviews/{review_id}").status_code == 404
+
+
+def test_a_participant_model_is_saved_and_an_unknown_one_refused(client):
+    saved = client.put("/api/profiles/qa/model", json={"model": "haiku"}, headers=WRITE)
+    assert saved.status_code == 200 and saved.json()["model"] == "haiku"
+    refused = client.put("/api/profiles/qa/model", json={"model": "gpt-5"}, headers=WRITE)
+    assert refused.status_code == 422 and "no es de Claude" in refused.json()["detail"]["message"]

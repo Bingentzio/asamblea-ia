@@ -299,6 +299,11 @@ textarea { resize: vertical; }
 .agenda .number { font-weight: 800; padding-top: 10px; min-width: 1.4em; }
 .people { list-style: none; padding: 0; margin: 10px 0 6px; display: flex; gap: 12px; flex-wrap: wrap; }
 .people li { display: grid; justify-items: center; gap: 4px; width: 88px; text-align: center; font-size: .85rem; font-weight: 400; }
+.model-choice { width: 100%; padding: 2px 4px; font-size: .78rem; min-height: 0; }
+/* The model goes at the foot of each speaker, level for all, whatever their title. */
+.speakers .people li { display: flex; flex-direction: column; align-items: center; }
+.speakers .people .model-choice { margin-top: auto; }
+.models-hint { margin: 4px 0 0; }
 .options summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
 .options-body { display: grid; gap: 12px; padding: 8px 0 0; }
 /* What it will cost, beside the button; below it when the card is narrow. */

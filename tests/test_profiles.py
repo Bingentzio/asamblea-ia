@@ -118,3 +118,19 @@ def test_listing_profiles_takes_two_queries(db):
     db.set_trace_callback(None)
     assert len(found) == len(EXPECTED_BUILTINS) and all(p.tags for p in found)
     assert len(queries) == 2
+
+
+def test_changing_the_model_of_a_builtin_profile_makes_one_copy_that_replaces_it(db):
+    copy = profiles.set_model(db, "qa", "haiku")
+    assert not copy.is_builtin and copy.source_profile_id == "qa" and copy.model == "haiku"
+    assert profiles.get_profile(db, "qa").model == "sonnet"  # The built-in one never changes.
+    # A second change goes to the same copy, and the catalogue shows it once.
+    again = profiles.set_model(db, "qa", "opus")
+    assert again.id == copy.id and again.model == "opus"
+    listed = [p.id for p in profiles.list_profiles(db) if p.name == copy.name]
+    assert listed == [copy.id]
+
+
+def test_only_claude_models_can_be_set(db):
+    with pytest.raises(ValueError):
+        profiles.set_model(db, "qa", "gpt-5")

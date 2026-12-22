@@ -542,3 +542,12 @@ def test_each_kind_of_review_says_when_to_choose_it(app_page):
     expect(page.get_by_placeholder(re.compile(r"reservar libros desde el móvil"))).to_be_visible()
     page.get_by_role("button", name="Validar una decisión").click()
     expect(hint).to_contain_text("una decisión que ya has tomado")
+
+
+def test_each_speaker_shows_and_keeps_their_model(app_page):
+    page = app_page
+    choice = page.get_by_label("Modelo de Amaia")
+    expect(choice).to_have_value("sonnet")
+    choice.select_option("haiku")
+    page.reload()
+    expect(page.get_by_label("Modelo de Amaia")).to_have_value("haiku")

@@ -81,6 +81,18 @@ export function showProject(main, projectId) {
       loadAccount();
       changed();
     },
+    /** The model a speaker talks with is kept in their profile; a built-in one gets a copy. */
+    async setModel(profileId, model) {
+      try {
+        const saved = await api.put(`/api/profiles/${profileId}/model`, { model });
+        state.profiles = await api.get(`/api/profiles?project_id=${projectId}`);
+        form.speaker_ids = form.speaker_ids.map((id) => (id === profileId ? saved.id : id));
+        state.error = null;
+      } catch (error) {
+        state.error = error;
+      }
+      render();
+    },
     chooseSpeakers(ids) {
       form.speaker_ids = ids;
       state.speakersTouched = true;
@@ -116,8 +128,9 @@ export function showProject(main, projectId) {
   }
 
   function pickDefaultSpeakers() {
-    const available = new Set(state.profiles.map((p) => p.id));
-    form.speaker_ids = DEFAULT_SPEAKERS[form.review_type].filter((id) => available.has(id));
+    // A built-in profile the person changed is there as its copy.
+    const current = (id) => state.profiles.find((p) => p.id === id || p.source_profile_id === id)?.id;
+    form.speaker_ids = DEFAULT_SPEAKERS[form.review_type].map(current).filter(Boolean);
   }
 
   async function loadFiles() {

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from asamblea import __version__
 from asamblea.engine import connections, profiles, tags, workspaces
@@ -61,6 +61,21 @@ def duplicate_profile(db: Db, profile_id: str) -> profiles.Profile:
         return profiles.duplicate_profile(db, profile_id)
     except profiles.ProfileNotFound:
         raise not_found("errors.profile_not_found") from None
+
+
+class ModelChange(BaseModel):
+    model: str = ""
+
+
+@router.put("/profiles/{profile_id}/model")
+def set_profile_model(db: Db, profile_id: str, change: ModelChange) -> profiles.Profile:
+    """The model a participant speaks with. A built-in profile gets a copy that has it."""
+    try:
+        return profiles.set_model(db, profile_id, change.model)
+    except profiles.ProfileNotFound:
+        raise not_found("errors.profile_not_found") from None
+    except ValidationError:
+        raise HTTPException(status_code=422, detail={"message": text("errors.unknown_model")}) from None
 
 
 @router.get("/workspaces")
