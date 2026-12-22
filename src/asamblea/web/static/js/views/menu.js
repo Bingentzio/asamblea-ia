@@ -48,7 +48,7 @@ export function renderMenu() {
       "button",
       {
         type: "button",
-        class: "link",
+        class: "link new-project",
         onClick: openNewProject,
       },
       t("ui.menu.new_project"),
