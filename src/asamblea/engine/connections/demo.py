@@ -1,10 +1,10 @@
 """Demo connection: sample answers, no account and no cost.
 
 For the review steps it builds JSON answers with the shape the engine expects,
-from the request ``metadata`` (agenda item ids, proposals, real lines of the
-files sent). That way the whole engine runs end to end, citations included:
-some quotes are real, some point to the wrong line and some are invented, so
-every citation status shows up.
+reading the review attached to the request (agenda, proposals, pending
+amendments, real lines of the files sent). That way the whole engine runs end
+to end, citations included: some quotes are real, some point to the wrong line
+and some are invented, so every citation status shows up.
 
 Every result is flagged ``is_demo=True`` and every text starts with "[Demo]".
 Answers are deterministic: the same review gives the same debate every time.
@@ -19,13 +19,33 @@ from importlib import resources
 
 import yaml
 
+from asamblea.engine import moderator
 from asamblea.engine.connections.base import CompletionRequest, CompletionResult
+from asamblea.engine.state import ReviewState
 
 DEMO_MODEL = "demo"
+CITABLE_LINES_PER_FILE = 30
 
 
 def _estimate_tokens(text: str) -> int:
     return max(1, len(text) // 4)
+
+
+def citable_lines(review: ReviewState) -> list[dict]:
+    """A few real lines per file sent, with the Markdown section they are in."""
+    found = []
+    for path, content in review.files.items():
+        kept = 0
+        section = None
+        for number, line in enumerate(content.splitlines(), start=1):
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                section = stripped.lstrip("# ").strip()
+                continue
+            if len(stripped) >= 12 and kept < CITABLE_LINES_PER_FILE:
+                found.append({"path": path, "line": number, "text": stripped, "section": section})
+                kept += 1
+    return found
 
 
 def load_samples() -> dict:
@@ -51,8 +71,8 @@ class DemoProvider:
             "statement": self._statement,
             "minutes": self._minutes,
         }.get(request.task)
-        if builder and request.metadata.get("agenda_item_ids"):
-            text = json.dumps(builder(rng, request.metadata), ensure_ascii=False)
+        if builder and request.review is not None:
+            text = json.dumps(builder(rng, request, request.review), ensure_ascii=False)
         else:
             options = self.samples.get(request.task) or self.samples["default"]
             text = rng.choice(options).strip()
@@ -72,15 +92,16 @@ class DemoProvider:
 
     # --- pieces ----------------------------------------------------------------------
 
-    def _stance(self, rng: random.Random, speaker: dict) -> str:
-        if speaker.get("category") == "general":  # The devil's advocate.
+    def _stance(self, rng: random.Random, review: ReviewState, speaker_id: str | None) -> str:
+        speaker = review.speaker(speaker_id) if speaker_id else None
+        if speaker and speaker.category == "general":  # The devil's advocate.
             return "rebut"
         weights = {"low": (5, 3, 1), "medium": (3, 4, 2), "high": (2, 3, 4)}
-        return rng.choices(
-            ["support", "qualify", "rebut"], weights[speaker.get("stubbornness", "medium")]
-        )[0]
+        stubbornness = speaker.stubbornness if speaker else "medium"
+        return rng.choices(["support", "qualify", "rebut"], weights[stubbornness])[0]
 
-    def _evidence(self, rng: random.Random, lines: list[dict]) -> list[dict]:
+    def _evidence(self, rng: random.Random, review: ReviewState) -> list[dict]:
+        lines = citable_lines(review)
         roll = rng.random()
         if not lines or roll < 0.25:
             return [{"basis": rng.choice(["assumption", "general_knowledge"])}]
@@ -103,54 +124,52 @@ class DemoProvider:
 
     # --- one builder per task ---------------------------------------------------------
 
-    def _initial_report(self, rng: random.Random, meta: dict) -> dict:
-        speaker = meta.get("speaker", {})
+    def _initial_report(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
         items = []
-        for item_id in meta["agenda_item_ids"]:
-            stance = self._stance(rng, speaker)
+        for item in review.items:
+            stance = self._stance(rng, review, request.speaker_id)
             items.append(
                 {
-                    "agenda_item_id": item_id,
+                    "agenda_item_id": item.id,
                     "stance": stance,
                     "reason": self._reason(rng, stance),
-                    "evidence": self._evidence(rng, meta.get("citable_lines", [])),
+                    "evidence": self._evidence(rng, review),
                     "risks": rng.sample(self.samples["risks"], k=2),
                 }
             )
         return {"items": items}
 
-    def _proposal(self, rng: random.Random, meta: dict) -> dict:
+    def _proposal(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
         return {
             "items": [
                 {
-                    "agenda_item_id": item["id"],
-                    "text": rng.choice(self.samples["proposal"]).format(title=item["title"]),
+                    "agenda_item_id": item.id,
+                    "text": rng.choice(self.samples["proposal"]).format(title=item.title),
                 }
-                for item in meta["agenda"]
+                for item in review.items
             ]
         }
 
-    def _statement(self, rng: random.Random, meta: dict) -> dict:
-        speaker = meta.get("speaker", {})
-        others = [s for s in meta.get("speaker_ids", []) if s != speaker.get("id")]
-        pending = meta.get("pending_amendment_ids", [])
+    def _statement(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
+        others = [p.id for p in review.speakers if p.id != request.speaker_id]
+        pending = [a.id for a in review.amendments if a.status == "pending"]
+        is_final = request.round == review.final_round
         items = []
-        for item_id in meta["agenda_item_ids"]:
-            stance = self._stance(rng, speaker)
+        for item in review.items:
+            stance = self._stance(rng, review, request.speaker_id)
             entry: dict = {
-                "agenda_item_id": item_id,
+                "agenda_item_id": item.id,
                 "stance": stance,
                 "target": rng.choice(others) if others and rng.random() < 0.6 else None,
                 "reason": self._reason(rng, stance),
-                "evidence": self._evidence(rng, meta.get("citable_lines", [])),
+                "evidence": self._evidence(rng, review),
                 "amendment": None,
                 "objects_to_amendments": [a for a in pending if rng.random() < 0.2],
                 "changed_position": False,
                 "convinced_by": None,
             }
-            proposal = meta.get("proposals", {}).get(str(item_id), "")
-            words = proposal.split()
-            if not meta.get("is_final") and len(words) >= 4 and rng.random() < 0.35:
+            words = review.proposals.get(item.id, "").split()
+            if not is_final and len(words) >= 4 and rng.random() < 0.35:
                 old_text = " ".join(words[-3:])
                 entry["amendment"] = {
                     "old_text": old_text,
@@ -160,7 +179,7 @@ class DemoProvider:
             if rng.random() < 0.15:
                 entry["changed_position"] = True
                 entry["convinced_by"] = rng.choice(self.samples["convinced_by"])
-            if meta.get("is_final"):
+            if is_final:
                 vote = {"support": "for", "rebut": "against"}.get(stance) or rng.choice(
                     ["for", "abstain"]
                 )
@@ -168,21 +187,22 @@ class DemoProvider:
             items.append(entry)
         return {"items": items}
 
-    def _minutes(self, rng: random.Random, meta: dict) -> dict:
+    def _minutes(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
         texts = self.samples["minutes"]
-        outcomes = meta.get("outcomes", {})
-        against = sorted({v["voter_id"] for v in meta.get("votes", []) if v["vote"] == "against"})
+        against = sorted(
+            {v.voter_id for v in review.votes if v.voter_kind == "speaker" and v.vote == "against"}
+        )
         return {
-            "summary": texts["summary"][0].format(count=len(meta["agenda_item_ids"])),
+            "summary": texts["summary"][0].format(count=len(review.items)),
             "confidence": rng.choice(["low", "medium"]),
             "confidence_reason": texts["confidence_reason"][0],
             "items": [
                 {
-                    "agenda_item_id": item_id,
-                    "agreement": texts["agreement"][outcomes.get(str(item_id), "no_vote")],
+                    "agenda_item_id": item.id,
+                    "agreement": texts["agreement"][moderator.item_outcome(review, item.id)],
                     "what_would_change_minds": rng.sample(texts["what_would_change_minds"], k=1),
                 }
-                for item_id in meta["agenda_item_ids"]
+                for item in review.items
             ],
             "disagreements": texts["disagreement"] if against else [],
             "dissents": [
@@ -191,5 +211,5 @@ class DemoProvider:
             ],
             "tasks": [{"description": t, "owner": "", "due_date": None} for t in texts["task"]],
             "assumptions_to_check": texts["assumption"],
-            "final_proposal": " / ".join(meta.get("proposals", {}).values()),
+            "final_proposal": " / ".join(review.proposals.values()),
         }

@@ -15,7 +15,6 @@ from asamblea.engine.state import ReviewState, StatementRecord
 
 LANGUAGES = {"es": "Spanish", "en": "English"}
 MAX_CONTEXT_CHARS = 120_000
-CITABLE_LINES_PER_FILE = 30
 
 REVIEW_GOALS = {
     "validate_decision": (
@@ -174,35 +173,6 @@ def _debate(state: ReviewState, include_reports: bool = True) -> str:
     )
 
 
-def _citable_lines(state: ReviewState) -> list[dict]:
-    """A few real lines per file, for the demo connection to quote."""
-    found = []
-    for path, content in state.files.items():
-        kept = 0
-        section = None
-        for number, line in enumerate(content.splitlines(), start=1):
-            stripped = line.strip()
-            if stripped.startswith("#"):
-                section = stripped.lstrip("# ").strip()
-                continue
-            if len(stripped) >= 12 and kept < CITABLE_LINES_PER_FILE:
-                found.append({"path": path, "line": number, "text": stripped, "section": section})
-                kept += 1
-    return found
-
-
-def _metadata(state: ReviewState, **extra: object) -> dict:
-    return {
-        "agenda": [i.model_dump() for i in state.items],
-        "agenda_item_ids": [i.id for i in state.items],
-        "speaker_ids": [p.id for p in state.speakers],
-        "proposals": {str(k): v for k, v in state.proposals.items()},
-        "citable_lines": _citable_lines(state),
-        "review_type": state.review_type,
-        **extra,
-    }
-
-
 # --- one builder per step ------------------------------------------------------------
 
 
@@ -233,7 +203,8 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
         prompt=prompt,
         speaker_id=profile.id,
         expect_json=True,
-        metadata=_metadata(state, speaker=profile.model_dump(include={"id", "stubbornness", "category"})),
+        round=0,
+        review=state,
     )
 
 
@@ -252,7 +223,7 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
         system=secretary_system(state),
         prompt=prompt,
         expect_json=True,
-        metadata=_metadata(state),
+        review=state,
     )
 
 
@@ -273,7 +244,8 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
         example["vote"] = {"vote": "for | against | abstain", "reason": "one sentence"}
     vote_rule = (
         "This is the last round: vote on every item, on the proposal including the pending "
-        "amendments you do not object to."
+        "amendments from earlier rounds that you do not object to. Amendments presented in "
+        "this round will not be debated: they are recorded as alternatives."
         if is_final
         else "Do not vote yet."
     )
@@ -300,13 +272,8 @@ JSON shape: {json.dumps({"items": [example]}, ensure_ascii=False)}"""
         prompt=prompt,
         speaker_id=profile.id,
         expect_json=True,
-        metadata=_metadata(
-            state,
-            speaker=profile.model_dump(include={"id", "stubbornness", "category"}),
-            round=round_number,
-            is_final=is_final,
-            pending_amendment_ids=[a.id for a in state.amendments if a.status == "pending"],
-        ),
+        round=round_number,
+        review=state,
     )
 
 
@@ -354,9 +321,5 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
         system=secretary_system(state),
         prompt=prompt,
         expect_json=True,
-        metadata=_metadata(
-            state,
-            outcomes={str(k): v for k, v in outcomes.items()},
-            votes=[v.model_dump() for v in state.votes if v.voter_kind == "speaker"],
-        ),
+        review=state,
     )

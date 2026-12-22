@@ -50,3 +50,22 @@ def test_floor_only_between_rounds(db, convene):
     review_id = convene()
     with pytest.raises(reviews.ReviewStateError):
         reviews.ask_for_the_floor(db, review_id, "dato")
+
+
+def test_missing_folder_gives_a_clear_error(db, convene, project_folder):
+    import shutil
+
+    shutil.rmtree(project_folder)
+    with pytest.raises(ConveneError) as error:
+        convene()
+    assert error.value.code == "folder_missing"
+
+
+@pytest.mark.parametrize(
+    ("overrides", "code"),
+    [({"connection_id": 999}, "connection_missing"), ({"speaker_ids": ["qa", "nobody"]}, "profile_missing")],
+)
+def test_unknown_connection_or_profile(convene, overrides, code):
+    with pytest.raises(ConveneError) as error:
+        convene(**overrides)
+    assert error.value.code == code

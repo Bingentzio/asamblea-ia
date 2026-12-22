@@ -7,9 +7,10 @@
    floor, continue or adjourn. Speakers vote in the last round.
 5. Minutes, written by the secretary, as a draft.
 
-Every call is saved together with what it produced, in one transaction, so a
-review that stops (call cap, error, closed app) resumes where it was: ``run``
-again does only what is missing.
+Every call is logged as soon as it returns, and counts towards the cap even if
+its answer is unusable. What it produced is saved right after. A review that
+stops (call cap, error, closed app) resumes where it was: ``run`` again does
+only what is missing.
 """
 
 from __future__ import annotations
@@ -84,6 +85,10 @@ class ReviewRunner:
             self._stop(review_id, "call_limit")
         except (ModelOutputError, ProviderError, ConnectionNotAvailable) as error:
             self._stop(review_id, f"{type(error).__name__}: {error}")
+        except Exception as error:
+            # A bug: never leave the review looking as if it were still running.
+            self._stop(review_id, f"internal_error: {type(error).__name__}")
+            raise
         return load_review(self.conn, review_id)
 
     # --- steps ---------------------------------------------------------------------
@@ -91,12 +96,11 @@ class ReviewRunner:
     def _advance(self, review_id: int) -> None:
         state = load_review(self.conn, review_id)
 
-        for profile in state.speakers:
+        for seat, profile in enumerate(state.speakers, start=1):
             if not state.statement_of(profile.id, 0):
-                request = prompts.initial_report(state, profile)
-                result = self._call(state, request, round_number=0)
+                call_id, result = self._call(state, prompts.initial_report(state, profile))
                 answer = parse_answer(result.text, InitialReport)
-                self._save_report(state, profile.id, request, result, answer)
+                self._save_report(state, profile.id, seat, call_id, answer)
         self._check_citations(review_id)
 
         state = load_review(self.conn, review_id)
@@ -124,15 +128,14 @@ class ReviewRunner:
             texts = {item.id: item.description for item in state.items}
             self._save_proposals(texts, source="decision")
         else:
-            request = prompts.proposal(state)
-            result = self._call(state, request)
+            _, result = self._call(state, prompts.proposal(state))
             answer = parse_answer(result.text, ProposalDraft)
             known = _item_ids(state)
             texts = {p.agenda_item_id: p.text for p in answer.items if p.agenda_item_id in known}
             missing = _item_ids(state) - texts.keys()
             if missing:
                 raise ModelOutputError(f"No proposal for items {sorted(missing)}")
-            self._save_proposals(texts, source="secretary", call=(state, request, result))
+            self._save_proposals(texts, source="secretary")
         self._emit("proposal_ready", state.id)
 
     def _run_round(self, review_id: int, round_number: int) -> None:
@@ -142,10 +145,9 @@ class ReviewRunner:
             if state.statement_of(profile_id, round_number):
                 continue
             profile = state.speaker(profile_id)
-            request = prompts.statement(state, profile, round_number)
-            result = self._call(state, request, round_number=round_number)
+            call_id, result = self._call(state, prompts.statement(state, profile, round_number))
             answer = parse_answer(result.text, StatementAnswer)
-            self._save_statement(state, profile_id, round_number, turn, request, result, answer)
+            self._save_statement(state, profile_id, round_number, turn, call_id, answer)
         self._check_citations(review_id)
         state = load_review(self.conn, review_id)
         self._apply_amendments(moderator.resolve_amendments(state, round_number))
@@ -156,11 +158,9 @@ class ReviewRunner:
         if self.conn.execute("SELECT 1 FROM minutes WHERE review_id = ?", (review_id,)).fetchone():
             return
         outcomes = {item.id: moderator.item_outcome(state, item.id) for item in state.items}
-        request = prompts.minutes(state, outcomes)
-        result = self._call(state, request)
+        _, result = self._call(state, prompts.minutes(state, outcomes))
         draft = parse_answer(result.text, MinutesDraft)
         with transaction(self.conn):
-            self._log_call(state, request, result)
             save_draft(self.conn, state, draft, outcomes)
             self.conn.execute(
                 "UPDATE review SET status = 'minutes_draft', updated_at = ? WHERE id = ?",
@@ -178,8 +178,9 @@ class ReviewRunner:
         return self._provider
 
     def _call(
-        self, state: ReviewState, request: CompletionRequest, round_number: int | None = None
-    ) -> CompletionResult:
+        self, state: ReviewState, request: CompletionRequest
+    ) -> tuple[int, CompletionResult]:
+        """Make one call within the cap, log it and return its log id and result."""
         used = self.conn.execute(
             "SELECT calls_made, max_calls FROM review WHERE id = ?", (state.id,)
         ).fetchone()
@@ -187,18 +188,20 @@ class ReviewRunner:
             raise CallLimitReached()
         self._emit(
             "call_started", state.id, task=request.task, profile_id=request.speaker_id,
-            round=round_number,
+            round=request.round,
         )
-        return self._provider_for(state).complete(request)
+        result = self._provider_for(state).complete(request)
+        with transaction(self.conn):
+            call_id = self._log_call(state, request, result)
+        return call_id, result
 
     def _log_call(
         self,
         state: ReviewState,
         request: CompletionRequest,
         result: CompletionResult,
-        round_number: int | None = None,
     ) -> int:
-        """Must run inside the transaction that saves what the call produced."""
+        """Record the call and count it. Runs inside a transaction."""
         call_id = self.conn.execute(
             "INSERT INTO call_log (review_id, task, profile_id, round, system, prompt, response,"
             " model, is_demo, input_tokens, output_tokens, cost, created_at)"
@@ -207,7 +210,7 @@ class ReviewRunner:
                 state.id,
                 request.task,
                 request.speaker_id,
-                round_number,
+                request.round,
                 request.system,
                 request.prompt,
                 result.text,
@@ -269,17 +272,12 @@ class ReviewRunner:
         return stance_id
 
     def _save_report(
-        self,
-        state: ReviewState,
-        profile_id: str,
-        request: CompletionRequest,
-        result: CompletionResult,
-        answer: InitialReport,
+        self, state: ReviewState, profile_id: str, seat: int, call_id: int, answer: InitialReport
     ) -> None:
         items = _known_items(state, answer.items)
         with transaction(self.conn):
-            call_id = self._log_call(state, request, result, round_number=0)
-            statement_id = self._insert_statement(state, profile_id, 0, _next_turn(state, 0), call_id)
+            # Reports are written blind, so their turn is simply the seat.
+            statement_id = self._insert_statement(state, profile_id, 0, seat, call_id)
             for item in items:
                 self._insert_stance(statement_id, item, None, item.risks)
         self._emit("statement_added", state.id, round=0, profile_id=profile_id)
@@ -290,8 +288,7 @@ class ReviewRunner:
         profile_id: str,
         round_number: int,
         turn: int,
-        request: CompletionRequest,
-        result: CompletionResult,
+        call_id: int,
         answer: StatementAnswer,
     ) -> None:
         items = _known_items(state, answer.items)
@@ -299,7 +296,6 @@ class ReviewRunner:
         pending = {a.id: a for a in state.amendments if a.status == "pending"}
         is_final = round_number == state.final_round
         with transaction(self.conn):
-            call_id = self._log_call(state, request, result, round_number)
             statement_id = self._insert_statement(state, profile_id, round_number, turn, call_id)
             for item in items:
                 target = item.target if item.target in speaker_ids - {profile_id} else None
@@ -331,15 +327,8 @@ class ReviewRunner:
                     )
         self._emit("statement_added", state.id, round=round_number, profile_id=profile_id)
 
-    def _save_proposals(
-        self,
-        texts: dict[int, str],
-        source: str,
-        call: tuple[ReviewState, CompletionRequest, CompletionResult] | None = None,
-    ) -> None:
+    def _save_proposals(self, texts: dict[int, str], source: str) -> None:
         with transaction(self.conn):
-            if call:
-                self._log_call(*call)
             for item_id, text in texts.items():
                 self.conn.execute(
                     "INSERT INTO proposal_version (agenda_item_id, version, text, source, created_at)"
@@ -426,6 +415,3 @@ def _known_items(state: ReviewState, items: list[Item]) -> list[Item]:
         raise ModelOutputError("The answer is not about any agenda item")
     return known
 
-
-def _next_turn(state: ReviewState, round_number: int) -> int:
-    return len(state.statements_in(round_number)) + 1

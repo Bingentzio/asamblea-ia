@@ -63,16 +63,15 @@ def _sections(lines: list[str]) -> dict[str, tuple[int, int]]:
     return sections
 
 
-def _in_place(evidence: Evidence, lines: list[str], line: int) -> bool:
+def _cited_place(evidence: Evidence, lines: list[str]) -> tuple[int, int]:
+    """Lines (0-based, end exclusive) the citation points to: a section, a line or the file."""
     if evidence.basis == "document" and evidence.section:
         bounds = _sections(lines).get(normalise(evidence.section.lstrip("# ")))
-        return bounds is not None and bounds[0] <= line <= bounds[1]
+        return (bounds[0] - 1, bounds[1]) if bounds else (0, 0)
     if evidence.line is not None:
-        target = normalise(evidence.quote or "")
         start = max(0, evidence.line - 1 - LINE_TOLERANCE)
-        nearby = lines[start : evidence.line + LINE_TOLERANCE + evidence.quote.count("\n")]
-        return target in normalise(" ".join(nearby))
-    return True  # Only the file was given, and the quote is in it.
+        return start, evidence.line + LINE_TOLERANCE + (evidence.quote or "").count("\n")
+    return 0, len(lines)
 
 
 def check_evidence(evidence: Evidence, files: dict[str, str], person_text: str = "") -> CheckResult:
@@ -85,14 +84,17 @@ def check_evidence(evidence: Evidence, files: dict[str, str], person_text: str =
         found = normalise(evidence.quote) in normalise(person_text)
         return CheckResult("verified" if found else "not_found")
 
-    cited = files.get((evidence.path or "").strip().removeprefix("./"))
+    path = (evidence.path or "").strip().removeprefix("./")
+    cited = files.get(path)
     if cited is not None:
         lines = cited.splitlines()
+        start, end = _cited_place(evidence, lines)
+        line = _find_line(lines[start:end], evidence.quote)
+        if line is not None:
+            return CheckResult("verified", path, start + line)
         line = _find_line(lines, evidence.quote)
         if line is not None:
-            if _in_place(evidence, lines, line):
-                return CheckResult("verified", evidence.path, line)
-            return CheckResult("found_elsewhere", evidence.path, line)
+            return CheckResult("found_elsewhere", path, line)
     for path, content in files.items():
         line = _find_line(content.splitlines(), evidence.quote)
         if line is not None:

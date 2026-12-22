@@ -23,3 +23,8 @@ def test_extra_fields_are_ignored():
 def test_bad_answers(bad):
     with pytest.raises(ModelOutputError):
         parse_answer(bad, ProposalDraft)
+
+
+def test_text_after_the_json_is_ignored():
+    text = GOOD + "\nEspero que sirva {de algo}."
+    assert parse_answer(text, ProposalDraft).items[0].text == "Hacerlo"

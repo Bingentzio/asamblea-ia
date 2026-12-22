@@ -112,12 +112,20 @@ def scan_folder(
 
 
 def scan_folders(folders: list[Path | str], ignore_patterns: Sequence[str] = ()) -> list[SourceFile]:
-    """Like ``scan_folder``; with several folders each path starts with the folder name."""
+    """Like ``scan_folder``; with several folders each path starts with the folder name.
+
+    Two folders with the same name (``front/app`` and ``back/app``) get ``app/``
+    and ``app-2/``, so paths never collide.
+    """
     if len(folders) == 1:
         return scan_folder(folders[0], ignore_patterns)
     files: list[SourceFile] = []
+    used: dict[str, int] = {}
     for folder in folders:
-        files.extend(scan_folder(folder, ignore_patterns, prefix=f"{Path(folder).resolve().name}/"))
+        name = Path(folder).resolve().name
+        used[name] = used.get(name, 0) + 1
+        label = name if used[name] == 1 else f"{name}-{used[name]}"
+        files.extend(scan_folder(folder, ignore_patterns, prefix=f"{label}/"))
     return files
 
 

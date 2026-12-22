@@ -57,3 +57,17 @@ def test_assumptions_are_not_checked():
 def test_person_data_is_checked_against_what_they_said():
     assert check(basis="person", quote="300 socios").status == "verified"
     assert check(basis="person", quote="3000 socios").status == "not_found"
+
+
+def test_quote_repeated_in_two_sections_is_verified_where_cited():
+    doc = "# A\n\nRepetida aquí\n\n# B\n\nRepetida aquí\n"
+    result = check_evidence(
+        Evidence(basis="document", path="d.md", section="B", quote="Repetida aquí"), {"d.md": doc}
+    )
+    assert (result.status, result.found_line) == ("verified", 7)
+
+
+def test_quote_repeated_in_code_is_verified_at_the_cited_line():
+    code = "\n".join(["retry()"] + ["pass"] * 20 + ["retry()"])
+    result = check_evidence(Evidence(basis="code", path="a.py", line=22, quote="retry()"), {"a.py": code})
+    assert (result.status, result.found_line) == ("verified", 22)

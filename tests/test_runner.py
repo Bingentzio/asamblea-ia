@@ -1,3 +1,5 @@
+import pytest
+
 from asamblea.engine import moderator, reviews
 from asamblea.engine.export import call_log_lines
 from asamblea.engine.reviews import AgendaItemInput, estimate_calls
@@ -51,7 +53,7 @@ def test_pause_between_rounds_and_ask_for_the_floor(db, convene, scripted):
     reviews.continue_review(db, review_id)
     state = runner.run(review_id)
     assert state.status == "minutes_draft"
-    round_two = [r for r in provider.requests if r.metadata.get("round") == 2]
+    round_two = [r for r in provider.requests if r.round == 2]
     assert round_two and all("Tenemos 300 socios" in r.prompt for r in round_two)
 
 
@@ -122,8 +124,8 @@ def test_opposed_amendment_stays_as_alternative(db, convene, scripted):
     original = provider.complete
 
     def objecting(request):
-        if request.metadata.get("round") == 2:
-            pending = request.metadata["pending_amendment_ids"]
+        if request.round == 2:
+            pending = [a.id for a in request.review.amendments if a.status == "pending"]
             provider.overrides[("statement", request.speaker_id, 2)] = {"objects_to_amendments": pending}
         return original(request)
 
@@ -184,9 +186,35 @@ def test_unknown_ids_in_answers_are_dropped(db, convene, scripted):
     assert statement.stances[0].target is None
 
 
-def test_answer_about_no_agenda_item_interrupts(db, convene, scripted):
-    provider = scripted({("initial_report", "qa", None): {"agenda_item_id": 999}})
+def test_unusable_answer_interrupts_but_the_call_still_counts(db, convene, scripted):
+    provider = scripted({("initial_report", "qa", 0): {"agenda_item_id": 999}})
     review_id = convene()
     state = ReviewRunner(db, provider).run(review_id)
     assert state.status == "interrupted" and "ModelOutputError" in state.stop_reason
-    assert load_review(db, review_id).calls_made == 2
+    # The third call was made (and paid for) even though its answer was useless.
+    assert load_review(db, review_id).calls_made == 3
+    assert len(list(call_log_lines(db, review_id))) == 3
+
+
+def test_unusable_answers_cannot_get_past_the_call_cap(db, convene, scripted):
+    provider = scripted({("initial_report", "senior-developer", 0): {"agenda_item_id": 999}})
+    review_id = convene(max_calls=3)
+    runner = ReviewRunner(db, provider)
+    for _ in range(5):  # Retrying keeps failing, but never beyond the cap.
+        state = runner.run(review_id)
+    assert (state.calls_made, state.stop_reason) == (3, "call_limit")
+
+
+def test_unexpected_error_does_not_leave_the_review_running(db, convene, scripted):
+    provider = scripted()
+    provider.complete = lambda request: (_ for _ in ()).throw(KeyError("bug"))
+    review_id = convene()
+    with pytest.raises(KeyError):
+        ReviewRunner(db, provider).run(review_id)
+    state = load_review(db, review_id)
+    assert state.status == "interrupted" and state.stop_reason.startswith("internal_error")
+
+
+def test_initial_reports_take_the_seat_as_turn(db, convene, scripted):
+    state = ReviewRunner(db, scripted()).run(convene())
+    assert [s.turn for s in state.statements_in(0)] == [1, 2, 3]

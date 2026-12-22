@@ -125,17 +125,19 @@ _FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
 
 def parse_answer(text: str, model: type[Model]) -> Model:
-    """Read a JSON answer, tolerating a Markdown code fence or text around the object."""
+    """Read a JSON answer, tolerating a Markdown code fence or text around the object.
+
+    The first complete JSON object is used; anything after it is ignored.
+    """
     cleaned = text.strip()
     fenced = _FENCE.match(cleaned)
     if fenced:
         cleaned = fenced.group(1)
-    if not cleaned.startswith("{"):
-        start, end = cleaned.find("{"), cleaned.rfind("}")
-        if start == -1 or end <= start:
-            raise ModelOutputError("The answer has no JSON object")
-        cleaned = cleaned[start : end + 1]
+    start = cleaned.find("{")
+    if start == -1:
+        raise ModelOutputError("The answer has no JSON object")
     try:
-        return model.model_validate(json.loads(cleaned))
+        data, _ = json.JSONDecoder().raw_decode(cleaned, start)
+        return model.model_validate(data)
     except (json.JSONDecodeError, ValidationError) as error:
         raise ModelOutputError(str(error)) from error

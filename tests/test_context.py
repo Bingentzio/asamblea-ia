@@ -66,3 +66,11 @@ def test_git_commit_is_read_without_running_git(tmp_path):
     (git / "refs" / "heads" / "main").write_text("abc123\n")
     assert git_commit(tmp_path) == "abc123"
     assert git_commit(tmp_path / "nothing") is None
+
+
+def test_folders_with_the_same_name_do_not_collide(tmp_path):
+    for parent in ("front", "back"):
+        (tmp_path / parent / "app").mkdir(parents=True)
+        (tmp_path / parent / "app" / "main.py").write_text("pass\n")
+    files = scan_folders([tmp_path / "front" / "app", tmp_path / "back" / "app"])
+    assert paths(files) == ["app/main.py", "app-2/main.py"]

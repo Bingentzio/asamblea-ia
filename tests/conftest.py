@@ -96,7 +96,8 @@ class ScriptedProvider:
     """Answers each call from a script, so a test can build exact situations.
 
     ``overrides`` maps (task, speaker_id, round) to fields merged into every item
-    of that answer. Round is None for the proposal and the minutes.
+    of that answer. Round is 0 for initial reports and None for the proposal and
+    the minutes.
     """
 
     kind = "scripted"
@@ -110,10 +111,10 @@ class ScriptedProvider:
         self.requests.append(request)
         if self.fail_at_call is not None and len(self.requests) == self.fail_at_call:
             raise ProviderError("usage limit reached")
-        meta = request.metadata
-        key = (request.task, request.speaker_id, meta.get("round"))
+        review = request.review
+        key = (request.task, request.speaker_id, request.round)
         extra = self.overrides.get(key, {})
-        items = meta["agenda_item_ids"]
+        items = [item.id for item in review.items]
         if request.task == "initial_report":
             body = {"items": [{"agenda_item_id": i, "stance": "support", "reason": "ok",
                                "evidence": [{"basis": "assumption"}], **extra} for i in items]}
@@ -122,7 +123,7 @@ class ScriptedProvider:
                                **extra} for i in items]}
         elif request.task == "statement":
             item = {"agenda_item_id": None, "stance": "support", "reason": "de acuerdo"}
-            if meta.get("is_final"):
+            if request.round == review.final_round:
                 item["vote"] = {"vote": "for", "reason": "bien"}
             body = {"items": [{**item, "agenda_item_id": i, **extra} for i in items]}
         else:

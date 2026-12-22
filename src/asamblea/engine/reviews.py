@@ -16,10 +16,11 @@ from typing import Literal, get_args
 import yaml
 from pydantic import BaseModel, Field
 
+from asamblea.engine.connections import get_connection
 from asamblea.engine.context import SourceFile, git_commit, scan_folders
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.minutes import refresh_markdown
-from asamblea.engine.profiles import Profile, get_profile
+from asamblea.engine.profiles import Profile, ProfileNotFound, get_profile
 from asamblea.engine.workspaces import get_project
 
 ReviewType = Literal["validate_decision", "code_review", "propose_changes", "assess_idea"]
@@ -124,9 +125,22 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     """Create the review and freeze its context. Returns the review id."""
     _validate(request)
     project = get_project(conn, request.project_id)
-    speakers = [get_profile(conn, pid) for pid in request.speaker_ids]
+    try:
+        connection = get_connection(conn, request.connection_id)
+    except LookupError:
+        raise ConveneError("connection_missing") from None
+    if connection.workspace_id != project.workspace_id:
+        raise ConveneError("connection_missing", "the connection belongs to another workspace")
+    try:
+        speakers = [get_profile(conn, pid) for pid in request.speaker_ids]
+    except ProfileNotFound as error:
+        raise ConveneError("profile_missing", str(error)) from None
+    try:
+        all_files = context_files(conn, project.id)
+    except NotADirectoryError as error:
+        raise ConveneError("folder_missing", str(error)) from None
     excluded = set(request.excluded_paths)
-    files = [f for f in context_files(conn, project.id) if f.path not in excluded]
+    files = [f for f in all_files if f.path not in excluded]
     commits = {
         folder: commit for folder in project.folders if (commit := git_commit(Path(folder)))
     }
