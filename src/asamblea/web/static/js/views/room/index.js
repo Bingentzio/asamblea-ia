@@ -4,7 +4,7 @@
 // lectern, a statement is saved, a round ends...). The page then reloads the
 // review and draws it again. Model text is always shown as plain text.
 import { api } from "../../api.js";
-import { errorBox } from "../../components.js";
+import { errorBox, mapLink } from "../../components.js";
 import { h } from "../../dom.js";
 import { setCurrentProject } from "../../main.js";
 import { createScreen } from "../../screen.js";
@@ -112,6 +112,7 @@ export function showRoom(main, reviewId) {
           { class: "header-actions" },
           view.connection_kind === "demo" ? h("span", { class: "badge demo" }, t("ui.common.demo_badge")) : null,
           reviewActions(state, render),
+          mapLink(view),
           minutesLink(view),
         ),
       ),

@@ -581,6 +581,60 @@ table.ballot tbody th { font-weight: 700; }
 .markdown blockquote { margin: 0 0 .8em; padding: 8px 14px; border-left: 4px solid var(--blue); background: var(--surface-2); border-radius: 0 10px 10px 0; }
 .vote-item { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--soft-line); }
 
+/* ==== 10b. The debate map ============================================================ */
+/* The drawing on the left, what was said on the right; on phones, one below the other. */
+.map-columns { grid-template-columns: minmax(0, 1fr) 340px; }
+.map-filters { display: flex; gap: 10px 28px; flex-wrap: wrap; margin-bottom: 14px; }
+.map-filter { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.map-card { padding: 0; overflow: hidden; display: grid; }
+.map-empty { padding: 28px; margin: 0; }
+.map-drawing { display: block; width: 100%; height: auto; touch-action: none; cursor: grab;
+  background: radial-gradient(ellipse 60% 55% at 50% 50%, var(--surface-2), var(--surface) 70%); }
+.map-drawing.panning { cursor: grabbing; }
+.map-zoom { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-top: var(--soft-border); }
+.map-zoom button { min-height: 36px; padding: 4px 12px; font-size: .88rem; }
+
+/* Arrows: the colour and the line pattern both say the stance (as in the legend). */
+.map-link { cursor: pointer; outline: none; transition: opacity .2s; }
+.map-link .map-hit { fill: none; stroke: transparent; stroke-width: 18; }
+.map-link .map-line { fill: none; stroke: currentColor; stroke-linecap: round; transition: stroke-width .15s; }
+.map-link.stance-qualify .map-line { stroke-dasharray: 10 7; }
+.map-link.stance-rebut .map-line { stroke-dasharray: 1 7; }
+.map-link:hover .map-line, .map-link:focus-visible .map-line, .map-link.selected .map-line { filter: drop-shadow(0 0 4px currentColor); }
+.map-link:focus-visible .map-hit { stroke: var(--blue-soft); }
+.map-link.dimmed { opacity: .15; }
+.map-count circle { fill: var(--surface); stroke: currentColor; stroke-width: 2; }
+.map-count text { fill: currentColor; font: 800 12px var(--text); }
+
+/* Faces: a button each, inside the SVG; dragged with the pointer. */
+.map-node-box { overflow: visible; }
+.map-node { all: unset; box-sizing: border-box; width: 140px; display: grid; justify-items: center; gap: 2px; cursor: grab;
+  text-align: center; border-radius: 14px; padding: 2px; touch-action: none; }
+.map-node:active { cursor: grabbing; }
+.map-node:focus-visible { outline: 3px solid var(--blue); }
+.map-node .avatar { transition: transform .15s var(--ease), box-shadow .15s; filter: drop-shadow(0 4px 5px rgb(22 24 29 / .3)); }
+.map-node:hover .avatar { transform: scale(1.06); }
+.map-node.selected .avatar { box-shadow: 0 0 0 4px var(--blue); }
+.map-node-name { font: 700 1rem/1.15 var(--text); color: var(--ink); text-shadow: 0 0 6px var(--surface), 0 0 2px var(--surface); }
+.map-node-title { font-size: .8rem; color: var(--muted); line-height: 1.1; text-shadow: 0 0 6px var(--surface); }
+/* The proposal: the chairing table, in wood, as in the room. */
+.map-table { width: 74px; height: 44px; margin: 10px 0 8px; border-radius: 10px; border: 2.5px solid var(--comic-ink);
+  background: linear-gradient(180deg, var(--wood-light), var(--wood) 60%); box-shadow: 0 10px 16px -8px rgb(22 24 29 / .5); }
+.map-node.proposal.selected .map-table { box-shadow: 0 0 0 4px var(--blue); }
+
+/* Beside the drawing. */
+.map-details { display: grid; gap: 10px; }
+.map-details h2, .map-details h3 { margin: 0; }
+.map-said { border-top: 1px solid var(--soft-line); padding-top: 8px; }
+.map-said .stance p { margin: 4px 0 6px; }
+.map-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.map-row { min-height: 34px; padding: 2px 0; gap: 6px; justify-content: flex-start; text-align: left; color: var(--ink); font-weight: 600; }
+.map-legend { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; font-weight: 600; font-size: .9rem; }
+.map-legend li { display: flex; align-items: center; gap: 8px; }
+.map-sample { width: 34px; height: 0; border-top: 3px solid currentColor; flex: none; }
+.map-sample.qualify { border-top-style: dashed; }
+.map-sample.rebut { border-top-style: dotted; }
+
 /* ==== 11. Movement ================================================================== */
 /* Short, and none when the system asks for less. Screens are redrawn whole on each
    event, so only something new is animated: never something drawn again. */
@@ -697,6 +751,7 @@ table.ballot tbody th { font-weight: 700; }
   .table { justify-content: center; }
 
   .result-card { grid-template-columns: 1fr; padding: 20px; }
+  .map-columns { grid-template-columns: minmax(0, 1fr); }
   .vote-bar { grid-template-columns: 70px 1fr; }
   .vote-bar > :last-child { grid-column: 1 / -1; }
   .backing li { grid-template-columns: 1fr 60px 24px; }

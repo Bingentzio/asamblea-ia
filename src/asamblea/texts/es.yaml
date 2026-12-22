@@ -345,6 +345,40 @@ ui:
     selected: "{count} elegidos"
     limit_reached: "Como mucho, {max} ponentes."
     done: Listo
+  map:
+    open: Mapa del debate
+    title: Mapa del debate
+    back_to_room: Ver la asamblea
+    proposal: La propuesta
+    item: Punto
+    all_items: Todos
+    round: Ronda
+    all_rounds: Todas
+    zoom_in: "+ Acercar"
+    zoom_out: "− Alejar"
+    fit: Encajar
+    how_to_move: Arrastra las caras para moverlas y el fondo para desplazar el mapa. La rueda del ratón acerca y aleja.
+    empty: "Todavía no hay nada que dibujar: el mapa empieza con la primera ronda. Los informes previos no salen porque se escriben a ciegas."
+    pick_title: Elige una flecha o una cara
+    pick_hint: Verás aquí lo que se dijo. Las flechas que se repiten son más gruesas y llevan un número.
+    selected_link: Flecha seleccionada
+    says: Lo que dice
+    hears: Lo que le dicen
+    nothing: Nada en lo que se ve ahora.
+    row: "{stance} · {name} ({n})"
+    link_label_one: "{from} {stance} a {to}, una vez. Pulsa para leerlo."
+    link_label_many: "{from} {stance} a {to}, {n} veces. Pulsa para leerlo."
+    node_label: "{name}: ver lo que dice y lo que le dicen"
+    verb_support: apoya
+    verb_qualify: matiza
+    verb_rebut: rebate
+    legend: Cómo leerlo
+    legend_support: "Apoya: línea continua"
+    legend_qualify: "Matiza: a rayas"
+    legend_rebut: "Rebate: a puntos"
+    legend_more: "Quien no responde a nadie en concreto habla de la propuesta, en el centro. Los informes previos no salen: se escriben a ciegas."
+    summary: "{people} respuestas entre ponentes y {proposal} sobre la propuesta."
+    disclaimer: El acuerdo es entre agentes que pueden compartir el mismo modelo. No mide quién tiene razón.
   review_actions:
     archive: Archivar
     unarchive: Recuperar

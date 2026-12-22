@@ -58,7 +58,8 @@ function statementCard(view, statement) {
   );
 }
 
-function stanceBlock(view, statement, stance) {
+/** One stance: what was said on one item, with its badges, amendment and evidence. */
+export function stanceBlock(view, statement, stance) {
   const item = view.items.find((i) => i.id === stance.agenda_item_id);
   const target = stance.target ? speakerOf(view, stance.target).name : null;
   return h(

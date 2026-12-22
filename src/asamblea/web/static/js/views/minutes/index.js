@@ -1,6 +1,6 @@
 // The minutes: the result first. Beside it, the person votes, decides and approves.
 import { api } from "../../api.js";
-import { errorBox } from "../../components.js";
+import { errorBox, mapLink } from "../../components.js";
 import { h } from "../../dom.js";
 import { setCurrentProject } from "../../main.js";
 import { createScreen } from "../../screen.js";
@@ -93,7 +93,7 @@ export function showMinutes(main, reviewId) {
     }
     const approved = minutes.status === "approved";
     screen.draw(
-      header(reviewId, approved, state.view ? reviewActions(state, render) : null),
+      header(reviewId, approved, state.view ? reviewActions(state, render) : null, state.view),
       state.actionError ? errorBox(state.actionError) : null,
       h(
         "div",
@@ -105,7 +105,7 @@ export function showMinutes(main, reviewId) {
   }
 }
 
-function header(reviewId, approved, actions) {
+function header(reviewId, approved, actions, view) {
   const link = (href, label, download = false) => h("a", { href, class: "button secondary", download }, label);
   return h(
     "header",
@@ -125,6 +125,7 @@ function header(reviewId, approved, actions) {
       { class: "actions" },
       actions,
       link(`#/revision/${reviewId}`, t("ui.minutes.back_to_room")),
+      view ? mapLink(view) : null,
       link(`/api/reviews/${reviewId}/minutes.md`, t("ui.minutes.download"), true),
       link(`/api/reviews/${reviewId}/log.jsonl`, t("ui.minutes.download_log"), true),
     ),
