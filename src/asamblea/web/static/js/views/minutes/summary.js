@@ -130,7 +130,7 @@ function tasks(view, taskList) {
             "tr",
             {},
             h("td", { class: "strong" }, task.description),
-            // Older minutes name the owner by id.
+            // The secretary may name the owner by id; approved minutes from before keep it so.
             h("td", {}, task.owner ? speakerOf(view, task.owner).name : "—"),
             h("td", { class: "muted" }, task.due_date || ""),
           ),

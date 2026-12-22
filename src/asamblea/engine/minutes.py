@@ -150,7 +150,7 @@ def spending_line(spending: Spending) -> str:
 
 
 def owner_name(owner: str, names: dict[str, str]) -> str:
-    """Older minutes may name a task's owner by profile id."""
+    """The owner as a name. The secretary is asked for a name, but may answer with the id."""
     return names.get(owner, owner)
 
 
@@ -175,7 +175,7 @@ def render_markdown(
             date=utc_now()[:10],
         ),
     ]
-    if payload.get("is_demo"):
+    if payload["is_demo"]:
         out += ["", f"> {text('minutes.demo_warning')}"]
 
     out += ["", f"## {text('minutes.result')}", "", secretary["summary"], ""]
@@ -247,7 +247,7 @@ def render_markdown(
                 f"  - {names.get(vote['voter_id'], vote['voter_id'])}: "
                 f"{text('votes.' + vote['vote'])}. {vote['reason']}".rstrip()
             )
-            if vote.get("preferred"):
+            if vote["preferred"]:
                 line += " " + text(
                     "minutes.preferred", numbers=", ".join(str(n) for n in vote["preferred"])
                 )
@@ -312,8 +312,7 @@ def render_markdown(
     out.append(f"- {files_line(payload)}")
     for commit in payload["code_commits"].values():
         out.append(f"- {text('minutes.commit', commit=commit[:12])}")
-    if payload.get("spending"):
-        out.append(f"- {spending_line(Spending(**payload['spending']))}")
+    out.append(f"- {spending_line(Spending(**payload['spending']))}")
 
     out += [
         "",
@@ -332,7 +331,7 @@ def alternative_line(amendment: dict, names: dict[str, str]) -> str:
 
     line = text(
         "minutes.alternative",
-        number=amendment.get("number", "?"),  # drafts saved before amendments had numbers
+        number=amendment["number"],
         name=names.get(amendment["proposer_id"], amendment["proposer_id"]),
         old=amendment["old_text"],
         new=amendment["new_text"],
@@ -346,7 +345,7 @@ def alternative_line(amendment: dict, names: dict[str, str]) -> str:
 
 
 def files_line(payload: dict) -> str:
-    on_request = payload.get("files_on_request", 0)
+    on_request = payload["files_on_request"]
     if not on_request:
         return text("minutes.files", count=payload["files_sent"])
     return text("minutes.files_on_request", count=payload["files_sent"], on_request=on_request)
