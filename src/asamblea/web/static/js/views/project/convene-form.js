@@ -32,7 +32,13 @@ export function conveneForm(ctx) {
         "div",
         { class: "convene-facts" },
         connectionPicker(ctx),
-        h("span", { class: "muted small" }, estimate(state.preview), " · ", connectionNote(ctx)),
+        // What it will spend, and with which account: one line each.
+        h(
+          "div",
+          { class: "muted small convene-notes" },
+          h("span", {}, estimate(state.preview)),
+          h("span", {}, connectionNote(ctx)),
+        ),
       ),
       h(
         "button",

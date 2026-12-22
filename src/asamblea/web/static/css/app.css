@@ -308,6 +308,7 @@ textarea { resize: vertical; }
 .field.inline.connection-picker select { max-width: 320px; }
 /* When to choose the kind of review chosen: under the chips, next to the blue of the choice. */
 .type-chooser { display: grid; gap: 10px; }
+.convene-notes { display: grid; gap: 2px; }
 .type-hint { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--blue-soft); border: 1px solid var(--blue); }  /* as wide and round as the fields below */
 
 /* The side column: what is sent, and the latest assemblies. Light, as in the sketch. */
