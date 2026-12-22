@@ -1,66 +1,82 @@
 // The hall: seats in a semicircle, the lectern in the middle and the chairing
-// table at the front. Whoever speaks leaves an empty seat behind.
-import { avatar, person, speakerOf, stanceBadge } from "../../components.js";
-import { h } from "../../dom.js";
+// table at the front. Whoever speaks leaves an empty seat behind; an arrow goes
+// from the lectern to the one they answer. Speakers raise their hand to vote.
+import { person } from "../../components.js";
+import { h, svg } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { t } from "../../texts.js";
+import { lecternCard, whoIsAtTheLectern } from "./lectern.js";
 
 const SEAT_SIZE = 64;
-const LECTERN_SIZE = 96;
+const LECTERN_AT = { x: 50, y: 52 }; // In % of the hall, as the seats.
+const VOTE_ICON = { for: "support", against: "rebut", abstain: "qualify" };
 
 /** current: the call in progress ("call_started"), or null. */
 export function hall(view, current) {
   const lectern = whoIsAtTheLectern(view, current);
-  const seats = [...view.speakers, { id: "you", name: t("ui.room.you"), you: true }];
+  const seats = [...view.speakers, { id: "you", you: true }];
+  const places = seats.map((_, index) => seatPlace(index, seats.length));
+  const answered = answeredBy(view, lectern);
   return h(
     "section",
     { class: "hall", "aria-label": t("ui.room.hall_label") },
+    answered ? arrow(places[seats.findIndex((s) => s.id === answered.id)], answered.stance) : null,
     h(
       "ul",
       { class: "seats" },
-      seats.map((seat, index) => seatFor(view, seat, index, seats.length, lectern)),
+      seats.map((seat, index) => seatFor(view, seat, places[index], lectern, answered)),
     ),
-    // Once the session is over nobody is at the lectern, and it is not drawn.
     lectern?.speaker ? h("div", { class: "podium", "aria-hidden": "true" }) : null,
-    lectern || !view.statements.length ? h("div", { class: "lectern" }, lecternContent(view, lectern)) : null,
-    h(
-      "div",
-      { class: "table" },
-      h("span", {}, h("strong", {}, t("ui.room.moderator")), h("small", {}, t("ui.room.gives_floor"))),
-      h("span", {}, h("strong", {}, t("ui.room.secretary")), h("small", {}, t("ui.room.takes_minutes"))),
-    ),
+    lecternCard(view, lectern),
+    chairingTable(lectern),
   );
 }
 
-/**
- * - A speaker preparing a statement (a call in progress), or the secretary writing.
- * - Between turns, the last one who spoke.
- * - Nobody once the review has stopped: everyone sits down.
- */
-function whoIsAtTheLectern(view, current) {
-  if (current?.profile_id) return { speaker: speakerOf(view, current.profile_id), preparing: true };
-  if (current) return { secretary: true };
-  if (!view.is_running) return null;
-  const last = view.statements.at(-1);
-  return last ? { speaker: speakerOf(view, last.profile_id), statement: last } : null;
+/** From left to right along a semicircle. */
+function seatPlace(index, count) {
+  const angle = Math.PI - (Math.PI * (index + 0.5)) / count;
+  return { x: 50 + 44 * Math.cos(angle), y: 74 - 58 * Math.sin(angle) };
 }
 
-function seatFor(view, seat, index, count, lectern) {
-  // From left to right along a semicircle; positions in % of the hall.
-  const angle = Math.PI - (Math.PI * (index + 0.5)) / count;
-  const position = `--x:${50 + 44 * Math.cos(angle)}%;--y:${74 - 58 * Math.sin(angle)}%`;
+/** The speaker that the one at the lectern supports, qualifies or rebuts, if any. */
+function answeredBy(view, lectern) {
+  const stance = lectern?.statement?.stances[0];
+  if (!stance?.target || !view.speakers.some((s) => s.id === stance.target)) return null;
+  return { id: stance.target, stance: stance.stance };
+}
 
+/** A line from the lectern to the seat answered, in the colour of the stance. */
+function arrow(place, stance) {
+  return svg(
+    "svg",
+    {
+      class: `answer-arrow stance-${stance}`,
+      viewBox: "0 0 100 100",
+      preserveAspectRatio: "none",
+      "aria-hidden": "true",
+    },
+    svg("line", {
+      x1: LECTERN_AT.x,
+      y1: LECTERN_AT.y,
+      x2: place.x,
+      y2: place.y,
+      "vector-effect": "non-scaling-stroke",
+    }),
+  );
+}
+
+function seatFor(view, seat, place, lectern, answered) {
+  const position = `--x:${place.x}%;--y:${place.y}%`;
   if (seat.you) {
+    const turn = view.status === "awaiting_person";
     return h(
       "li",
-      { class: "seat you", style: position },
+      { class: `seat you${turn ? " turn" : ""}`, style: position },
       h("span", { class: "avatar you", style: `--size:${SEAT_SIZE}px` }, t("ui.room.you")),
-      h("span", { class: "seat-name" }, t("ui.room.your_seat")),
+      h("span", { class: "seat-name" }, turn ? t("ui.room.your_turn") : t("ui.room.your_seat")),
     );
   }
-  const away = lectern?.speaker?.id === seat.id;
-  const mood = lastStanceOf(view, seat.id);
-  if (away) {
+  if (lectern?.speaker?.id === seat.id) {
     return h(
       "li",
       { class: "seat empty", style: position },
@@ -68,8 +84,22 @@ function seatFor(view, seat, index, count, lectern) {
       h("span", { class: "seat-name" }, `${seat.name}, ${t("ui.room.at_lectern")}`),
     );
   }
-  const moodBadge = mood ? h("span", { class: `seat-mood stance-${mood}` }, icon(mood, 13), t(`stances.${mood}`)) : null;
-  return h("li", { class: "seat", style: position }, person(seat, { size: SEAT_SIZE, mood, extra: moodBadge }));
+  const votes = view.votes.filter((v) => v.voter_kind === "speaker" && v.voter_id === seat.id);
+  const mood = lastStanceOf(view, seat.id);
+  const next = lectern?.next === seat.id;
+  // Preparing their turn, that says most; once they have voted, the vote; else the last stance.
+  const under = next
+    ? h("span", { class: "seat-next pulse" }, t("ui.room.preparing_turn"))
+    : votes.length
+      ? votesOf(view, votes)
+      : moodBadge(mood);
+  const targeted = answered?.id === seat.id ? ` targeted stance-${answered.stance}` : "";
+  return h(
+    "li",
+    { class: `seat${targeted}${next ? " next" : ""}`, style: position },
+    votes.length ? raisedHand(votes) : null,
+    person(seat, { size: SEAT_SIZE, mood, extra: under }),
+  );
 }
 
 /** Supports, qualifies or rebuts, in the speaker's last statement (first agenda item). */
@@ -78,59 +108,55 @@ function lastStanceOf(view, profileId) {
   return said.at(-1)?.stances[0]?.stance ?? null;
 }
 
-function lecternContent(view, lectern) {
-  if (!lectern) return h("p", { class: "muted" }, t("ui.room.nobody_yet"));
-  if (lectern.secretary) return h("p", { class: "pulse" }, t("ui.room.secretary_writing"));
+function moodBadge(mood) {
+  if (!mood) return null;
+  return h("span", { class: `seat-mood stance-${mood}` }, icon(mood, 13), t(`stances.${mood}`));
+}
 
-  const { speaker, statement, preparing } = lectern;
-  if (preparing) {
-    return h(
-      "div",
-      { class: "lectern-speaker" },
-      avatar(speaker, { size: LECTERN_SIZE }),
-      h("p", { class: "pulse" }, t("ui.room.preparing", { name: speaker.name })),
-    );
-  }
-  const stance = statement.stances[0];
-  const target = stance?.target ? speakerOf(view, stance.target).name : null;
-  // A new statement is said little by little; the face shows the stance at the end.
-  const speaking = stance && !alreadySaid.has(statement.id) && !reducedMotion();
-  alreadySaid.add(statement.id);
-  const face = avatar(speaker, { size: LECTERN_SIZE, mood: speaking ? null : stance?.stance });
-  if (speaking) face.classList.add("arriving");
-  const words = stance ? h("p", { "aria-live": "polite" }, speaking ? "" : stance.reason) : null;
-  const badge = stance ? stanceBadge(stance.stance, target) : null;
-  if (speaking) {
-    badge.classList.add("waiting");
-    sayLittleByLittle(words, stance.reason, () => {
-      const withStance = avatar(speaker, { size: LECTERN_SIZE, mood: stance.stance });
-      withStance.classList.add("arriving");
-      face.replaceWith(withStance);
-      badge.classList.remove("waiting");
-    });
-  }
+/** The hand up, in the colour of the vote (neutral if it differs between items). */
+function raisedHand(votes) {
+  const same = votes.every((v) => v.vote === votes[0].vote);
+  const colour = same ? votes[0].vote : "mixed";
+  return h("span", { class: `raised-hand vote-${colour}`, "aria-hidden": "true" }, icon("hand", 20));
+}
+
+/** The vote on each item: with one item, the vote; with several, numbered. */
+function votesOf(view, votes) {
+  const several = view.items.length > 1;
   return h(
-    "div",
-    { class: "lectern-speaker" },
-    face,
-    h("div", {}, h("strong", {}, speaker.name), words, badge),
+    "span",
+    { class: "seat-votes" },
+    view.items.map((item) => {
+      const vote = votes.find((v) => v.agenda_item_id === item.id);
+      if (!vote) return null;
+      const label = t(`votes.${vote.vote}`);
+      const title = several ? `${t("ui.room.item_number", { n: item.position })}: ${label}` : label;
+      return h(
+        "span",
+        { class: `seat-vote vote-${vote.vote}`, title },
+        icon(VOTE_ICON[vote.vote], 12),
+        several ? String(item.position) : label,
+      );
+    }),
   );
 }
 
-// Statements already said at the lectern: a redraw shows them whole, without starting over.
-const alreadySaid = new Set();
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** Writes `text` into `element` a few characters at a time, then calls `done`. */
-function sayLittleByLittle(element, text, done) {
-  const duration = Math.min(2600, 18 * text.length);
-  const start = performance.now();
-  const step = (now) => {
-    if (!element.isConnected && now - start > 50) return; // The room was drawn again.
-    const shown = Math.ceil((text.length * (now - start)) / duration);
-    element.textContent = text.slice(0, shown);
-    if (shown < text.length) requestAnimationFrame(step);
-    else done();
-  };
-  requestAnimationFrame(step);
+/** The moderator and the secretary. The secretary lights up while writing. */
+function chairingTable(lectern) {
+  const writing = Boolean(lectern?.secretary);
+  return h(
+    "div",
+    { class: "table" },
+    h("span", {}, h("strong", {}, t("ui.room.moderator")), h("small", {}, t("ui.room.gives_floor"))),
+    h(
+      "span",
+      { class: writing ? "busy" : null, "aria-live": "polite" },
+      h("strong", {}, t("ui.room.secretary")),
+      h(
+        "small",
+        { class: writing ? "pulse" : null },
+        writing ? t("ui.room.writing") : t("ui.room.takes_minutes"),
+      ),
+    ),
+  );
 }

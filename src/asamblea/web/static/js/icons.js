@@ -15,6 +15,8 @@ const PATHS = {
   cross: "M6 6l12 12M18 6L6 18",
   question: "M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7V15M12 18.5v.5",
   pause: "M8 5v14M16 5v14",
+  // A raised hand, to vote: four fingers, the thumb and the palm.
+  hand: "M8 12V5a1.5 1.5 0 0 1 3 0v6M11 10V3.5a1.5 1.5 0 0 1 3 0V10M14 10V5a1.5 1.5 0 0 1 3 0v7M8 12l-1.6-2a1.5 1.5 0 0 0-2.3 1.9L7.5 17c1.3 2.4 3 4 6 4 3.5 0 5.5-2.5 5.5-6V8.5a1.5 1.5 0 0 0-3 0",
 };
 
 export function icon(name, size = 18) {

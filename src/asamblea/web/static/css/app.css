@@ -519,3 +519,64 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed #161
 .dialog { max-height: 92vh; overflow: auto; overscroll-behavior: contain; }
 .dialog form .actions { position: sticky; bottom: -24px; background: var(--surface);
   margin: 4px -24px -24px; padding: 14px 24px 24px; border-top: 1px solid var(--soft-line); }
+
+/* ==== The hall at each moment ======================================================= */
+/* From the lectern to the one answered: a line in the colour of the stance. */
+.answer-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.answer-arrow line { stroke-width: 3; stroke-dasharray: 7 6; stroke-linecap: round; }
+.answer-arrow.stance-support line { stroke: var(--support); }
+.answer-arrow.stance-qualify line { stroke: var(--qualify); }
+.answer-arrow.stance-rebut line { stroke: var(--rebut); }
+.seat.targeted .avatar { outline: 4px solid currentColor; outline-offset: 3px; }
+.seat.targeted.stance-support { color: var(--support); }
+.seat.targeted.stance-qualify { color: var(--qualify); }
+.seat.targeted.stance-rebut { color: var(--rebut); }
+.seat.targeted .participant-name { color: currentColor; }
+
+/* Hands up to vote, and the vote on each item under the name. */
+.raised-hand { position: absolute; top: -14px; left: calc(50% + 18px); z-index: 1; display: grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 50%; border: 2px solid #16181D; background: var(--surface); }
+.raised-hand.vote-for { color: var(--support); background: var(--support-soft); }
+.raised-hand.vote-against { color: var(--rebut); background: var(--rebut-soft); }
+.raised-hand.vote-abstain, .raised-hand.vote-mixed { color: var(--qualify); background: var(--qualify-soft); }
+.seat-votes { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.seat-vote { display: inline-flex; align-items: center; gap: 2px; font-size: .72rem; font-weight: 800;
+  padding: 1px 6px; border-radius: 999px; }
+.seat-vote.vote-for { color: var(--support); background: var(--support-soft); }
+.seat-vote.vote-against { color: var(--rebut); background: var(--rebut-soft); }
+.seat-vote.vote-abstain { color: var(--qualify); background: var(--qualify-soft); }
+
+/* Your turn: your seat lights up and you are called to the lectern. */
+.seat.you.turn .avatar { box-shadow: 0 0 0 5px var(--yellow), 0 0 0 8px #16181D; }
+.seat.you.turn .seat-name { font-weight: 800; }
+.lectern.your-turn { border-color: #16181D; background: var(--surface); box-shadow: 6px 6px 0 var(--yellow); }
+
+/* The result in the middle once the speakers have voted. */
+/* Lower than a statement, so it does not cover the votes under the top seats. */
+.lectern.results { width: min(620px, 70%); top: 60%; padding: 12px 16px; }
+.results ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+.results li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+.result-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.results p { margin: 0; }
+
+/* The secretary lights up at the table while writing. */
+.table .busy { background: var(--yellow); color: var(--on-yellow); border-radius: 10px; padding: 4px 10px; margin: -4px -10px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .seat.you.turn .avatar { animation: call 1.6s ease-in-out infinite; }
+  .answer-arrow line { animation: flow 1.2s linear infinite; }
+}
+@keyframes call { 50% { box-shadow: 0 0 0 9px var(--yellow), 0 0 0 12px #16181D; } }
+@keyframes flow { to { stroke-dashoffset: -13; } }
+@media (max-width: 960px) {
+  .answer-arrow { display: none; }
+  /* Relative, so the raised hand sits on the face; no desktop coordinates here. */
+  .seat { position: relative; left: auto; top: auto; width: 74px; }
+  .lectern.results, .lectern.your-turn { width: auto; }
+  .results li { grid-template-columns: 1fr auto; }
+  .results li > .small { grid-column: 1 / -1; order: 3; }
+  .raised-hand { top: -8px; left: calc(50% + 10px); width: 24px; height: 24px; }
+}
+/* The one preparing their turn waits in their seat. */
+.seat.next .avatar { box-shadow: 0 0 0 4px var(--blue); }
+.seat-next { font-size: .72rem; font-weight: 800; color: var(--blue); }

@@ -283,7 +283,13 @@ ui:
     hall_label: La asamblea
     at_lectern: en el atril
     preparing: "{name} prepara su intervención"
+    preparing_turn: prepara su turno
+    writing: redactando…
     secretary_writing: La secretaria está redactando
+    your_turn: Tienes la palabra
+    your_turn_hint: "La asamblea te espera: añade un dato, corrige algo o sigue con la siguiente ronda."
+    results: Resultado de la votación
+    results_note: Es consultiva. Quien decide eres tú, en el acta.
     moderator: Moderador
     gives_floor: da la palabra
     secretary: Secretaria

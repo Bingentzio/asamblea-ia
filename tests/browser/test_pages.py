@@ -93,6 +93,9 @@ def test_a_whole_review_from_the_page(app_page):
     amendment = page.locator(".proposal-card .amendment-inline").first
     expect(amendment.locator("del")).to_be_visible()
     expect(amendment.locator("ins.pending")).to_be_visible()
+    # The assembly waits for the person: their seat lights up and they are at the lectern.
+    expect(page.locator(".seat.you.turn")).to_be_visible()
+    expect(page.locator(".lectern.your-turn")).to_contain_text("Tienes la palabra")
     # Statements are folded by round: the initial reports and round 1 so far.
     expect(page.locator("details.round")).to_have_count(2)
     page.get_by_label("Añade un dato o corrige algo antes de seguir").fill("Somos 300 socios.")
@@ -100,6 +103,9 @@ def test_a_whole_review_from_the_page(app_page):
     expect(page.get_by_text("Somos 300 socios.")).to_be_visible()
     page.get_by_role("button", name="Seguir con la ronda 2").click()
 
+    # Once they have voted: a hand up in every seat and the result in the middle.
+    expect(page.locator(".lectern.results")).to_contain_text("Resultado de la votación")
+    expect(page.locator(".raised-hand")).to_have_count(page.locator(".hall .seat:not(.you)").count())
     page.get_by_role("link", name="Ver el acta").click()
     # The result first; the full text, folded, one click away.
     expect(page.get_by_text("El acta completa")).to_be_visible()
