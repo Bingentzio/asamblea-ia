@@ -13,7 +13,8 @@ export function openPicker({ profiles, selected, max, highlightTags = [], onDone
   const categories = ["all", ...new Set(profiles.map((p) => p.category))];
   const body = h("div", { class: "picker" });
   const counter = h("span", { class: "muted" });
-  const warning = h("p", { class: "notice warning", hidden: true }, t("ui.picker.limit_reached", { max }));
+  // Beside the "Done" button, so showing it does not change the size of the window.
+  const warning = h("span", { class: "notice warning", hidden: true }, t("ui.picker.limit_reached", { max }));
 
   function toggle(id) {
     const index = chosen.indexOf(id);
@@ -67,6 +68,8 @@ export function openPicker({ profiles, selected, max, highlightTags = [], onDone
                   type: "button",
                   class: `profile-option${on ? " on" : ""}${helps ? " helps" : ""}`,
                   "aria-pressed": String(on),
+                  // The description is cut to two lines so every card is the same size.
+                  title: profile.role,
                   onClick: () => toggle(profile.id),
                 },
                 avatar(profile, { size: 44 }),
@@ -85,13 +88,13 @@ export function openPicker({ profiles, selected, max, highlightTags = [], onDone
 
   const dialog = h(
     "dialog",
-    { class: "dialog wide" },
+    { class: "dialog wide fixed" },
     h("h2", {}, t("ui.picker.title")),
     body,
-    warning,
     h(
       "div",
       { class: "actions" },
+      warning,
       counter,
       h(
         "button",

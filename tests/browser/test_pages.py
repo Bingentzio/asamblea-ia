@@ -205,3 +205,25 @@ def test_narrow_screen(app_page, server):
     expect(app_page.get_by_role("link", name="Ver el acta")).to_be_visible()
     width = app_page.evaluate("document.documentElement.scrollWidth")
     assert width <= 390, "Nothing should overflow sideways on a phone"
+
+
+def test_the_speaker_picker_keeps_its_size(app_page):
+    app_page.get_by_role("button", name="Cambiar").first.click()
+    dialog = app_page.locator("dialog[open]")
+    expect(dialog).to_be_visible()
+    # The limit warning only shows after trying to go past the limit.
+    expect(dialog.get_by_text("Como mucho, 8 ponentes.")).to_be_hidden()
+
+    def size(locator):
+        box = locator.bounding_box()
+        return round(box["width"]), round(box["height"])
+
+    window_sizes, card_sizes = set(), set()
+    chips = dialog.locator(".chips button")
+    for i in range(chips.count()):
+        chips.nth(i).click()
+        expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
+        window_sizes.add(size(dialog))
+        card_sizes.update(size(card) for card in dialog.locator(".profile-option").all())
+    assert len(window_sizes) == 1, window_sizes
+    assert len(card_sizes) == 1, card_sizes
