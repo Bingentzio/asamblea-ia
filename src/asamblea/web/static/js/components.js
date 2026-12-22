@@ -76,6 +76,14 @@ function hideCard() {
   if (card) card.hidden = true;
 }
 
+/** What a profile reads, and whether it searches the internet: "Solo la pregunta · Busca en internet". */
+export function readsLabel(profile, short = false) {
+  const words = short ? "reads_short" : "reads";
+  const parts = [t(`${words}.${profile.reads ?? "code"}`)];
+  if (profile.web) parts.push(t(`${words}.web`));
+  return parts.join(" · ");
+}
+
 /** The Claude model a participant speaks with, as people say it: "Sonnet", "claude-opus-5-5". */
 export function modelName(model) {
   if (!model) return t("ui.person.model_of_connection");
@@ -94,6 +102,7 @@ function cardContent(speaker) {
     speaker.role ? h("p", {}, speaker.role) : null,
     speaker.concerns ? h("p", {}, h("b", {}, t("ui.person.concerns")), " ", speaker.concerns) : null,
     focus.length ? h("div", {}, h("b", {}, t("ui.person.reviews")), h("ul", {}, focus.map((item) => h("li", {}, item)))) : null,
+    h("p", { class: "small muted" }, h("b", {}, t("ui.person.reads")), " ", readsLabel(speaker)),
     h("p", { class: "small muted" }, h("b", {}, t("ui.person.model")), " ", modelName(speaker.model)),
   ];
 }
@@ -111,7 +120,7 @@ export function stanceBadge(stance, targetName = null) {
 
 function citationBadge(status) {
   if (!status) return null;
-  const names = { verified: "check", found_elsewhere: "question", not_found: "cross", assumption: "question" };
+  const names = { verified: "check", found_elsewhere: "question", not_found: "cross", assumption: "question", unchecked: "question" };
   return h("span", { class: `badge citation-${status}` }, icon(names[status], 14), t(`citation_status.${status}`));
 }
 

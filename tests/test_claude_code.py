@@ -220,3 +220,17 @@ def test_without_tools_what_does_not_fit_is_left_out(db, convene, project_folder
     state = load_review(db, convene(context_budget=20_000))
     assert state.files_on_request == [] and state.context_left_out == ["big.py"]
     assert "big.py" not in state.files
+
+
+def test_tools_and_files_follow_what_the_profile_reads(fake_claude, db, convene):
+    state = load_review(db, convene(rounds=1))
+    provider = ClaudeCodeProvider(executable=fake_claude.path)
+    for reads, web in (("code", True), ("structure", False), ("question", True)):
+        profile = state.speaker("qa").model_copy(update={"reads": reads, "web": web})
+        provider.complete(prompts.initial_report(state, profile))
+    code, structure, question = (call["args"] for call in fake_claude.calls())
+    assert code[code.index("--tools") + 1] == "Read,Grep,Glob,WebSearch,WebFetch"
+    assert code[code.index("--allowedTools") + 1] == "WebSearch,WebFetch"
+    assert structure[structure.index("--tools") + 1] == ""
+    assert "--allowedTools" not in structure
+    assert question[question.index("--tools") + 1] == "WebSearch,WebFetch"

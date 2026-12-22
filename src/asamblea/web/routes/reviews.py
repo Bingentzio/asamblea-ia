@@ -59,6 +59,10 @@ class Preview(BaseModel):
     # The cap a review gets if the person sets none (None: no cap, as in the demo).
     default_max_calls: int | None = None
     missing_viewpoints: list[MissingViewpoint]
+    # Speakers who search the internet: what they look up goes to a search engine.
+    searching_web: list[str] = []
+    # Nobody reads the code in depth, with code or documents ticked.
+    nobody_reads_deep: bool = False
     recommended_speakers: tuple[int, int] = reviews.RECOMMENDED_SPEAKERS
     max_speakers: int = reviews.MAX_SPEAKERS
 
@@ -78,13 +82,22 @@ def preview(db: Db, data: PreviewInput) -> Preview:
     return Preview(
         estimated_calls=calls,
         estimated_tokens=reviews.estimate_tokens(
-            len(found), data.rounds, data.review_type, data.context_chars, kind
+            len(found),
+            data.rounds,
+            data.review_type,
+            data.context_chars,
+            kind,
+            deep_readers=sum(p.reads == "code" for p in found),
         ),
         default_max_calls=reviews.default_call_cap(kind, calls),
         missing_viewpoints=[
             MissingViewpoint(slug=s, label=labels.get(s, s))
             for s in reviews.quorum_warnings(data.review_type, found)
         ],
+        searching_web=[p.name for p in found if p.web],
+        nobody_reads_deep=bool(found)
+        and data.context_chars > 0
+        and not any(p.reads == "code" for p in found),
     )
 
 

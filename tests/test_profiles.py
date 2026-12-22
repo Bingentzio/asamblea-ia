@@ -12,7 +12,7 @@ from asamblea.engine.tags import load_fixed_tags
 EXPECTED_BUILTINS = {
     "senior-developer", "junior-developer", "future-maintainer",
     "tech-lead", "architect",
-    "product-manager", "ux-designer", "end-user",
+    "product-manager", "ux-designer", "end-user", "alternatives",
     "security", "qa", "operations", "data-privacy", "support",
     "costs", "devils-advocate",
     "warehouse-manager", "warehouse-operator",
@@ -159,3 +159,12 @@ def test_every_builtin_profile_says_how_its_face_is_drawn(db):
     assert profiles.get_profile(db, "qa").face_style == "feminine"
     copy = profiles.duplicate_profile(db, "qa")
     assert copy.face_style == "feminine"  # A copy keeps the same face.
+
+
+def test_builtin_profiles_read_different_things():
+    by_id = {p.id: p for p in load_builtin_profiles()}
+    assert by_id["senior-developer"].reads == "code"
+    assert by_id["architect"].reads == "structure"
+    assert by_id["end-user"].reads == "question"
+    assert by_id["security"].web and by_id["alternatives"].web
+    assert not by_id["end-user"].web

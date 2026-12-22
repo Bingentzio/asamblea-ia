@@ -145,19 +145,27 @@ CALL_CAP_MARGIN = 3
 
 
 def estimate_tokens(
-    speakers: int, rounds: int, review_type: str, context_chars: int, connection_kind: str = "demo"
+    speakers: int,
+    rounds: int,
+    review_type: str,
+    context_chars: int,
+    connection_kind: str = "demo",
+    deep_readers: int | None = None,
 ) -> int:
     """Approximate tokens of a whole review, read and written.
 
-    The code goes whole in each initial report; each round sends the debate so
-    far and at most ``_FRAGMENTS`` of cited fragments.
+    The code goes whole in the initial report of each of the ``deep_readers``
+    (by default, every speaker); each round sends the debate so far, and to
+    them at most ``_FRAGMENTS`` of cited fragments. The others read far less.
     """
     code = context_chars // CHARS_PER_TOKEN
-    total = speakers * (_INSTRUCTIONS + code)
+    deep = speakers if deep_readers is None else deep_readers
+    share = deep / speakers if speakers else 0
+    total = speakers * _INSTRUCTIONS + deep * code
     if needs_proposal_call(review_type):
         total += _INSTRUCTIONS + speakers * _STATEMENT
     for spoken in range(speakers, speakers * (rounds + 1)):
-        total += _INSTRUCTIONS + min(code, _FRAGMENTS) + spoken * _STATEMENT
+        total += _INSTRUCTIONS + round(share * min(code, _FRAGMENTS)) + spoken * _STATEMENT
     total += _INSTRUCTIONS + speakers * (rounds + 1) * _STATEMENT
     per_call = _ANSWER + PROVIDER_OVERHEAD.get(connection_kind, 0)
     return total + estimate_calls(speakers, rounds, review_type) * per_call

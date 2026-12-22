@@ -880,3 +880,7 @@ table.ballot tbody th { font-weight: 700; }
 .delete-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .delete-row input { flex: 1 1 200px; min-width: 0; }
 .delete-row button { flex: none; }
+
+/* A checkbox with its text beside it, in a form. */
+.form-check { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 10px; }
+.form-check input { margin-top: 3px; }

@@ -23,6 +23,7 @@ export function conveneForm(ctx) {
     agendaEditor(ctx),
     speakers(ctx),
     quorumWarning(ctx),
+    readingNotices(ctx),
     options(ctx),
     state.error ? errorBox(state.error) : null,
     h(
@@ -220,6 +221,17 @@ function quorumWarning({ state, choosePeople }) {
   );
 }
 
+
+/** Nobody reads in depth; who searches the internet. Computed without AI; never blocks. */
+function readingNotices({ state }) {
+  const preview = state.preview;
+  if (!preview) return null;
+  const names = preview.searching_web ?? [];
+  return [
+    preview.nobody_reads_deep ? h("div", { class: "notice warning" }, t("ui.project.nobody_reads_deep")) : null,
+    names.length ? h("p", { class: "small notice" }, t("ui.project.searching_web", { names: names.join(", ") })) : null,
+  ];
+}
 
 /**
  * When validating a decision, the decision itself; a warning if it reads like a

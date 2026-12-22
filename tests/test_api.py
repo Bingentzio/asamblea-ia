@@ -111,6 +111,20 @@ def test_preview_estimates_calls_and_missing_viewpoints(client):
     assert labels and all(isinstance(label, str) for label in labels)
 
 
+def test_preview_says_who_searches_the_internet_and_if_nobody_reads_in_depth(client):
+    def preview(*speakers):
+        body = {"review_type": "assess_idea", "speaker_ids": list(speakers), "rounds": 1}
+        body["context_chars"] = 40_000
+        return client.post("/api/reviews/preview", json=body, headers=WRITE).json()
+
+    outside = preview("end-user", "architect", "alternatives")
+    assert outside["nobody_reads_deep"] and outside["searching_web"] == ["Nahia"]
+    deep = preview("end-user", "architect", "senior-developer")
+    assert not deep["nobody_reads_deep"] and deep["searching_web"] == []
+    # Those who do not read the code cost far less.
+    assert outside["estimated_tokens"] < deep["estimated_tokens"]
+
+
 def test_convene_error_has_a_code_and_a_message(client, sample):
     _, project = sample
     response = convene(client, project, speaker_ids=["qa"])

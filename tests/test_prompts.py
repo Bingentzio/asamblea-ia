@@ -91,3 +91,22 @@ def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
     assert "not a yes or no to the idea" in seen["assess_idea"]["proposal"].prompt
     assert '"idea"' in seen["assess_idea"]["minutes"].prompt
     assert '"idea"' not in seen["code_review"]["minutes"].prompt
+
+
+def test_each_profile_reads_only_its_material(db, convene):
+    state = load_review(db, convene(rounds=1))
+    qa = state.speaker("qa")
+    code_file = next(p for p in state.files if not p.endswith(".md"))
+    line = state.files[code_file].splitlines()[0]
+
+    deep = prompts.initial_report(state, qa)
+    assert line in deep.prompt and deep.read_files and not deep.web
+
+    structure = prompts.initial_report(state, qa.model_copy(update={"reads": "structure"}))
+    assert code_file in structure.prompt and line not in structure.prompt
+    assert not structure.read_files
+
+    question = prompts.initial_report(state, qa.model_copy(update={"reads": "question", "web": True}))
+    assert code_file not in question.prompt and question.web
+    assert "search the internet" in question.prompt
+    assert "code and documents sent" not in question.prompt

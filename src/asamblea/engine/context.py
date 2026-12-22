@@ -71,7 +71,11 @@ class SourceFile:
 
     @property
     def is_document(self) -> bool:
-        return self.path.lower().endswith((".md", ".markdown", ".txt"))
+        return is_document_path(self.path)
+
+
+def is_document_path(path: str) -> bool:
+    return path.lower().endswith((".md", ".markdown", ".txt"))
 
 
 def _read_text(path: Path) -> str | None:

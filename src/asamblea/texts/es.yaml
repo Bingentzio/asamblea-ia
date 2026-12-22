@@ -36,6 +36,18 @@ packs:
   warehouse: Paquete almacén
   games: Paquete juegos
 
+reads:
+  code: Todo, a fondo
+  structure: La estructura y los documentos
+  question: Solo la pregunta
+  web: Busca en internet
+
+reads_short:
+  code: A fondo
+  structure: Estructura
+  question: Pregunta
+  web: Internet
+
 face_styles:
   any: Cualquiera
   feminine: Femeninos
@@ -145,6 +157,7 @@ evidence_basis:
   code: Código
   document: Documento
   person: Dato aportado por la persona
+  web: Internet
   general_knowledge: Conocimiento general del modelo
   assumption: Suposición
 
@@ -153,6 +166,7 @@ citation_status:
   found_elsewhere: Encontrada en otro lugar
   not_found: No encontrada
   assumption: Suposición
+  unchecked: Sin comprobar
 
 amendment_resolution:
   incorporated: Entró en el texto final
@@ -308,6 +322,9 @@ ui:
       sources: Fuentes que consulta
       model: Modelo de Claude
       face_style: Rasgos de la cara
+      reads: Qué consulta
+      reads_hint: "«A fondo» lee el código y los documentos línea a línea; «La estructura» ve qué ficheros hay y lee solo los documentos; «Solo la pregunta» opina desde fuera, sin leer nada. Quien no lee a fondo gasta mucho menos."
+      web: "Busca en internet: otros productos, precios, normas o fallos conocidos"
   book:
     title: Libro de actas
     subtitle: "Lo que se ha acordado en {name} y qué queda por hacer."
@@ -404,6 +421,8 @@ ui:
     account_failed: "No se pudo comprobar la cuenta: {message}"
     convene: Convocar la asamblea
     missing_viewpoints: "Nadie va a mirar: {labels}."
+    nobody_reads_deep: "Nadie lee a fondo el código ni los documentos: los fallos concretos pueden pasar sin que nadie los vea."
+    searching_web: "Buscan en internet: {names}. Lo que busquen sale a un buscador."
     add_someone: Convocar a alguien
     no_projects: "No tienes ningún proyecto activo. Crea uno con «Nuevo proyecto», en el menú."
     archived_banner: "Proyecto archivado: no sale en el menú. Todo se guarda."
@@ -540,6 +559,7 @@ ui:
     reviews: "Revisa:"
     model: "Modelo:"
     model_of_connection: el de la conexión
+    reads: "Consulta:"
   room:
     of_project: "Asamblea de {name}"
     phases_label: Fases

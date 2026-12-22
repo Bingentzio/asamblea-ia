@@ -4,7 +4,7 @@
 // create one, all without AI: duplicate from the catalogue, fill in the form, or write a
 // free text. A profile can also be exported and imported as a YAML file.
 import { api } from "../api.js";
-import { avatar, errorBox, modelName } from "../components.js";
+import { avatar, errorBox, modelName, readsLabel } from "../components.js";
 import { h } from "../dom.js";
 import { createScreen } from "../screen.js";
 import { t } from "../texts.js";
@@ -13,6 +13,7 @@ const CATEGORIES = ["development", "tech_leadership", "product", "risk", "busine
 const STUBBORNNESS = ["low", "medium", "high"];
 const MODELS = ["", "opus", "sonnet", "haiku"];
 const FACE_STYLES = ["", "feminine", "masculine"];
+const READS = ["code", "structure", "question"];
 
 const lines = (text) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 
@@ -76,6 +77,8 @@ export function showParticipants(main) {
       stubbornness: p?.stubbornness ?? "medium",
       sources: (p?.sources ?? []).join("\n"),
       model: p?.model ?? "",
+      reads: p?.reads ?? "code",
+      web: p?.web ?? false,
       face_seed: p?.face_seed ?? `face-${Math.random().toString(36).slice(2, 10)}`,
       face_style: p?.face_style ?? "",
       pack: p?.pack ?? null,
@@ -212,7 +215,7 @@ export function showParticipants(main) {
           { class: "catalogue-text" },
           h("strong", {}, p.name, p.is_builtin ? null : h("span", { class: "yours-tag" }, t("ui.participants.yours"))),
           h("span", { class: "small muted" }, p.title || t(`categories.${p.category}`)),
-          h("span", { class: "small model-tag" }, modelName(p.model)),
+          h("span", { class: "small model-tag" }, `${modelName(p.model)} · ${readsLabel(p, true)}`),
         ),
       ),
     );
@@ -251,6 +254,7 @@ export function showParticipants(main) {
       h(
         "dl",
         { class: "profile-fields" },
+        field(t("ui.participants.fields.reads"), readsLabel(p)),
         field(t("ui.participants.fields.kind"), kind),
         field(t("ui.participants.fields.concerns"), p.concerns),
         list(t("ui.participants.fields.review_focus"), p.review_focus),
@@ -308,7 +312,7 @@ export function showParticipants(main) {
     );
   }
 
-  function select(key, label, options, text) {
+  function select(key, label, options, text, hint = null) {
     return h(
       "label",
       { class: "form-field" },
@@ -318,6 +322,7 @@ export function showParticipants(main) {
         { onChange: (event) => (state.form[key] = event.target.value) },
         options.map((o) => h("option", { value: o, selected: o === state.form[key] }, text(o))),
       ),
+      hint ? h("small", { class: "muted" }, hint) : null,
     );
   }
 
@@ -379,6 +384,13 @@ export function showParticipants(main) {
       select("stubbornness", t(`${f}.stubbornness`), STUBBORNNESS, (s) => t(`stubbornness.${s}`)),
       input("sources", t(`${f}.sources`), { area: 2, hint: t(`${f}.one_per_line`) }),
       select("model", t(`${f}.model`), MODELS, modelName),
+      select("reads", t(`${f}.reads`), READS, (r) => t(`reads.${r}`), t(`${f}.reads_hint`)),
+      h(
+        "label",
+        { class: "form-check" },
+        h("input", { type: "checkbox", checked: state.form.web, onChange: (event) => (state.form.web = event.target.checked) }),
+        h("span", {}, t(`${f}.web`)),
+      ),
       formButtons(),
     );
   }

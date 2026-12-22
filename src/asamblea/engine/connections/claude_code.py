@@ -10,7 +10,8 @@ Each call runs read only:
   nothing else: what the model reads is exactly what the citations are checked
   against, never the real project folder;
 * with ``--restricted`` (file tools confined to that folder, no commands) and
-  only the Read, Grep and Glob tools;
+  only the Read, Grep and Glob tools, and only for profiles that read the code;
+  profiles that search the internet also get WebSearch and WebFetch;
 * with a settings file that also denies reading secret files;
 * with the prompt on standard input and the system prompt in a file, so no long
   text goes through the command line (on Windows, ``claude.cmd`` runs in ``cmd``).
@@ -39,6 +40,7 @@ DEFAULT_MODEL = "default"
 CALL_TIMEOUT_SECONDS = 600
 STATUS_TIMEOUT_SECONDS = 30
 TOOLS = "Read,Grep,Glob"
+WEB_TOOLS = "WebSearch,WebFetch"
 _CREDENTIAL_VARIABLES = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")
 
 
@@ -120,7 +122,9 @@ class ClaudeCodeProvider:
 
     def complete(self, request: CompletionRequest) -> CompletionResult:
         program = find_program(self.executable)
-        files = request.review.files if request.review else {}
+        files = request.review.files if request.review and request.read_files else {}
+        wanted = (TOOLS if request.read_files else "", WEB_TOOLS if request.web else "")
+        tools = ",".join(t for t in wanted if t)
         with tempfile.TemporaryDirectory(prefix="asamblea-") as temp:
             root = Path(temp)
             work = root / "files"
@@ -135,11 +139,14 @@ class ClaudeCodeProvider:
                 "--output-format", "json",
                 "--restricted",
                 "--strict-mcp-config",
-                "--tools", TOOLS,
+                "--tools", tools,
                 "--no-session-persistence",
                 "--settings", str(settings_file),
                 "--system-prompt-file", str(system_file),
             ]
+            if request.web:
+                # Without this, -p denies the web tools: there is nobody to ask for permission.
+                command += ["--allowedTools", WEB_TOOLS]
             model = request.model or self.model
             if model and model != DEFAULT_MODEL:
                 command += ["--model", model]

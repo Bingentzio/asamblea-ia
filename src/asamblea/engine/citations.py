@@ -19,7 +19,7 @@ from typing import Literal
 
 from asamblea.engine.schemas import Evidence
 
-CheckStatus = Literal["verified", "found_elsewhere", "not_found", "assumption"]
+CheckStatus = Literal["verified", "found_elsewhere", "not_found", "assumption", "unchecked"]
 
 LINE_TOLERANCE = 2
 # Shorter quotes are found almost anywhere, so they prove nothing.
@@ -78,6 +78,9 @@ def check_evidence(evidence: Evidence, files: dict[str, str], person_text: str =
     """``files`` maps each path that was sent to its content."""
     if evidence.basis in ("assumption", "general_knowledge"):
         return CheckResult("assumption")
+    if evidence.basis == "web":
+        # A web page is not kept: what it said cannot be checked without AI.
+        return CheckResult("unchecked")
     if not evidence.quote or len(normalise(evidence.quote)) < MIN_QUOTE_CHARS:
         return CheckResult("not_found")
     if evidence.basis == "person":

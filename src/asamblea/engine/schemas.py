@@ -18,7 +18,7 @@ from typing import Annotated, Literal, TypeVar
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
 Stance = Literal["support", "qualify", "rebut"]
-Basis = Literal["code", "document", "person", "general_knowledge", "assumption"]
+Basis = Literal["code", "document", "person", "web", "general_knowledge", "assumption"]
 VoteValue = Literal["for", "against", "abstain"]
 Confidence = Literal["low", "medium", "high"]
 

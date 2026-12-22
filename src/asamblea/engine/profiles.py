@@ -40,6 +40,9 @@ Pack = Literal["warehouse", "games"]
 # How hard it is to make the profile change its mind.
 Stubbornness = Literal["low", "medium", "high"]
 FaceStyle = Literal["", "feminine", "masculine"]
+# What the participant is given to read: the whole code, to go through it in depth; only the
+# structure (the file list and the documents); or only the question, in plain words.
+Reads = Literal["code", "structure", "question"]
 
 CATEGORIES: tuple[str, ...] = get_args(Category)
 PACKS: tuple[str, ...] = get_args(Pack)
@@ -77,6 +80,9 @@ class ProfileData(BaseModel):
     # The Claude model this participant speaks with: an alias of Claude Code ("opus",
     # "sonnet", "haiku") or a full model name ("claude-opus-5-5"). Empty: the connection's.
     model: str = ""
+    reads: Reads = "code"
+    # Searches the internet (other products, prices, known vulnerabilities...).
+    web: bool = False
 
     @field_validator("model")
     @classmethod
@@ -139,9 +145,9 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
         """
         INSERT INTO profile (
             id, name, title, role, category, pack, concerns, review_focus, experience,
-            stubbornness, sources, face_seed, face_style, image_path, model, is_builtin, is_retired,
-            source_profile_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            stubbornness, sources, face_seed, face_style, image_path, model, reads, web, is_builtin,
+            is_retired, source_profile_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET
             name = excluded.name, title = excluded.title, role = excluded.role,
             category = excluded.category,
@@ -150,7 +156,8 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
             stubbornness = excluded.stubbornness, sources = excluded.sources,
             face_seed = excluded.face_seed, face_style = excluded.face_style,
             image_path = excluded.image_path,
-            model = excluded.model, is_retired = excluded.is_retired, updated_at = excluded.updated_at
+            model = excluded.model, reads = excluded.reads, web = excluded.web,
+            is_retired = excluded.is_retired, updated_at = excluded.updated_at
         """,
         (
             profile.id,
@@ -168,6 +175,8 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
             profile.face_style,
             profile.image_path,
             profile.model,
+            profile.reads,
+            int(profile.web),
             int(profile.is_builtin),
             int(profile.is_retired),
             profile.source_profile_id,
@@ -226,6 +235,8 @@ def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
         face_style=row["face_style"],
         image_path=row["image_path"],
         model=row["model"],
+        reads=row["reads"],
+        web=bool(row["web"]),
         is_builtin=bool(row["is_builtin"]),
         is_retired=bool(row["is_retired"]),
         source_profile_id=row["source_profile_id"],

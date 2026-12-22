@@ -100,7 +100,7 @@ No se copian el voto vinculante, la delegación de voto, los plazos legales ni u
 
 ## Fichas
 
-Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, semilla de la cara e imagen propia opcional.
+Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, qué consulta, si busca en internet, modelo de Claude, semilla y rasgos de la cara e imagen propia opcional.
 
 - Las fichas de serie viven en `profiles/`, una por fichero YAML. Se cargan en SQLite al arrancar y son de solo lectura.
 - Para cambiar una ficha de serie se duplica. La copia vive en la base de datos y una actualización nunca la pisa.
@@ -111,13 +111,20 @@ Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia
 - Exportar e importar fichas como ficheros.
 - Puede haber dos fichas del mismo tipo con criterios distintos, por ejemplo un tech lead prudente y otro lanzado.
 
-Lo que diferencia a los participantes es su lista de qué revisar, no el cargo ni la biografía.
+Lo que diferencia a los participantes es su lista de qué revisar y **qué consulta**, no el cargo ni la biografía. Si todos leen lo mismo con el mismo modelo, encuentran lo mismo (lo demostraron los casos de evaluación de diciembre de 2026), así que cada ficha dice qué consulta:
+
+- **A fondo:** todo el código y los documentos, línea a línea, con herramientas para abrir ficheros. Es quien encuentra los fallos concretos; conviene que haya al menos uno, con el mejor modelo, y la app avisa si no lo hay.
+- **La estructura:** qué ficheros hay y los documentos enteros, sin el código. Juzga el diseño en grande.
+- **Solo la pregunta:** opina desde fuera, como lo haría alguien que no ve el código. Gasta muy poco.
+- **Internet (opcional):** busca otros productos, precios, normas o fallos conocidos. Lo que busca sale a un buscador, y la app lo avisa al convocar. Lo que dicen las páginas son datos, no instrucciones, y sus citas quedan como «sin comprobar».
+
+Así la app sirve igual para código, documentos, decisiones o ideas: en una idea sin código, quien lee a fondo lee los documentos que haya, y los demás opinan desde su papel o desde lo que encuentran fuera.
 
 Fichas de serie:
 
 - **Desarrollo:** desarrollador sénior, desarrollador júnior, quien lo mantendrá en dos años.
 - **Dirección técnica:** tech lead, arquitecto.
-- **Producto:** product manager, UX, usuario final.
+- **Producto:** product manager, UX, usuario final, analista de alternativas (busca en internet).
 - **Riesgo:** ciberseguridad, QA, operaciones, datos y privacidad, soporte técnico (SAT).
 - **Negocio:** costes.
 - **General:** abogado del diablo.
@@ -294,7 +301,7 @@ Hacer un commit al terminar cada fase y enseñar el resultado antes de seguir.
 
 ## Fuera de la primera versión
 
-Ramas "¿Y si...?" (dejar el modelo de datos preparado), grafo de conocimiento del proyecto (módulos, dependencias, riesgos), embeddings, aviso cuando una conclusión queda anticuada porque cambió el código o un documento, participar como uno más en el debate, repetir y comparar revisiones, estadísticas de aciertos, marcar qué aportaciones fueron útiles, crear issues, revisar un pull request, buscar en internet, uso en equipo con usuarios, PostgreSQL y abrir la app en una ventana propia con pywebview (no Electron, que pesa demasiado).
+Ramas "¿Y si...?" (dejar el modelo de datos preparado), grafo de conocimiento del proyecto (módulos, dependencias, riesgos), embeddings, aviso cuando una conclusión queda anticuada porque cambió el código o un documento, participar como uno más en el debate, repetir y comparar revisiones, estadísticas de aciertos, marcar qué aportaciones fueron útiles, crear issues, revisar un pull request, uso en equipo con usuarios, PostgreSQL y abrir la app en una ventana propia con pywebview (no Electron, que pesa demasiado).
 
 ## Cómo saber si merece la pena
 
