@@ -284,7 +284,8 @@ textarea { resize: vertical; }
 .field.inline.connection-picker select { max-width: 320px; }
 /* When to choose the kind of review chosen: under the chips, next to the blue of the choice. */
 .type-chooser { display: grid; gap: 10px; }
-.type-hint { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--blue-soft); box-shadow: inset 3px 0 0 var(--blue); max-width: 70ch; }
+.type-hint { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--blue-soft);
+  border: 1.5px solid color-mix(in srgb, var(--blue) 30%, transparent); }  /* as wide and round as the fields below */
 
 /* The side column: what is sent, and the latest assemblies. Light, as in the sketch. */
 .side-block { padding: 0 0 18px; border-bottom: 1px solid var(--soft-line); }
