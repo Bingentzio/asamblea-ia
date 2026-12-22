@@ -284,3 +284,23 @@ def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | 
             "UPDATE review SET max_calls = ?, updated_at = ? WHERE id = ?",
             (max_calls, utc_now(), review_id),
         )
+
+
+SERVER_STOPPED = "server_stopped"
+
+
+def mark_abandoned(conn: sqlite3.Connection) -> list[int]:
+    """Reviews left running when the app closed: mark them as stopped so they can be resumed.
+
+    Call it once at startup, before anything runs. Resuming never repeats finished work.
+    """
+    with transaction(conn):
+        ids = [
+            r["id"]
+            for r in conn.execute("SELECT id FROM review WHERE status IN ('convened', 'running')")
+        ]
+        conn.executemany(
+            "UPDATE review SET status = 'interrupted', stop_reason = ?, updated_at = ? WHERE id = ?",
+            [(SERVER_STOPPED, utc_now(), review_id) for review_id in ids],
+        )
+    return ids

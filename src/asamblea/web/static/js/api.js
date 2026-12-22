@@ -1,9 +1,19 @@
 // Calls to the local server. Requests that change data carry the X-Asamblea
 // header; the server rejects them without it (protection against other sites).
 
+import { t } from "./texts.js";
+
+function messageOf(status, detail) {
+  if (typeof detail === "string") return detail;
+  if (detail?.message) return detail.message;
+  // A list comes from the server's form checks: their texts are not translated.
+  if (Array.isArray(detail)) return t("ui.common.invalid_data");
+  return `${t("ui.common.error")} (HTTP ${status})`;
+}
+
 export class ApiError extends Error {
   constructor(status, detail) {
-    super(typeof detail === "string" ? detail : detail?.message || `HTTP ${status}`);
+    super(messageOf(status, detail));
     this.status = status;
     this.detail = detail;
   }

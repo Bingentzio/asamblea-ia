@@ -279,3 +279,62 @@ def test_parallel_requests(client, sample):
     with ThreadPoolExecutor(8) as pool:
         codes = list(pool.map(lambda url: client.get(url).status_code, urls))
     assert codes == [200] * len(urls)
+
+
+def test_unknown_pack_error_is_in_spanish(client, sample):
+    workspace, _ = sample
+    response = client.post(
+        f"/api/workspaces/{workspace['id']}/projects",
+        json={"name": "X", "packs": ["cocina"]},
+        headers=WRITE,
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "No existe el paquete de fichas cocina."
+
+
+def test_a_review_cut_off_by_a_shutdown_can_be_resumed(tmp_path, project_folder):
+    # The app closes in the middle of a review; on the next start it shows as stopped.
+    from fastapi.testclient import TestClient
+
+    from asamblea.config import Settings
+    from asamblea.engine.db import connect
+    from asamblea.web.app import create_app
+
+    settings = Settings(data_dir=tmp_path)
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8000") as first:
+        project = first.get("/api/workspaces/1/projects").json()[0]
+        # Two calls in, as if the app had been closed right then.
+        review_id = convene(first, project, max_calls=2).json()["id"]
+        first.app.state.jobs.wait(review_id, timeout=30)
+    conn = connect(settings.db_path)
+    conn.execute(
+        "UPDATE review SET status = 'running', stop_reason = NULL, max_calls = NULL WHERE id = ?",
+        (review_id,),
+    )
+    conn.close()
+
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8000") as second:
+        view = second.get(f"/api/reviews/{review_id}").json()
+        assert (view["status"], view["stop_reason"]) == ("interrupted", "server_stopped")
+        second.post(f"/api/reviews/{review_id}/run", headers=WRITE)
+        view = run_to_stop(second, review_id)
+        # Finished without repeating the two calls already made.
+        assert (view["status"], view["calls_made"]) == ("minutes_draft", 8)
+
+
+def test_stopped_event_comes_after_the_job_is_forgotten(tmp_path, db, convene):
+    # Whoever reacts to "stopped" must already see the review as not running.
+    from asamblea.web.jobs import ReviewJobs
+
+    seen = []
+
+    class Recorder(EventBroker):
+        def publish(self, event):
+            if event["type"] == "stopped":
+                seen.append(jobs.is_running(event["review_id"]))
+
+    review_id = convene()
+    jobs = ReviewJobs(tmp_path / "test.db", Recorder())
+    jobs.start(review_id)
+    jobs.wait(review_id, timeout=30)
+    assert seen == [False]

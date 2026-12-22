@@ -30,6 +30,7 @@ export function showProject(main, projectId) {
     preview: null,
     error: null,
     sending: false,
+    optionsOpen: false,
     speakersTouched: false,
     form: {
       review_type: "code_review",
@@ -43,8 +44,12 @@ export function showProject(main, projectId) {
     },
   };
   const form = state.form;
+  let alive = true; // False once the person leaves: late answers must not draw this screen.
 
   load();
+  return () => {
+    alive = false;
+  };
 
   async function load() {
     try {
@@ -99,10 +104,12 @@ export function showProject(main, projectId) {
       return;
     }
     // With a single untitled item, the question itself is the item.
-    const agenda = form.agenda
+    // Blank items are dropped; with none left, the question itself is the only item.
+    let agenda = form.agenda
       .map((item) => ({ title: item.title.trim(), description: item.description.trim() }))
-      .filter((item, index, all) => item.title || item.description || all.length === 1)
-      .map((item) => ({ ...item, title: item.title || question.slice(0, 160) }));
+      .filter((item) => item.title || item.description);
+    if (!agenda.length) agenda = [{ title: "", description: "" }];
+    agenda = agenda.map((item) => ({ ...item, title: item.title || question.slice(0, 160) }));
     const maxCalls = Number.parseInt(form.max_calls, 10);
     state.sending = true;
     render();
@@ -288,7 +295,13 @@ export function showProject(main, projectId) {
     });
     return h(
       "details",
-      { class: "options" },
+      {
+        class: "options",
+        open: state.optionsOpen,
+        onToggle: (event) => {
+          state.optionsOpen = event.target.open;
+        },
+      },
       h("summary", {}, summary),
       h(
         "div",
@@ -427,6 +440,7 @@ export function showProject(main, projectId) {
   // --- the screen ---------------------------------------------------------------------------
 
   function render() {
+    if (!alive) return;
     if (!state.project) {
       mount(main, state.error ? errorBox(state.error, load) : h("p", { class: "muted" }, t("ui.common.loading")));
       return;

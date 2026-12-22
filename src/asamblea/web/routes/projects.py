@@ -27,7 +27,9 @@ class ProjectInput(BaseModel):
 def _invalid(error: Exception) -> HTTPException:
     if isinstance(error, NotADirectoryError):
         return HTTPException(422, detail=text("errors.folder_not_found", path=str(error)))
-    return HTTPException(422, detail=str(error))
+    if isinstance(error, workspaces.UnknownPack):
+        return HTTPException(422, detail=text("errors.unknown_pack", packs=str(error)))
+    raise error
 
 
 @router.get("/workspaces/{workspace_id}/projects")
@@ -46,7 +48,7 @@ def create_project(db: Db, workspace_id: int, data: ProjectInput) -> workspaces.
             default_connection_id=connections[0].id if connections else None,
             **data.model_dump(),
         )
-    except (NotADirectoryError, ValueError) as error:
+    except (NotADirectoryError, workspaces.UnknownPack) as error:
         raise _invalid(error) from None
 
 
@@ -63,7 +65,7 @@ def update_project(db: Db, project_id: int, data: ProjectInput) -> workspaces.Pr
     get_project(db, project_id)
     try:
         return workspaces.update_project(db, project_id, **data.model_dump())
-    except (NotADirectoryError, ValueError) as error:
+    except (NotADirectoryError, workspaces.UnknownPack) as error:
         raise _invalid(error) from None
 
 

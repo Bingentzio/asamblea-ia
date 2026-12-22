@@ -46,6 +46,7 @@ connection_kinds:
 errors:
   not_found: No existe.
   folder_not_found: "No existe la carpeta {path}."
+  unknown_pack: "No existe el paquete de fichas {packs}."
   review_running: La asamblea está en marcha. Espera a que termine el turno.
   review_wrong_moment: Ahora no se puede hacer eso.
   minutes_not_ready: El acta todavía no está lista.
@@ -182,6 +183,7 @@ ui:
     save: Guardar
     demo_badge: Demo
     skip: Ir al contenido
+    invalid_data: "Revisa los datos: falta algo o no es válido."
     demo_note: "Conexión demo: respuestas de ejemplo, sin cuenta ni gasto."
   menu:
     label: Principal
@@ -293,6 +295,7 @@ ui:
     your_note: "Tú, tras la ronda {n}"
     interrupted: La asamblea se ha detenido.
     reason_call_limit: Se alcanzó el tope de llamadas.
+    reason_server_stopped: "La app se cerró mientras estaba en marcha. Puedes reanudarla: no se repite nada."
     reason_error: "Motivo: {detail}"
     resume: Reanudar
     remove_limit: Quitar el tope y reanudar

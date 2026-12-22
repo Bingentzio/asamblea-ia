@@ -79,8 +79,7 @@ class ReviewJobs:
         self._lock = threading.Lock()
 
     def is_running(self, review_id: int) -> bool:
-        thread = self._threads.get(review_id)
-        return thread is not None and thread.is_alive()
+        return review_id in self._threads
 
     def start(self, review_id: int) -> bool:
         """Advance the review in the background. False if it is already running."""
@@ -96,22 +95,27 @@ class ReviewJobs:
 
     def wait(self, review_id: int, timeout: float | None = None) -> None:
         """Block until the review stops running (used by tests and on shutdown)."""
-        thread = self._threads.get(review_id)
+        with self._lock:
+            thread = self._threads.get(review_id)
         if thread is not None:
             thread.join(timeout)
 
     def _run(self, review_id: int) -> None:
+        status = "interrupted"
         conn = connect(self.db_path)
         try:
             runner = ReviewRunner(conn, self._provider(conn, review_id), on_event=self.broker.publish)
-            state = runner.run(review_id)
-            self.broker.publish({"type": "stopped", "review_id": review_id, "status": state.status})
+            status = runner.run(review_id).status
         except Exception:
             # The runner already marked the review as interrupted; keep the details in the log.
             log.exception("Review %s failed", review_id)
-            self.broker.publish({"type": "stopped", "review_id": review_id, "status": "interrupted"})
         finally:
             conn.close()
+            # Forget the thread before announcing the stop: whoever reacts to "stopped"
+            # must already see the review as not running.
+            with self._lock:
+                self._threads.pop(review_id, None)
+            self.broker.publish({"type": "stopped", "review_id": review_id, "status": status})
 
     def _provider(self, conn: sqlite3.Connection, review_id: int) -> Provider | None:
         row = conn.execute("SELECT connection_id FROM review WHERE id = ?", (review_id,)).fetchone()

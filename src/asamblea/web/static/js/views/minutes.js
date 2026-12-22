@@ -12,12 +12,16 @@ const DECISIONS = ["accepted", "pending", "rejected"];
 const VOTE_ICON = { for: "support", against: "rebut", abstain: "qualify" };
 
 export function showMinutes(main, reviewId) {
-  const state = { view: null, minutes: null, error: null, actionError: null, editing: false };
+  // `draft` holds the text being corrected, so other actions on the screen never lose it.
+  const state = { view: null, minutes: null, error: null, actionError: null, draft: null };
   const decision = { value: null, reason: null };
   const reasons = {}; // Reason typed for the person's vote on each item.
 
+  let alive = true; // False once the person leaves: late answers must not draw this screen.
   load();
-  return () => {};
+  return () => {
+    alive = false;
+  };
 
   async function load() {
     try {
@@ -180,8 +184,15 @@ export function showMinutes(main, reviewId) {
 
   function document_(approved) {
     const { minutes } = state;
-    if (state.editing) {
-      const area = h("textarea", { rows: 30, class: "mono", value: minutes.markdown });
+    if (state.draft !== null) {
+      const area = h("textarea", {
+        rows: 30,
+        class: "mono",
+        value: state.draft,
+        onInput: (event) => {
+          state.draft = event.target.value;
+        },
+      });
       return h(
         "article",
         { class: "card minutes-doc" },
@@ -195,7 +206,7 @@ export function showMinutes(main, reviewId) {
               type: "button",
               class: "secondary",
               onClick: () => {
-                state.editing = false;
+                state.draft = null;
                 render();
               },
             },
@@ -207,8 +218,8 @@ export function showMinutes(main, reviewId) {
               type: "button",
               class: "primary",
               onClick: async () => {
-                await act("put", "minutes", { markdown: area.value });
-                if (!state.actionError) state.editing = false;
+                await act("put", "minutes", { markdown: state.draft });
+                if (!state.actionError) state.draft = null;
                 render();
               },
             },
@@ -230,7 +241,7 @@ export function showMinutes(main, reviewId) {
               type: "button",
               class: "link",
               onClick: () => {
-                state.editing = true;
+                state.draft = minutes.markdown;
                 render();
               },
             },
@@ -240,6 +251,7 @@ export function showMinutes(main, reviewId) {
   }
 
   function render() {
+    if (!alive) return;
     if (!state.minutes) {
       const notReady = state.error?.status === 404;
       mount(

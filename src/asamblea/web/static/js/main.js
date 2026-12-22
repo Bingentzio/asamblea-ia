@@ -16,7 +16,8 @@ export const app = {
   workspace: null,
   projects: [],
   projectId: null,
-  cleanup: null, // Closes what the current screen opened (the live connection).
+  // Closes what the current screen opened, and stops it drawing once the person has left.
+  cleanup: null,
 };
 
 export async function reloadProjects() {
@@ -41,7 +42,7 @@ function route() {
     app.cleanup = showRoom(main, Number(match[1]));
   } else if ((match = hash.match(/^#\/proyecto\/(\d+)$/))) {
     setCurrentProject(Number(match[1]));
-    showProject(main, Number(match[1]));
+    app.cleanup = showProject(main, Number(match[1]));
   } else if (app.projects.length) {
     location.replace(`#/proyecto/${app.projects[0].id}`);
   }

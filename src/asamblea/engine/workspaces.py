@@ -49,11 +49,15 @@ def list_workspaces(conn: sqlite3.Connection) -> list[Workspace]:
     return [Workspace(id=r["id"], name=r["name"]) for r in rows]
 
 
+class UnknownPack(ValueError):
+    """A project asked for a pack of profiles that does not exist."""
+
+
 def _check_packs(packs: Iterable[str]) -> list[str]:
     packs = sorted(set(packs))
     unknown = [p for p in packs if p not in PACKS]
     if unknown:
-        raise ValueError(f"Unknown profile packs: {unknown}")
+        raise UnknownPack(", ".join(unknown))
     return packs
 
 

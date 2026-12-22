@@ -39,7 +39,9 @@ export function showRoom(main, reviewId) {
   }
 
   refresh();
+  let alive = true; // False once the person leaves: late answers must not draw this screen.
   return () => {
+    alive = false;
     source.close();
     clearTimeout(timer);
   };
@@ -315,7 +317,11 @@ export function showRoom(main, reviewId) {
           {},
           h("strong", {}, t("ui.room.interrupted")),
           " ",
-          byLimit ? t("ui.room.reason_call_limit") : t("ui.room.reason_error", { detail: view.stop_reason ?? "" }),
+          byLimit
+            ? t("ui.room.reason_call_limit")
+            : view.stop_reason === "server_stopped"
+              ? t("ui.room.reason_server_stopped")
+              : t("ui.room.reason_error", { detail: view.stop_reason ?? "" }),
         ),
         h(
           "div",
@@ -440,6 +446,7 @@ export function showRoom(main, reviewId) {
   // --- the screen ---------------------------------------------------------------------------
 
   function render() {
+    if (!alive) return;
     if (!state.view) {
       mount(main, state.error ? errorBox(state.error, refresh) : h("p", { class: "muted" }, t("ui.common.loading")));
       return;
