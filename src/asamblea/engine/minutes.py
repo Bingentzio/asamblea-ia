@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import Counter
+from datetime import date
 from typing import Literal
 
 from asamblea.engine import moderator
@@ -231,7 +232,7 @@ def _heading(state: ReviewState, payload: dict, decision: str, number: int | Non
             "minutes.status_line",
             status=text(f"minutes.{status}"),
             decision=text(f"decisions.{decision}"),
-            date=utc_now()[:10],
+            date=date.today().isoformat(),  # the person's own day, not UTC
         ),
     ]
     if payload["is_demo"]:

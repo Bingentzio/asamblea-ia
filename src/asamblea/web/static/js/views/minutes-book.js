@@ -15,10 +15,13 @@ const RESULT_COLOUR = { worked: "support", mixed: "qualify", failed: "rebut" };
 // Typing in the search waits this long before asking the server.
 const SEARCH_DELAY = 250;
 
-/** "22 de diciembre de 2026", from "2026-12-22". */
+/**
+ * "22 de diciembre de 2026", from a day ("2026-12-22") or a moment in UTC
+ * ("2026-12-22T23:30:00+00:00"), which is shown on the person's own day.
+ */
 export function longDate(iso) {
   if (!iso) return "";
-  const day = new Date(`${iso.slice(0, 10)}T00:00:00`);
+  const day = iso.length > 10 ? new Date(iso) : new Date(`${iso}T00:00:00`);
   return day.toLocaleDateString(document.documentElement.lang || "es", { day: "numeric", month: "long", year: "numeric" });
 }
 

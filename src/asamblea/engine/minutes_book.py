@@ -37,7 +37,7 @@ class BookEntry(BaseModel):
     minutes_status: str  # draft or approved
     decision: str  # accepted, rejected or pending
     headline: str
-    date: str  # When it was approved, or drafted.
+    date: str  # When it was approved, or drafted: a moment in UTC, shown on the person's day.
     archived: bool
     follow_up: FollowUp | None = None
 
@@ -111,7 +111,7 @@ def book(conn: sqlite3.Connection, project_id: int, query: str = "", today: date
                 minutes_status=r["status"],
                 decision=r["decision"],
                 headline=headline(summary),
-                date=r["day"][:10],
+                date=r["day"],
                 archived=bool(r["archived"]),
                 follow_up=FollowUp(check_on=r["check_on"], result=r["result"], note=r["note"])
                 if has_follow_up
