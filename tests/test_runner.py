@@ -348,3 +348,12 @@ def test_validating_says_whether_the_decision_holds_as_it_was_taken(db, convene,
     # The amendment that went in is named, not only counted.
     assert "Enmienda 1, de Amaia (Ingeniera de QA): cambiar «con espera» por «con espera exponencial». " \
         "Entró en el texto final." in markdown
+
+
+def test_evidence_from_a_web_page_is_kept_unchecked(db, convene, scripted):
+    web = {"basis": "web", "path": "https://example.org/precios", "quote": "0,05 € por SMS"}
+    script = scripted({("initial_report", "qa", 0): {"evidence": [web]}})
+    state = ReviewRunner(db, script).run(convene(rounds=1))
+    assert state.status == "minutes_draft"
+    [evidence] = [e for s in state.statements for st in s.stances for e in st.evidence if e.basis == "web"]
+    assert evidence.check_status == "unchecked" and evidence.path == "https://example.org/precios"
