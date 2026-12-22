@@ -16,6 +16,7 @@ from asamblea.engine.export import export_call_log
 from asamblea.engine.state import load_review
 from asamblea.texts import text
 from asamblea.web.deps import Db, Jobs, conflict, not_found
+from asamblea.web.jobs import ReviewBusy
 from asamblea.web.views import ReviewView, review_view
 
 router = APIRouter(prefix="/api")
@@ -86,6 +87,8 @@ def convene(db: Db, jobs: Jobs, data: reviews.ConveneRequest) -> ReviewView:
     """Convene and start the review straight away."""
     try:
         review_id = reviews.convene(db, data)
+    except reviews.ProjectNotFound:
+        raise not_found() from None
     except reviews.ConveneError as error:
         raise HTTPException(
             422, detail={"code": error.code, "message": text(f"errors.convene.{error.code}")}
@@ -147,11 +150,13 @@ class FloorInput(BaseModel):
 
 
 def _person_action(db, jobs, review_id: int, action) -> ReviewView:
+    """What the person does while the review is still: it cannot start in the meantime."""
     _state(db, review_id)
-    if jobs.is_running(review_id):
-        raise conflict("errors.review_running")
     try:
-        action()
+        with jobs.idle(review_id):
+            action()
+    except ReviewBusy:
+        raise conflict("errors.review_running") from None
     except reviews.ReviewStateError:
         raise conflict("errors.review_wrong_moment") from None
     return _view(db, jobs, review_id)

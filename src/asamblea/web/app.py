@@ -39,7 +39,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         conn = connect(settings.db_path)
         try:
             app.state.startup = initialise(conn)
-            # Nothing runs yet, so a review marked as running was cut off when the app closed.
+            # Nothing runs yet (the command line holds the data folder's lock, so no other
+            # server uses it): a review marked as running was cut off when the app closed.
             mark_abandoned(conn)
         finally:
             conn.close()

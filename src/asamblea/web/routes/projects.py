@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, StringConstraints
 
 from asamblea.engine import reviews, workspaces
 from asamblea.engine.connections import list_connections
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api")
 
 
 class ProjectInput(BaseModel):
-    name: str = Field(min_length=1)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     context: str = ""
     priorities: str = ""
     folders: list[str] = []
@@ -39,6 +39,8 @@ def list_projects(db: Db, workspace_id: int) -> list[workspaces.Project]:
 
 @router.post("/workspaces/{workspace_id}/projects", status_code=201)
 def create_project(db: Db, workspace_id: int, data: ProjectInput) -> workspaces.Project:
+    if not any(w.id == workspace_id for w in workspaces.list_workspaces(db)):
+        raise not_found()
     # A new project starts with the workspace's first connection (the demo one at first).
     connections = list_connections(db, workspace_id)
     try:

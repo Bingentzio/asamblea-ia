@@ -14,6 +14,8 @@ import logging
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from asamblea.engine.connections import get_connection, provider_for
@@ -27,6 +29,26 @@ from asamblea.engine.db import connect
 from asamblea.engine.runner import Event, ReviewRunner
 
 log = logging.getLogger(__name__)
+
+
+class ReviewBusy(RuntimeError):
+    """The review is running; the person has to wait for the turn to end."""
+
+
+def mark_failed(db_path: Path, review_id: int, reason: str) -> None:
+    """Mark a review as interrupted if it still says it is running."""
+    try:
+        conn = connect(db_path)
+        try:
+            conn.execute(
+                "UPDATE review SET status = 'interrupted', stop_reason = ?"
+                " WHERE id = ? AND status IN ('convened', 'running')",
+                (reason, review_id),
+            )
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        log.exception("Could not mark review %s as interrupted", review_id)
 
 
 class EventBroker:
@@ -51,10 +73,15 @@ class EventBroker:
         """Safe to call from any thread."""
         with self._lock:
             queues = list(self._subscribers.get(event["review_id"], ()))
-        if self._loop is None or self._loop.is_closed():
+        if self._loop is None:
             return
         for queue in queues:
-            self._loop.call_soon_threadsafe(queue.put_nowait, event)
+            try:
+                self._loop.call_soon_threadsafe(queue.put_nowait, event)
+            except RuntimeError:
+                # The server is closing and its loop is gone. Announcing is optional;
+                # it must never stop the review.
+                return
 
 
 class PacedProvider:
@@ -93,6 +120,17 @@ class ReviewJobs:
             thread.start()
         return True
 
+    @contextmanager
+    def idle(self, review_id: int) -> Iterator[None]:
+        """Hold the review still: it is not running and cannot start until the block ends.
+
+        Raises ReviewBusy if it is running now.
+        """
+        with self._lock:
+            if self.is_running(review_id):
+                raise ReviewBusy(review_id)
+            yield
+
     def wait(self, review_id: int, timeout: float | None = None) -> None:
         """Block until the review stops running (used by tests and on shutdown)."""
         with self._lock:
@@ -106,9 +144,11 @@ class ReviewJobs:
         try:
             runner = ReviewRunner(conn, self._provider(conn, review_id), on_event=self.broker.publish)
             status = runner.run(review_id).status
-        except Exception:
-            # The runner already marked the review as interrupted; keep the details in the log.
+        except Exception as error:
+            # Usually the runner has already marked the review as interrupted. If it failed
+            # before it could (the database was locked, say), mark it here.
             log.exception("Review %s failed", review_id)
+            mark_failed(self.db_path, review_id, f"internal_error: {type(error).__name__}")
         finally:
             conn.close()
             # Forget the thread before announcing the stop: whoever reacts to "stopped"

@@ -307,7 +307,8 @@ export function showRoom(main, reviewId) {
         h("a", { href: `#/revision/${view.id}/acta`, class: "button primary big" }, t("ui.room.see_minutes")),
       );
     }
-    if (view.status === "interrupted") {
+    // Not running, not finished and not waiting for the person: it stopped somehow.
+    if (view.status === "interrupted" || view.status === "running" || view.status === "convened") {
       const byLimit = view.stop_reason === "call_limit";
       return h(
         "div",
@@ -315,13 +316,15 @@ export function showRoom(main, reviewId) {
         h(
           "div",
           {},
-          h("strong", {}, t("ui.room.interrupted")),
+          h("strong", {}, t(view.status === "interrupted" ? "ui.room.interrupted" : "ui.room.not_running")),
           " ",
           byLimit
             ? t("ui.room.reason_call_limit")
             : view.stop_reason === "server_stopped"
               ? t("ui.room.reason_server_stopped")
-              : t("ui.room.reason_error", { detail: view.stop_reason ?? "" }),
+              : view.stop_reason
+                ? t("ui.room.reason_error", { detail: view.stop_reason })
+                : null,
         ),
         h(
           "div",

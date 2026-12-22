@@ -37,3 +37,16 @@ def test_sample_folder_is_repointed_after_a_reinstall(db, tmp_path):
     repoint_sample_folder(db, sample)
     paths = {r["path"] for r in db.execute("SELECT path FROM project_folder")}
     assert paths == {str(sample)}
+
+
+def test_sample_project_is_created_if_a_first_start_was_cut_short(tmp_path):
+    from asamblea.engine.bootstrap import initialise
+    from asamblea.engine.db import connect
+
+    conn = connect(tmp_path / "x.db")
+    initialise(conn)
+    conn.execute("DELETE FROM project")  # As if the first start had stopped before it.
+    initialise(conn)
+    [project] = workspaces.list_projects(conn, workspaces.list_workspaces(conn)[0].id)
+    assert project.name == "Proyecto de ejemplo" and project.default_connection_id
+    conn.close()

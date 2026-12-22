@@ -7,18 +7,14 @@ from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 
-from asamblea.engine.connections import ensure_demo_connection
+from asamblea.engine.connections import ensure_demo_connection, list_connections
 from asamblea.engine.db import connect, migrate, transaction
 from asamblea.engine.profiles import load_builtin_profiles, sync_builtin_profiles
 from asamblea.engine.tags import load_fixed_tags, sync_fixed_tags
-from asamblea.engine.workspaces import create_project, ensure_workspace
+from asamblea.engine.workspaces import create_project, ensure_workspace, list_workspaces
+from asamblea.texts import text
 
 DEFAULT_WORKSPACE = "Personal"
-SAMPLE_PROJECT_NAME = "Proyecto de ejemplo"
-SAMPLE_PROJECT_CONTEXT = (
-    "Biblioteca de barrio inventada que envía recordatorios por correo. "
-    "Sirve para probar la app con la conexión demo."
-)
 
 
 def sample_project_folder() -> Path:
@@ -42,21 +38,23 @@ def initialise(conn: sqlite3.Connection) -> StartupReport:
     sync_builtin_profiles(conn, profiles)
     with transaction(conn):
         # A first start gets one workspace with the demo connection ready to use.
-        first_start = conn.execute("SELECT COUNT(*) FROM workspace").fetchone()[0] == 0
-        if first_start:
+        if conn.execute("SELECT COUNT(*) FROM workspace").fetchone()[0] == 0:
             workspace = ensure_workspace(conn, DEFAULT_WORKSPACE)
-            demo = ensure_demo_connection(conn, workspace.id)
+            ensure_demo_connection(conn, workspace.id)
     sample = sample_project_folder()
-    if first_start:
-        # ...and an invented sample project, so the first screen is never empty.
-        # Without its folder (a broken install) it is still created, just empty.
+    # With no project at all (first start, or one cut short before creating it), an
+    # invented sample project, so the first screen is never empty.
+    if conn.execute("SELECT COUNT(*) FROM project").fetchone()[0] == 0:
+        workspace = list_workspaces(conn)[0]
+        demo = next((c for c in list_connections(conn, workspace.id) if c.kind == "demo"), None)
         create_project(
             conn,
             workspace.id,
-            SAMPLE_PROJECT_NAME,
-            context=SAMPLE_PROJECT_CONTEXT,
+            text("sample_project.name"),
+            context=text("sample_project.context"),
+            # Without its folder (a broken install) it is still created, just empty.
             folders=[sample] if sample.is_dir() else [],
-            default_connection_id=demo.id,
+            default_connection_id=demo.id if demo else None,
         )
     repoint_sample_folder(conn, sample)
     return StartupReport(applied, len(tags), len(profiles))

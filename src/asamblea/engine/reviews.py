@@ -44,6 +44,10 @@ class ConveneError(ValueError):
         self.code = code
 
 
+class ProjectNotFound(LookupError):
+    """Convening in a project that does not exist (it was removed, for example)."""
+
+
 class ReviewStateError(RuntimeError):
     """The action does not fit the current state of the review."""
 
@@ -138,7 +142,10 @@ def _validate(request: ConveneRequest) -> None:
 def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     """Create the review and freeze its context. Returns the review id."""
     _validate(request)
-    project = get_project(conn, request.project_id)
+    try:
+        project = get_project(conn, request.project_id)
+    except LookupError:
+        raise ProjectNotFound(request.project_id) from None
     try:
         connection = get_connection(conn, request.connection_id)
     except LookupError:

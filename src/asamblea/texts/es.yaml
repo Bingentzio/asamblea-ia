@@ -9,6 +9,9 @@ app:
 cli:
   starting: "Asamblea arrancando en http://{host}:{port}"
   data_dir: "Datos en {path}"
+  data_dir_in_use: >-
+    Ya hay una Asamblea abierta con los datos de {path}. Usa esa, o arranca
+    esta con otra carpeta: asamblea --data-dir otra/carpeta serve
   migrations_applied: "Base de datos actualizada: {names}"
   serve_help: Arranca la app en este equipo (opción por defecto).
   demo_help: Lanza una revisión completa con la conexión demo y muestra el acta. No guarda nada.
@@ -42,6 +45,10 @@ connection_kinds:
   claude_api: API de Claude
   openai_api: API de OpenAI
   claude_code: Claude Code
+
+sample_project:
+  name: Proyecto de ejemplo
+  context: Biblioteca de barrio inventada que envía recordatorios por correo. Sirve para probar la app con la conexión demo.
 
 errors:
   not_found: No existe.
@@ -294,6 +301,7 @@ ui:
     continue: "Seguir con la ronda {n}"
     your_note: "Tú, tras la ronda {n}"
     interrupted: La asamblea se ha detenido.
+    not_running: La asamblea no está en marcha.
     reason_call_limit: Se alcanzó el tope de llamadas.
     reason_server_stopped: "La app se cerró mientras estaba en marcha. Puedes reanudarla: no se repite nada."
     reason_error: "Motivo: {detail}"

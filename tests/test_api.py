@@ -338,3 +338,68 @@ def test_stopped_event_comes_after_the_job_is_forgotten(tmp_path, db, convene):
     jobs.start(review_id)
     jobs.wait(review_id, timeout=30)
     assert seen == [False]
+
+
+# --- second review ----------------------------------------------------------------------
+
+
+def test_convene_in_a_missing_project_is_not_found(client, sample):
+    _, project = sample
+    assert convene(client, {**project, "id": 999}).status_code == 404
+
+
+def test_project_in_a_missing_workspace_is_not_found(client):
+    response = client.post("/api/workspaces/999/projects", json={"name": "X"}, headers=WRITE)
+    assert response.status_code == 404
+
+
+def test_blank_project_name_is_rejected(client, sample):
+    _, project = sample
+    response = client.put(f"/api/projects/{project['id']}", json={"name": "   "}, headers=WRITE)
+    assert response.status_code == 422
+
+
+def test_a_job_that_fails_before_the_runner_starts_is_marked_interrupted(
+    tmp_path, db, convene, monkeypatch
+):
+    from asamblea.web import jobs as jobs_module
+
+    def locked(*args, **kwargs):
+        raise jobs_module.sqlite3.OperationalError("database is locked")
+
+    review_id = convene()
+    monkeypatch.setattr(jobs_module.ReviewRunner, "run", locked)
+    jobs = jobs_module.ReviewJobs(tmp_path / "test.db", EventBroker())
+    jobs.start(review_id)
+    jobs.wait(review_id, timeout=30)
+    row = db.execute("SELECT status, stop_reason FROM review WHERE id = ?", (review_id,)).fetchone()
+    assert (row["status"], row["stop_reason"]) == ("interrupted", "internal_error: OperationalError")
+
+
+def test_publishing_after_the_loop_closed_never_raises():
+    broker = EventBroker()
+
+    async def subscribe():
+        return broker.subscribe(1)
+
+    asyncio.run(subscribe())  # The loop is closed when this returns.
+    broker.publish({"type": "statement_added", "review_id": 1})
+
+
+def test_person_action_waits_for_no_job(client, sample):
+    # While the review is held still, it cannot start, and an action on a running one is refused.
+    from asamblea.web.jobs import ReviewBusy
+
+    _, project = sample
+    review_id = convene(client, project, rounds=2, pause_between_rounds=True).json()["id"]
+    jobs = client.app.state.jobs
+    run_to_stop(client, review_id)
+    with jobs.idle(review_id):
+        assert not jobs.is_running(review_id)
+    jobs._threads[review_id] = object()  # Pretend it is running.
+    try:
+        with pytest.raises(ReviewBusy), jobs.idle(review_id):
+            pass
+        assert client.post(f"/api/reviews/{review_id}/continue", headers=WRITE).status_code == 409
+    finally:
+        jobs._threads.pop(review_id)

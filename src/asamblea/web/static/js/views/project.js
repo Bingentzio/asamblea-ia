@@ -91,8 +91,14 @@ export function showProject(main, projectId) {
   }
 
   async function changed({ context = false } = {}) {
-    if (context) await refreshContext();
-    await refreshPreview();
+    // The form always redraws; a failed estimate shows as one error, not one per change.
+    try {
+      if (context) await refreshContext();
+      await refreshPreview();
+      state.error = null;
+    } catch (error) {
+      state.error = error;
+    }
     render();
   }
 

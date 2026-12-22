@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from asamblea.config import DEFAULT_HOST, DEFAULT_PORT, Settings, default_data_dir
+from asamblea.data_lock import DataFolderInUse, lock_data_folder
 from asamblea.texts import text
 
 DEMO_DELAY_SECONDS = 0.8
@@ -50,13 +51,22 @@ def serve(settings: Settings) -> int:
         print(text("cli.network_refused", port=settings.port), file=sys.stderr)
         return 2
 
+    try:
+        lock = lock_data_folder(settings.data_dir)
+    except DataFolderInUse:
+        print(text("cli.data_dir_in_use", path=settings.data_dir), file=sys.stderr)
+        return 2
+
     import uvicorn
 
     from asamblea.web.app import create_app
 
     print(text("cli.starting", host=settings.host, port=settings.port), flush=True)
     print(text("cli.data_dir", path=settings.data_dir), flush=True)
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="warning")
+    try:
+        uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="warning")
+    finally:
+        lock.close()
     return 0
 
 
