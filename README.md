@@ -2,40 +2,78 @@
 
 Plantea una decisión, un código o una idea y deja que varios participantes con perfiles distintos la debatan. Al final tienes conclusiones por escrito. La decisión sigue siendo tuya.
 
-> **En desarrollo.** Este documento describe lo que se está construyendo. Todavía no hay una versión para instalar.
+> **En desarrollo.** Ya se instala y se usa en tu equipo, con la conexión demo o con Claude Code. Está terminada la fase 4 de 9: falta lo que se indica en [Lo que falta](#lo-que-falta).
 
 ## Qué funciona ya
 
-- La base de datos local, que se crea y se actualiza sola al arrancar.
-- El catálogo de 21 fichas de serie y sus etiquetas. Cada una tiene un nombre de pila inventado, en euskera, y su rol en una o dos palabras (Edurne, Seguridad). Al pasar el ratón por su cara o pulsarla se ve qué es, qué le preocupa y qué revisa. Las fichas de serie no se editan: se duplican, y la copia es tuya.
-- Los paquetes de fichas por proyecto (almacén, juegos): una ficha de un paquete solo aparece en los proyectos que lo activan.
-- **El motor completo de una revisión, con la conexión demo o con Claude Code:**
-  - Convocatoria con orden del día (de uno a tres puntos), ponentes (de 2 a 8), estimación de llamadas y tokens, y aviso de quórum si falta un punto de vista.
-  - Informes previos a ciegas, primera propuesta, rondas con turnos y enmiendas, votación consultiva y acta en borrador con formato de ADR.
-  - Enmiendas: cada ponente puede apoyar u oponerse a las pendientes. Una enmienda se incorpora si nadie se opone en la ronda siguiente; si no, queda como alternativa en el acta, con quién la apoyaba y quién se opuso. En la última ronda se vota el texto que queda, y el acta indica quién prefería una enmienda que quedó fuera.
-  - Los ponentes no repiten lo ya dicho, y la secretaria dice cada cosa una sola vez en el acta.
-  - Comprobación de citas sin IA: comprobada, encontrada en otro lugar, no encontrada o suposición.
-  - Una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación.
-  - Pausa entre rondas para pedir la palabra, seguir o levantar la sesión, y tope de llamadas por revisión. Con Claude Code, si no pones tope, se para un poco por encima de lo previsto.
-  - El código va entero solo en los informes previos, hasta 120 KB por defecto (se cambia en las opciones avanzadas). Con Claude Code, lo marcado que no cabe entero va a la carpeta de trabajo y los ponentes lo abren si lo necesitan. En las rondas, cada ponente recibe la lista de ficheros y los fragmentos citados en el debate, y puede abrir los ficheros si los necesita. Lo que es igual para todos va al principio de cada prompt, para que el proveedor pueda reutilizarlo de su caché.
-  - Si una revisión se corta, se reanuda sin repetir lo hecho.
-  - El gasto de cada revisión (llamadas, tokens leídos y escritos, tiempo y modelo) se ve en la sala y en el acta.
-  - Tu voto se muestra aparte y nunca se suma al de los ponentes. Un acta aprobada ya no cambia y recibe el siguiente número del libro de actas de su proyecto (Acta n.º 1, n.º 2…), que no se reutiliza nunca.
-  - Exportación del registro completo en JSONL.
-- La app solo lee las carpetas del proyecto: no sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos (`.env`, claves, certificados).
-- La conexión demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto.
-- La conexión con Claude Code, con tu propia sesión. Ver [Conectar la IA](#conectar-la-ia).
-- **La interfaz web, en el navegador:**
-  - La primera vez se abre un proyecto de ejemplo inventado. Puedes crear proyectos y editar su contexto, prioridades, carpetas, ficheros que no se envían y paquetes de fichas.
-  - En el proyecto, «¿Qué llevas a la asamblea?»: tipo de revisión, con una línea que dice cuándo elegir cada uno (validar una decisión ya tomada, revisar el código tal como está, proponer cambios o valorar una idea que aún no existe; en una idea no se vota un sí o un no, sino la prueba más barata para comprobar lo más dudoso), pregunta, orden del día (al validar, cada decisión se escribe como afirmación y se avisa si parece una pregunta), ponentes elegidos del catálogo, aviso de quórum, ficheros que se van a enviar, en árbol de carpetas (una carpeta marca o desmarca todo lo que tiene dentro), con búsqueda, «Todo» y «Nada»; si las carpetas no caben enteras, se empieza sin nada marcado para que elijas, conexión con la cuenta que se va a usar, estimación de llamadas y tokens, y opciones plegadas (rondas, pausa, tope, código enviado entero y modo rápido). Al lado, las últimas asambleas del proyecto, una por línea, y todas las demás en una lista con buscador.
-  - Conexiones: añadir Claude Code con su modelo y, si quieres, la carpeta de su sesión; ver con qué cuenta está iniciada, el comando para iniciar sesión y un botón «Probar».
-  - La sala, en directo: fases, orden del día y propuesta, con las enmiendas incorporadas subrayadas y las pendientes en su sitio (tachado el texto que cambian). Asientos en semicírculo y atril, donde quien acaba de hablar se queda mientras el siguiente prepara su turno; una flecha señala a quién apoya, matiza o rebate. La secretaria se ilumina en la mesa al redactar, tu asiento cuando tienes la palabra, y al votar cada ponente levanta la mano y el centro muestra el resultado. Las intervenciones, plegadas por ronda, con su postura y sus citas comprobadas.
-  - Entre rondas tienes la palabra: añadir un dato o una corrección, seguir o levantar la sesión. Si la revisión se detiene, se reanuda con un botón.
-  - El acta: resultado primero, con la propuesta final de cada punto y el gasto; después acuerdos, tareas, votación, desacuerdos y las enmiendas que quedaron fuera, plegadas. Tu voto aparte, tu decisión con su motivo, corrección del borrador y aprobación. Se descarga en Markdown, y el registro completo en JSONL.
-  - Mapa del debate: las caras de los ponentes alrededor de la propuesta, con una flecha por cada «apoya», «matiza» o «rebate» a quién (línea continua, a rayas o a puntos, y más gruesa cuanto más se repite). Al pulsar una flecha o una cara se lee lo que se dijo. Se filtra por punto y por ronda, las caras se arrastran, el mapa se mueve y se amplía, y crece en directo mientras se debate. Se abre desde la sala y desde el acta.
-  - Archivar y borrar. Archivar un proyecto o una asamblea solo la saca de las listas: se guarda todo y se recupera con un botón. Una asamblea sin acta aprobada (una prueba, una detenida, un borrador) se puede borrar. Un acta aprobada no se borra nunca sola: solo al borrar su proyecto entero, que pide escribir su nombre. Tus carpetas no se tocan en ningún caso.
-  - Modo claro y oscuro: se elige al pie del menú (Auto, Claro u Oscuro); «Auto» sigue al sistema y la elección se recuerda en el navegador. Versión para pantallas estrechas, con un selector de proyecto en la cabecera.
-  - Cada participante tiene una cara de estilo cómic, dibujada en el navegador a partir de su semilla, sin IA ni conexión. Su expresión cambia según apoye, matice o rebata. La cara no se envía al modelo.
+### Convocar
+
+- **Proyectos:** la primera vez se abre uno de ejemplo inventado. Puedes crear los tuyos con su contexto, sus prioridades, las carpetas de código o documentos que se leen, los ficheros que no se envían y los paquetes de fichas (almacén, juegos).
+- **Cuatro tipos de asamblea**, cada uno con una línea que dice cuándo elegirlo, y cada uno pide al modelo lo que promete:
+  - **Validar una decisión ya tomada.** La decisión de cada punto es la propuesta que se debate. Se escribe como afirmación, y la app avisa si parece una pregunta.
+  - **Revisar el código tal como está.**
+  - **Proponer cambios,** comparando lo que cuestan con lo que aportan.
+  - **Valorar una idea que aún no existe.** No da un sí o un no: lo que se vota es la prueba más barata para comprobar lo más dudoso.
+- **Lo que se lleva a la asamblea:**
+  - una pregunta y un orden del día de uno a tres puntos;
+  - de 2 a 8 ponentes, elegidos del catálogo;
+  - los ficheros que se van a enviar, en un árbol de carpetas con búsqueda, «Todo» y «Nada». Si las carpetas no caben enteras, se empieza sin nada marcado para que elijas.
+- **Antes de lanzar:**
+  - aviso de quórum si falta un punto de vista importante;
+  - la cuenta que se va a usar;
+  - una estimación de llamadas y tokens;
+  - opciones plegadas: rondas, pausa entre rondas, tope de llamadas, cuánto código va entero y modo rápido.
+- **Fichas:** 21 de serie, con un nombre de pila inventado en euskera y su rol en una o dos palabras (por ejemplo, Edurne, Seguridad). Al pasar el ratón por su cara se ve qué le preocupa y qué revisa. Las de serie no se editan: se duplican y la copia es tuya. Una ficha de un paquete solo aparece en los proyectos que lo activan.
+
+### El debate
+
+- **Cómo transcurre:** informes previos a ciegas, primera propuesta, rondas con turnos y enmiendas, votación consultiva y acta.
+- **Enmiendas:**
+  - Cada ponente puede apoyar u oponerse a las pendientes.
+  - Una enmienda se incorpora si nadie se opone en la ronda siguiente. Si alguien se opone, queda como alternativa en el acta, con quién la apoyaba y quién se opuso.
+  - En la última ronda se vota el texto que queda.
+- **Sin repeticiones:** los ponentes no repiten lo ya dicho y la secretaria dice cada cosa una sola vez.
+- **Citas comprobadas sin IA:** comprobada, encontrada en otro lugar, no encontrada o suposición.
+- **Objeción con pruebas:** una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación.
+- **Qué recibe cada ponente:**
+  - El código va entero solo en los informes previos, hasta 120 KB por defecto.
+  - Con Claude Code, lo marcado que no cabe entero va a la carpeta de trabajo, y los ponentes lo abren si lo necesitan.
+  - En las rondas, cada ponente recibe la lista de ficheros y los fragmentos citados.
+- **La sala, en directo:**
+  - fases, orden del día y propuesta sobre la mesa, con las enmiendas en su sitio;
+  - asientos en semicírculo y atril, con una flecha hacia quien recibe el apoyo, el matiz o la réplica;
+  - la secretaria se ilumina al redactar, y al votar cada ponente levanta la mano;
+  - las intervenciones, plegadas por ronda, con su postura y sus citas.
+- **Tienes la palabra entre rondas:** añadir un dato o una corrección, seguir o levantar la sesión.
+- **Gasto y tope:** tope de llamadas por asamblea. Con Claude Code, si no pones tope, se para un poco por encima de lo previsto. El gasto (llamadas, tokens, tiempo y modelo) se ve en la sala y en el acta.
+- **Reanudar:** si una asamblea se corta, se reanuda con un botón sin repetir lo hecho.
+
+### El acta
+
+- **Orden:** primero el resultado, con la propuesta final de cada punto. Después, acuerdos, tareas, votación, desacuerdos, enmiendas que quedaron fuera, suposiciones por comprobar y en qué se apoya.
+- **Tu voto** se muestra aparte y nunca se suma al de los ponentes.
+- **Tu decisión:** aceptada, rechazada o pendiente, con su motivo.
+- **Borrador:** puedes corregirlo a mano antes de aprobarlo.
+- **Aprobación:** el sello cambia de «Borrador» a «Aprobada». Un acta aprobada ya no cambia y recibe el siguiente número del libro de actas de su proyecto (Acta n.º 1, n.º 2…), que no se reutiliza nunca.
+- **Descargas:** en Markdown, con formato de ADR, y el registro completo en JSONL.
+- **Mapa del debate:** las caras de los ponentes alrededor de la propuesta, con una flecha por cada «apoya», «matiza» o «rebate» (línea continua, a rayas o a puntos, más gruesa cuanto más se repite).
+  - Al pulsar una flecha o una cara se lee lo que se dijo.
+  - Se filtra por punto y por ronda.
+  - Las caras se arrastran y el mapa se mueve y se amplía.
+  - Crece en directo durante el debate.
+
+### Lo demás
+
+- **Archivar y borrar:**
+  - Archivar un proyecto o una asamblea solo la saca de las listas, y se recupera con un botón.
+  - Una asamblea sin acta aprobada se puede borrar.
+  - Un acta aprobada solo se borra con su proyecto entero, que pide escribir su nombre.
+  - Tus carpetas no se tocan en ningún caso.
+- **Conexiones:** la demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto, y Claude Code con tu propia sesión. Ver [Conectar la IA](#conectar-la-ia).
+- **Solo lectura:** la app solo lee las carpetas del proyecto. No sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos (`.env`, claves, certificados).
+- **Caras de estilo cómic,** dibujadas en el navegador a partir de una semilla, sin IA. Su expresión cambia según apoyen, maticen o rebatan. La cara no se envía al modelo.
+- **Modo claro y oscuro,** que se elige al pie del menú (Auto, Claro u Oscuro). La app también funciona en el móvil.
+- **Base de datos local,** que se crea y se actualiza sola al arrancar.
 
 ## Instalar y arrancar
 
@@ -128,23 +166,19 @@ La web (`src/asamblea/web/`) solo llama al motor:
 | `security.py` | Solo atiende en este equipo y exige una cabecera propia en lo que cambia datos |
 | `static/` | La página: HTML, CSS y JavaScript sin compilar |
 
-En `static/js/`, cada pantalla es una carpeta o un fichero, con una pieza por parte de la pantalla: `views/project/` (convocar), `views/connections.js`, `views/room/` (la sala: fases, orden del día, asientos y atril, tu turno, intervenciones), `views/map/` (el mapa del debate: `links.js` saca quién responde a quién y `graph.js` lo dibuja) y `views/minutes/` (el acta). `dom.js` construye la página sin `innerHTML`, así que el texto de los modelos se muestra siempre como texto, y `screen.js` hace que una pantalla deje de dibujarse cuando sales de ella.
+En `static/js/`, `main.js` elige la pantalla según la dirección y `app.js` guarda lo que comparten todas (el espacio, sus proyectos y el actual). Cada pantalla es una carpeta o un fichero, con una pieza por parte de la pantalla: `views/project/` (convocar), `views/connections.js`, `views/room/` (la sala: fases, orden del día, asientos y atril, tu turno, intervenciones), `views/map/` (el mapa del debate: `links.js` saca quién responde a quién y `graph.js` lo dibuja) y `views/minutes/` (el acta); `views/menu.js` es el menú. `theme.js` aplica el modo claro u oscuro antes de pintar la página, `faces.js` dibuja las caras y `dom.js` construye la página sin `innerHTML`, así que el texto de los modelos se muestra siempre como texto, y `screen.js` hace que una pantalla deje de dibujarse cuando sales de ella.
 
-Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de serie en `src/asamblea/profiles/`.
+Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de serie en `src/asamblea/profiles/`. Las migraciones de la base de datos, en `src/asamblea/engine/migrations/`.
 
-## Qué hará
+## Lo que falta
 
-- **Cuatro tipos de revisión:** validar una decisión, revisar código, proponer cambios y valorar una idea.
-- **Participantes a tu medida:** un catálogo de fichas con etiquetas, que puedes ampliar a mano.
-- **Como una asamblea:** orden del día, informes previos, turnos de palabra, propuesta con enmiendas, votación y acta.
-- **Votación consultiva:** orienta, pero no decide. Una objeción con pruebas pesa más que varios votos.
-- **Ponentes y asistentes:** unos pocos debaten y muchos más pueden escuchar y votar sin disparar el gasto.
-- **Argumentos con respaldo:** se distingue lo que viene del código, de tus documentos, de tus datos o de una suposición. Las citas se comprueban sin IA.
-- **Acta y libro de actas:** acuerdos, opiniones particulares, tareas con fecha y qué falta por comprobar, en Markdown con formato de ADR.
-- **Bibliotecas de documentos:** reúnes Markdown por temas y eliges qué usa cada proyecto.
-- **Todo por proyectos:** contexto, documentos, histórico y decisiones.
-
-La app se ejecuta en tu equipo y solo lee tu código. Lo que leen los participantes se envía al proveedor de IA que elijas.
+- **Bibliotecas de documentos:** reunir Markdown por temas, reutilizarlos en varios proyectos y buscar en ellos sin IA, enviando a cada participante solo los fragmentos que necesita.
+- **Conexiones por API** con Claude y OpenAI, con tope en dinero, y varios espacios (por ejemplo, Personal y Trabajo).
+- **Libro de actas:** histórico con búsqueda, tareas con aviso de las vencidas y revisar si una decisión salió bien.
+- **Asistentes:** muchos perfiles que escuchan y votan sin debatir, sin disparar el gasto.
+- **Más formas de participar:** preguntas previas, ruegos y preguntas a un participante, a todos o a la secretaria, y continuar una asamblea.
+- **Equipos, listas y plantillas,** y copia de seguridad de un espacio.
+- **Más gráficos:** vista por argumento, evolución de posturas, matriz de riesgos y respaldo de las conclusiones.
 
 ## Conectar la IA
 
@@ -192,7 +226,7 @@ Si la cuenta es de tu empresa, confirma antes que puedes usarla con esta herrami
 
 ## Preparar documentos
 
-Las bibliotecas aceptan Markdown y texto. Se enlazan carpetas de tu equipo, por ejemplo una bóveda de Obsidian: la app las lee, no copia los documentos y detecta sola los cambios. Para convertir un Word o un PDF sencillo:
+Por ahora los documentos se leen igual que el código: añade su carpeta a las del proyecto, por ejemplo una bóveda de Obsidian o la carpeta `docs/` de un repositorio. La app los lee en cada asamblea y no los copia ni los modifica. Acepta Markdown y texto. Para convertir un Word o un PDF sencillo:
 
 ```bash
 pip install "markitdown[all]"
