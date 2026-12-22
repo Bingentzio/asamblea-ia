@@ -140,7 +140,7 @@ def _proposals(state: ReviewState) -> str:
 
 def _name(state: ReviewState, profile_id: str | None) -> str:
     profile = state.speaker(profile_id) if profile_id else None
-    return f"{profile.label} [{profile.id}]" if profile else "the proposal"
+    return f"{profile.label} (id: {profile.id})" if profile else "the proposal"
 
 
 def render_statement(state: ReviewState, statement: StatementRecord) -> str:

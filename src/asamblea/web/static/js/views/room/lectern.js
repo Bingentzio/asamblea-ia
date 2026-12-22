@@ -100,15 +100,18 @@ function results(view) {
 function speaking(view, { speaker, statement }) {
   const stance = statement.stances[0];
   const target = stance?.target ? speakerOf(view, stance.target).name : null;
-  const animate = stance && !alreadySaid.has(statement.id) && !reducedMotion();
-  alreadySaid.add(statement.id);
+  // The room redraws often (the next call starts at once): the statement goes on
+  // from where it was, it does not start again nor jump to the end.
+  if (stance && !startedAt.has(statement.id)) startedAt.set(statement.id, performance.now());
+  const start = startedAt.get(statement.id);
+  const animate = stance && !reducedMotion() && performance.now() - start < sayingTime(stance.reason);
   const face = avatar(speaker, { size: LECTERN_SIZE, mood: animate ? null : stance?.stance });
   const words = stance ? h("p", { "aria-live": "polite" }, animate ? "" : stance.reason) : null;
   const badge = stance ? stanceBadge(stance.stance, target) : null;
   if (animate) {
     face.classList.add("arriving");
     badge.classList.add("waiting");
-    sayLittleByLittle(words, stance.reason, () => {
+    sayLittleByLittle(words, stance.reason, start, () => {
       const withStance = avatar(speaker, { size: LECTERN_SIZE, mood: stance.stance });
       withStance.classList.add("arriving");
       face.replaceWith(withStance);
@@ -118,16 +121,17 @@ function speaking(view, { speaker, statement }) {
   return h("div", { class: "lectern-speaker" }, face, h("div", {}, h("strong", {}, speaker.name), words, badge));
 }
 
-// Statements already said at the lectern: a redraw shows them whole, without starting over.
-const alreadySaid = new Set();
+// When each statement started to be said at the lectern.
+const startedAt = new Map();
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sayingTime = (text) => Math.min(2600, 18 * text.length);
 
-/** Writes `text` into `element` a few characters at a time, then calls `done`. */
-function sayLittleByLittle(element, text, done) {
-  const duration = Math.min(2600, 18 * text.length);
-  const start = performance.now();
+/** Writes `text` into `element` a few characters at a time from `start`, then calls `done`. */
+function sayLittleByLittle(element, text, start, done) {
+  const duration = sayingTime(text);
+  const drawnAt = performance.now();
   const step = (now) => {
-    if (!element.isConnected && now - start > 50) return; // The room was drawn again.
+    if (!element.isConnected && now - drawnAt > 50) return; // The room was drawn again: it goes on there.
     const shown = Math.ceil((text.length * (now - start)) / duration);
     element.textContent = text.slice(0, shown);
     if (shown < text.length) requestAnimationFrame(step);

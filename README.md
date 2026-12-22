@@ -23,7 +23,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **La interfaz web, en el navegador:**
   - La primera vez se abre un proyecto de ejemplo inventado. Puedes crear proyectos y editar su contexto, prioridades, carpetas, ficheros que no se envían y paquetes de fichas.
   - En el proyecto, «¿Qué llevas a la asamblea?»: tipo de revisión, pregunta, orden del día, ponentes elegidos del catálogo, aviso de quórum, ficheros que se van a enviar (se pueden desmarcar), estimación de llamadas y opciones plegadas (rondas, pausa, tope y modo rápido).
-  - La sala, en directo: fases, orden del día, propuesta con las enmiendas incorporadas subrayadas, asientos en semicírculo, atril, mesa e intervenciones con su postura y sus citas comprobadas.
+  - La sala, en directo: fases, orden del día y propuesta, con las enmiendas incorporadas subrayadas y las pendientes en su sitio (tachado el texto que cambian). Asientos en semicírculo y atril, donde quien acaba de hablar se queda mientras el siguiente prepara su turno; una flecha señala a quién apoya, matiza o rebate. La secretaria se ilumina en la mesa al redactar, tu asiento cuando tienes la palabra, y al votar cada ponente levanta la mano y el centro muestra el resultado. Las intervenciones, plegadas por ronda, con su postura y sus citas comprobadas.
   - Entre rondas tienes la palabra: añadir un dato o una corrección, seguir o levantar la sesión. Si la revisión se detiene, se reanuda con un botón.
   - El acta: resultado primero, tu voto aparte, tu decisión con su motivo, corrección del borrador y aprobación. Se descarga en Markdown, y el registro completo en JSONL.
   - Modo claro y oscuro según el sistema, y versión para pantallas estrechas.

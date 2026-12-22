@@ -73,6 +73,7 @@ function proposalText(view, item, pending) {
     ...item.amended_texts.filter(Boolean).map((text) => ({ text, draw: () => h("ins", {}, text) })),
     ...pending.map((a) => ({
       text: a.old_text,
+      once: true, // An amendment changes one place: shown where its text first appears.
       draw: () => {
         const by = speakerOf(view, a.proposer_id).name;
         const why = a.reason ? `: ${a.reason}` : "";
@@ -101,6 +102,7 @@ function proposalText(view, item, pending) {
     }
     pieces.push(rest.slice(0, next.at), next.mark.draw());
     rest = rest.slice(next.at + next.mark.text.length);
+    if (next.mark.once) marks.splice(marks.indexOf(next.mark), 1);
   }
   return h("p", {}, pieces);
 }
