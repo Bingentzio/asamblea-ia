@@ -1,0 +1,74 @@
+// Below the room: every statement, grouped by round.
+import { avatar, evidenceLine, speakerOf, stanceBadge, voteLabel } from "../../components.js";
+import { h } from "../../dom.js";
+import { t } from "../../texts.js";
+
+export function statementsList(view) {
+  if (!view.statements.length) return null;
+  const rounds = [...new Set(view.statements.map((s) => s.round))];
+  return h(
+    "section",
+    { class: "statements" },
+    h("h2", {}, t("ui.room.statements")),
+    rounds.map((round) =>
+      h(
+        "div",
+        { class: "round" },
+        h("h3", {}, roundTitle(round)),
+        view.statements.filter((s) => s.round === round).map((s) => statementCard(view, s)),
+      ),
+    ),
+  );
+}
+
+const roundTitle = (round) => (round === 0 ? t("ui.room.phase_initial_reports") : t("ui.room.round", { n: round }));
+
+/** What one speaker said in one round, on each agenda item. */
+function statementCard(view, statement) {
+  const speaker = speakerOf(view, statement.profile_id);
+  return h(
+    "article",
+    { class: "statement", id: `statement-${statement.id}` },
+    avatar(speaker, { size: 46, mood: statement.stances[0]?.stance }),
+    h(
+      "div",
+      { class: "statement-body" },
+      h("header", {}, h("strong", {}, speaker.name), h("span", { class: "muted" }, roundTitle(statement.round))),
+      statement.stances.map((stance) => stanceBlock(view, statement, stance)),
+    ),
+  );
+}
+
+function stanceBlock(view, statement, stance) {
+  const item = view.items.find((i) => i.id === stance.agenda_item_id);
+  const target = stance.target ? speakerOf(view, stance.target).name : null;
+  return h(
+    "section",
+    { class: "stance" },
+    view.items.length > 1 && item ? h("div", { class: "muted small" }, t("ui.room.item_number", { n: item.position })) : null,
+    h("p", {}, stance.reason),
+    h("div", { class: "badges" }, stanceBadge(stance.stance, target), voteIn(view, statement, stance)),
+    stance.changed_position && stance.convinced_by
+      ? h("p", { class: "small" }, t("ui.room.changed_position", { by: stance.convinced_by }))
+      : null,
+    stance.amendment
+      ? h(
+          "p",
+          { class: "small amendment" },
+          t("ui.room.amendment", { old: stance.amendment.old_text, new: stance.amendment.new_text }),
+        )
+      : null,
+    stance.risks?.length ? h("ul", { class: "small risks" }, stance.risks.map((risk) => h("li", {}, risk))) : null,
+    stance.evidence.length ? h("ul", { class: "evidence-list" }, stance.evidence.map(evidenceLine)) : null,
+  );
+}
+
+/** Speakers vote in the last planned round, so the vote is shown with that statement. */
+function voteIn(view, statement, stance) {
+  if (statement.round !== view.rounds_planned) return null;
+  const vote = view.votes.find(
+    (v) =>
+      v.voter_kind === "speaker" && v.voter_id === statement.profile_id && v.agenda_item_id === stance.agenda_item_id,
+  );
+  return vote ? voteLabel(vote.vote) : null;
+}

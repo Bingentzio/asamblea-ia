@@ -15,7 +15,8 @@ from asamblea.config import Settings
 from asamblea.engine.bootstrap import initialise
 from asamblea.engine.db import connect
 from asamblea.engine.reviews import mark_abandoned
-from asamblea.web.jobs import EventBroker, ReviewJobs
+from asamblea.web.events import EventBroker
+from asamblea.web.jobs import ReviewJobs
 from asamblea.web.routes import catalog, projects, reviews
 from asamblea.web.security import local_only_middleware
 

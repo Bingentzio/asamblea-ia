@@ -11,35 +11,28 @@ from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 
 from asamblea.engine import minutes, profiles, reviews, tags
-from asamblea.engine.connections import get_connection
 from asamblea.engine.export import export_call_log
-from asamblea.engine.state import load_review
 from asamblea.texts import text
 from asamblea.web.deps import Db, Jobs, conflict, not_found
 from asamblea.web.jobs import ReviewBusy
-from asamblea.web.views import ReviewView, review_view
+from asamblea.web.views import ReviewView, load_view
 
 router = APIRouter(prefix="/api")
 
 KEEPALIVE_SECONDS = 15
 
 
-def _state(db, review_id: int):
+def _view(db, jobs, review_id: int) -> ReviewView:
     try:
-        return load_review(db, review_id)
+        return load_view(db, review_id, jobs.is_running(review_id))
     except LookupError:
         raise not_found() from None
 
 
-def _view(db, jobs, review_id: int) -> ReviewView:
-    state = _state(db, review_id)
-    kind = None
-    if state.connection_id is not None:
-        try:
-            kind = get_connection(db, state.connection_id).kind
-        except LookupError:
-            pass
-    return review_view(state, jobs.is_running(review_id), kind)
+def _require(db, review_id: int) -> None:
+    """404 if the review does not exist."""
+    if db.execute("SELECT 1 FROM review WHERE id = ?", (review_id,)).fetchone() is None:
+        raise not_found()
 
 
 # --- before convening ---------------------------------------------------------------
@@ -136,7 +129,7 @@ def _sse(event: dict) -> str:
 @router.post("/reviews/{review_id}/run")
 def run(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
     """Resume a review (after an interruption, for example). Does nothing if it is running."""
-    _state(db, review_id)
+    _require(db, review_id)
     jobs.start(review_id)
     return _view(db, jobs, review_id)
 
@@ -151,7 +144,7 @@ class FloorInput(BaseModel):
 
 def _person_action(db, jobs, review_id: int, action) -> ReviewView:
     """What the person does while the review is still: it cannot start in the meantime."""
-    _state(db, review_id)
+    _require(db, review_id)
     try:
         with jobs.idle(review_id):
             action()
@@ -273,7 +266,7 @@ def download_minutes(db: Db, review_id: int) -> PlainTextResponse:
 
 @router.get("/reviews/{review_id}/log.jsonl")
 def download_log(db: Db, review_id: int) -> PlainTextResponse:
-    _state(db, review_id)
+    _require(db, review_id)
     return PlainTextResponse(
         export_call_log(db, review_id),
         media_type="application/x-ndjson; charset=utf-8",

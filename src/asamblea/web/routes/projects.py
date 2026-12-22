@@ -97,21 +97,6 @@ def context_preview(
     )
 
 
-class ReviewSummary(BaseModel):
-    id: int
-    question: str
-    review_type: str
-    status: str
-    decision: str | None
-    created_at: str
-
-
 @router.get("/projects/{project_id}/reviews")
-def list_reviews(db: Db, project_id: int) -> list[ReviewSummary]:
-    rows = db.execute(
-        "SELECT r.id, r.question, r.review_type, r.status, r.created_at, m.decision"
-        " FROM review r LEFT JOIN minutes m ON m.review_id = r.id"
-        " WHERE r.project_id = ? ORDER BY r.id DESC",
-        (project_id,),
-    )
-    return [ReviewSummary(**dict(row)) for row in rows]
+def list_reviews(db: Db, project_id: int) -> list[reviews.ReviewSummary]:
+    return reviews.list_reviews(db, project_id)

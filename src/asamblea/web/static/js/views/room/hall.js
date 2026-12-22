@@ -1,0 +1,106 @@
+// The hall: seats in a semicircle, the lectern in the middle and the chairing
+// table at the front. Whoever speaks leaves an empty seat behind.
+import { avatar, speakerOf, stanceBadge } from "../../components.js";
+import { h } from "../../dom.js";
+import { icon } from "../../icons.js";
+import { t } from "../../texts.js";
+
+const SEAT_SIZE = 64;
+const LECTERN_SIZE = 96;
+
+/** current: the call in progress ("call_started"), or null. */
+export function hall(view, current) {
+  const lectern = whoIsAtTheLectern(view, current);
+  const seats = [...view.speakers, { id: "you", name: t("ui.room.you"), you: true }];
+  return h(
+    "section",
+    { class: "hall", "aria-label": t("ui.room.hall_label") },
+    h(
+      "ul",
+      { class: "seats" },
+      seats.map((seat, index) => seatFor(view, seat, index, seats.length, lectern)),
+    ),
+    // Once the session is over nobody is at the lectern, and it is not drawn.
+    lectern || !view.statements.length ? h("div", { class: "lectern" }, lecternContent(view, lectern)) : null,
+    h(
+      "div",
+      { class: "table" },
+      h("span", {}, h("strong", {}, t("ui.room.moderator")), h("small", {}, t("ui.room.gives_floor"))),
+      h("span", {}, h("strong", {}, t("ui.room.secretary")), h("small", {}, t("ui.room.takes_minutes"))),
+    ),
+  );
+}
+
+/**
+ * - A speaker preparing a statement (a call in progress), or the secretary writing.
+ * - Between turns, the last one who spoke.
+ * - Nobody once the review has stopped: everyone sits down.
+ */
+function whoIsAtTheLectern(view, current) {
+  if (current?.profile_id) return { speaker: speakerOf(view, current.profile_id), preparing: true };
+  if (current) return { secretary: true };
+  if (!view.is_running) return null;
+  const last = view.statements.at(-1);
+  return last ? { speaker: speakerOf(view, last.profile_id), statement: last } : null;
+}
+
+function seatFor(view, seat, index, count, lectern) {
+  // From left to right along a semicircle; positions in % of the hall.
+  const angle = Math.PI - (Math.PI * (index + 0.5)) / count;
+  const position = `--x:${50 + 44 * Math.cos(angle)}%;--y:${74 - 58 * Math.sin(angle)}%`;
+
+  if (seat.you) {
+    return h(
+      "li",
+      { class: "seat you", style: position },
+      h("span", { class: "avatar you", style: `--size:${SEAT_SIZE}px` }, t("ui.room.you")),
+      h("span", { class: "seat-name" }, t("ui.room.your_seat")),
+    );
+  }
+  const away = lectern?.speaker?.id === seat.id;
+  const mood = lastStanceOf(view, seat.id);
+  return h(
+    "li",
+    { class: `seat${away ? " empty" : ""}`, style: position },
+    away
+      ? h("span", { class: "avatar ghost", style: `--size:${SEAT_SIZE}px`, "aria-hidden": "true" })
+      : avatar(seat, { size: SEAT_SIZE, mood }),
+    h("span", { class: "seat-name" }, away ? `${seat.name}, ${t("ui.room.at_lectern")}` : seat.name),
+    mood ? h("span", { class: `seat-mood stance-${mood}` }, icon(mood, 13), t(`stances.${mood}`)) : null,
+  );
+}
+
+/** Supports, qualifies or rebuts, in the speaker's last statement (first agenda item). */
+function lastStanceOf(view, profileId) {
+  const said = view.statements.filter((s) => s.profile_id === profileId);
+  return said.at(-1)?.stances[0]?.stance ?? null;
+}
+
+function lecternContent(view, lectern) {
+  if (!lectern) return h("p", { class: "muted" }, t("ui.room.nobody_yet"));
+  if (lectern.secretary) return h("p", { class: "pulse" }, t("ui.room.secretary_writing"));
+
+  const { speaker, statement, preparing } = lectern;
+  if (preparing) {
+    return h(
+      "div",
+      { class: "lectern-speaker" },
+      avatar(speaker, { size: LECTERN_SIZE }),
+      h("p", { class: "pulse" }, t("ui.room.preparing", { name: speaker.name })),
+    );
+  }
+  const stance = statement.stances[0];
+  const target = stance?.target ? speakerOf(view, stance.target).name : null;
+  return h(
+    "div",
+    { class: "lectern-speaker" },
+    avatar(speaker, { size: LECTERN_SIZE, mood: stance?.stance }),
+    h(
+      "div",
+      {},
+      h("strong", {}, speaker.name),
+      stance ? h("p", {}, stance.reason) : null,
+      stance ? stanceBadge(stance.stance, target) : null,
+    ),
+  );
+}

@@ -1,0 +1,137 @@
+// The minutes: the result first. Beside it, the person votes, decides and approves.
+import { api } from "../../api.js";
+import { errorBox } from "../../components.js";
+import { h } from "../../dom.js";
+import { setCurrentProject } from "../../main.js";
+import { createScreen } from "../../screen.js";
+import { t } from "../../texts.js";
+import { minutesDocument } from "./document.js";
+import { decisionCard, yourVoteCard } from "./your-say.js";
+
+export function showMinutes(main, reviewId) {
+  const screen = createScreen(main);
+  const base = `/api/reviews/${reviewId}`;
+  const state = {
+    view: null,
+    minutes: null,
+    error: null,
+    actionError: null,
+    // What the person is typing, kept apart so redraws never lose it:
+    draft: null, // The corrected Markdown, while correcting.
+    decision: { value: null, reason: null }, // Until saved.
+    voteReasons: {}, // agenda item id -> reason for the person's vote.
+  };
+
+  // What the pieces of the screen may read and do.
+  const ctx = {
+    state,
+    redraw: render,
+    act,
+    async vote(itemId, value) {
+      await attempt(async () => {
+        state.view = await api.post(`${base}/vote`, {
+          agenda_item_id: itemId,
+          vote: value,
+          reason: state.voteReasons[itemId] ?? "",
+        });
+        state.minutes = await api.get(`${base}/minutes`); // The minutes show the vote too.
+      });
+    },
+    async approve() {
+      if (!confirm(t("ui.minutes.approve_confirm"))) return;
+      const { value, reason } = state.decision;
+      if (await act("post", "decision", { decision: value, reason })) await act("post", "approve");
+      await attempt(async () => {
+        state.view = await api.get(base);
+      });
+    },
+  };
+
+  load();
+  return () => screen.close();
+
+  async function load() {
+    try {
+      state.view = await api.get(base);
+      setCurrentProject(state.view.project_id);
+      state.minutes = await api.get(`${base}/minutes`);
+      state.error = null;
+    } catch (error) {
+      state.error = error;
+    }
+    render();
+  }
+
+  /** An action that returns the minutes (edit, decide, approve). True if it worked. */
+  function act(method, path, body) {
+    return attempt(async () => {
+      state.minutes = await api[method](`${base}/${path}`, body);
+    });
+  }
+
+  async function attempt(action) {
+    state.actionError = null;
+    try {
+      await action();
+    } catch (error) {
+      state.actionError = error;
+    }
+    render();
+    return !state.actionError;
+  }
+
+  function render() {
+    const { minutes } = state;
+    if (!minutes) {
+      // 404: the secretary has not finished yet.
+      if (state.error?.status === 404) screen.draw(notReady(reviewId));
+      else screen.drawWaiting(state.error, load);
+      return;
+    }
+    const approved = minutes.status === "approved";
+    screen.draw(
+      header(reviewId, approved),
+      state.actionError ? errorBox(state.actionError) : null,
+      h(
+        "div",
+        { class: "columns" },
+        minutesDocument(ctx, approved),
+        h("aside", { class: "side" }, yourVoteCard(ctx, approved), decisionCard(ctx, approved)),
+      ),
+    );
+  }
+}
+
+function header(reviewId, approved) {
+  const link = (href, label, download = false) => h("a", { href, class: "button secondary", download }, label);
+  return h(
+    "header",
+    { class: "page-header" },
+    h(
+      "div",
+      { class: "badges" },
+      h("span", { class: "strong" }, t("ui.minutes.title")),
+      h(
+        "span",
+        { class: `badge ${approved ? "outcome-agreement" : "draft"}` },
+        approved ? t("minutes.status_approved") : t("minutes.status_draft"),
+      ),
+    ),
+    h(
+      "div",
+      { class: "actions" },
+      link(`#/revision/${reviewId}`, t("ui.minutes.back_to_room")),
+      link(`/api/reviews/${reviewId}/minutes.md`, t("ui.minutes.download"), true),
+      link(`/api/reviews/${reviewId}/log.jsonl`, t("ui.minutes.download_log"), true),
+    ),
+  );
+}
+
+function notReady(reviewId) {
+  return h(
+    "div",
+    { class: "notice" },
+    h("span", {}, t("ui.minutes.not_ready")),
+    h("a", { href: `#/revision/${reviewId}` }, t("ui.minutes.back_to_room")),
+  );
+}

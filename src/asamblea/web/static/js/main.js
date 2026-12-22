@@ -8,9 +8,9 @@ import { errorBox } from "./components.js";
 import { mount } from "./dom.js";
 import { loadTexts, t } from "./texts.js";
 import { renderMenu } from "./views/menu.js";
-import { showMinutes } from "./views/minutes.js";
-import { showProject } from "./views/project.js";
-import { showRoom } from "./views/room.js";
+import { showMinutes } from "./views/minutes/index.js";
+import { showProject } from "./views/project/index.js";
+import { showRoom } from "./views/room/index.js";
 
 export const app = {
   workspace: null,

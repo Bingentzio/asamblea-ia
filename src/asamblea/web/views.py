@@ -5,11 +5,13 @@ File contents stay on the server: the interface only needs their names.
 
 from __future__ import annotations
 
+import sqlite3
 from typing import Literal
 
 from pydantic import BaseModel
 
 from asamblea.engine import moderator
+from asamblea.engine.connections import get_connection
 from asamblea.engine.reviews import estimate_calls
 from asamblea.engine.state import (
     AgendaItem,
@@ -18,6 +20,7 @@ from asamblea.engine.state import (
     ReviewState,
     StatementRecord,
     VoteRecord,
+    load_review,
 )
 
 Phase = Literal["initial_reports", "proposal", "rounds", "minutes", "done"]
@@ -80,6 +83,18 @@ def phase_of(state: ReviewState) -> tuple[Phase, int | None]:
     if state.adjourned or done >= state.rounds_planned:
         return "minutes", None
     return "rounds", done + 1
+
+
+def load_view(conn: sqlite3.Connection, review_id: int, is_running: bool) -> ReviewView:
+    """Everything the page draws for a review. Raises LookupError if it does not exist."""
+    state = load_review(conn, review_id)
+    kind = None
+    if state.connection_id is not None:
+        try:
+            kind = get_connection(conn, state.connection_id).kind
+        except LookupError:
+            pass  # Removed connection: the page just does not mark it as demo.
+    return review_view(state, is_running, kind)
 
 
 def review_view(state: ReviewState, is_running: bool, connection_kind: str | None = None) -> ReviewView:

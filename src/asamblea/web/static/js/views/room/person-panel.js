@@ -1,0 +1,136 @@
+// What the person sees and can do, depending on the state of the review:
+// - running: a "live" notice;
+// - waiting for the person between rounds: take the floor, continue or adjourn;
+// - stopped before the end: why, and resume or adjourn;
+// - finished: a button to the minutes.
+import { h } from "../../dom.js";
+import { t } from "../../texts.js";
+
+const FINISHED = ["minutes_draft", "approved"];
+// Not running, not finished and not waiting: it stopped (or the app closed under it).
+const STOPPED = ["interrupted", "running", "convened"];
+
+/**
+ * act(path, body): sends the person's action and resolves to true if it worked.
+ * floor: { text, kind }, what the person is typing; kept outside so redraws keep it.
+ */
+export function personPanel(view, { act, floor, redraw }) {
+  if (view.is_running) return liveNotice(view);
+  if (FINISHED.includes(view.status)) return toTheMinutes(view);
+  if (view.status === "awaiting_person") return takeTheFloor(view, { act, floor, redraw });
+  if (STOPPED.includes(view.status)) return stoppedNotice(view, act);
+  return null;
+}
+
+function liveNotice(view) {
+  return h(
+    "div",
+    { class: "notice live" },
+    h("span", { class: "dot", "aria-hidden": "true" }),
+    h(
+      "span",
+      {},
+      t("ui.room.live"),
+      " · ",
+      t("ui.room.calls", { made: view.calls_made, estimated: view.estimated_calls }),
+    ),
+  );
+}
+
+function toTheMinutes(view) {
+  return h(
+    "div",
+    { class: "notice" },
+    h("a", { href: `#/revision/${view.id}/acta`, class: "button primary big" }, t("ui.room.see_minutes")),
+  );
+}
+
+function stoppedNotice(view, act) {
+  const byLimit = view.stop_reason === "call_limit";
+  const title = view.status === "interrupted" ? t("ui.room.interrupted") : t("ui.room.not_running");
+  const resume = byLimit
+    ? button("primary", t("ui.room.remove_limit"), async () => {
+        if (await act("call-limit", { max_calls: null })) act("run");
+      })
+    : button("primary", t("ui.room.resume"), () => act("run"));
+  return h(
+    "div",
+    { class: "notice error", role: "alert" },
+    h("div", {}, h("strong", {}, title), " ", stopReason(view.stop_reason)),
+    h("div", { class: "actions" }, button("secondary", t("ui.room.adjourn"), () => act("adjourn")), resume),
+  );
+}
+
+function stopReason(reason) {
+  if (!reason) return null;
+  if (reason === "call_limit") return t("ui.room.reason_call_limit");
+  if (reason === "server_stopped") return t("ui.room.reason_server_stopped");
+  return t("ui.room.reason_error", { detail: reason });
+}
+
+function takeTheFloor(view, { act, floor, redraw }) {
+  const roundDone = view.rounds_allowed;
+  const text = h("textarea", {
+    rows: 3,
+    value: floor.text,
+    "aria-label": t("ui.room.floor_label"),
+    onInput: (event) => {
+      floor.text = event.target.value;
+    },
+  });
+  const kindChip = (kind) =>
+    h(
+      "button",
+      {
+        type: "button",
+        class: "chip",
+        role: "radio",
+        "aria-checked": String(floor.kind === kind),
+        "aria-pressed": String(floor.kind === kind),
+        onClick: () => {
+          floor.kind = kind;
+          redraw();
+        },
+      },
+      t(`ui.room.floor_${kind}`),
+    );
+
+  return h(
+    "section",
+    { class: "card person" },
+    h("h2", {}, t("ui.room.awaiting_title", { n: roundDone })),
+    yourNotes(view),
+    h("label", { class: "field" }, h("span", {}, t("ui.room.floor_label")), text),
+    h("div", { class: "chips", role: "radiogroup" }, kindChip("information"), kindChip("correction")),
+    h(
+      "div",
+      { class: "actions" },
+      button("secondary", t("ui.room.floor_send"), async () => {
+        if (!floor.text.trim()) return;
+        if (await act("floor", { text: floor.text.trim(), kind: floor.kind })) {
+          floor.text = "";
+          redraw();
+        }
+      }),
+      button("secondary", t("ui.room.adjourn"), () => {
+        if (confirm(t("ui.room.adjourn_confirm"))) act("adjourn");
+      }),
+      button("primary", t("ui.room.continue", { n: roundDone + 1 }), () => act("continue")),
+    ),
+  );
+}
+
+function yourNotes(view) {
+  if (!view.notes.length) return null;
+  return h(
+    "ul",
+    { class: "notes" },
+    view.notes.map((note) =>
+      h("li", {}, h("strong", {}, t("ui.room.your_note", { n: note.after_round })), " ", note.text),
+    ),
+  );
+}
+
+function button(kind, label, onClick) {
+  return h("button", { type: "button", class: kind, onClick }, label);
+}

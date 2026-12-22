@@ -85,10 +85,13 @@ La web (`src/asamblea/web/`) solo llama al motor:
 |---|---|
 | `app.py` | Junta las rutas, los trabajos en segundo plano y la página |
 | `routes/` | La API: catálogo, proyectos y revisiones |
-| `jobs.py` | Ejecuta cada revisión en segundo plano y avisa a la página en directo (SSE) |
+| `jobs.py` | Ejecuta cada revisión en segundo plano, una sola vez a la vez |
+| `events.py` | Pasa lo que ocurre en la revisión a las páginas que la siguen en directo (SSE) |
 | `views.py` | Lo que la página necesita para dibujar una revisión |
 | `security.py` | Solo atiende en este equipo y exige una cabecera propia en lo que cambia datos |
-| `static/` | La página: HTML, CSS y JavaScript sin compilar. El texto de los modelos se muestra siempre como texto |
+| `static/` | La página: HTML, CSS y JavaScript sin compilar |
+
+En `static/js/`, cada pantalla es una carpeta con una pieza por parte de la pantalla: `views/project/` (convocar), `views/room/` (la sala: fases, orden del día, asientos y atril, tu turno, intervenciones) y `views/minutes/` (el acta). `dom.js` construye la página sin `innerHTML`, así que el texto de los modelos se muestra siempre como texto, y `screen.js` hace que una pantalla deje de dibujarse cuando sales de ella.
 
 Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de serie en `src/asamblea/profiles/`.
 

@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from asamblea.web.jobs import EventBroker
+from asamblea.web.events import EventBroker
 from asamblea.web.routes.reviews import _sse
 
 WRITE = {"X-Asamblea": "1"}
@@ -394,9 +394,12 @@ def test_publishing_after_the_loop_closed_never_raises():
     broker.publish({"type": "statement_added", "review_id": 1})
 
 
-def test_person_action_waits_for_no_job(client, sample):
-    # While the review is held still, it cannot start, and an action on a running one is refused.
-    from asamblea.web.jobs import ReviewBusy
+def test_person_action_waits_for_no_job(client, sample, monkeypatch):
+    # While the review runs, the person's actions are refused.
+    import threading
+
+    from asamblea.engine.state import load_review
+    from asamblea.web import jobs as jobs_module
 
     _, project = sample
     review_id = convene(client, project, rounds=2, pause_between_rounds=True).json()["id"]
@@ -404,10 +407,19 @@ def test_person_action_waits_for_no_job(client, sample):
     run_to_stop(client, review_id)
     with jobs.idle(review_id):
         assert not jobs.is_running(review_id)
-    jobs._threads[review_id] = object()  # Pretend it is running.
+
+    release = threading.Event()
+
+    def held_run(runner, review_id):
+        release.wait(10)
+        return load_review(runner.conn, review_id)
+
+    monkeypatch.setattr(jobs_module.ReviewRunner, "run", held_run)
+    jobs.start(review_id)
     try:
-        with pytest.raises(ReviewBusy), jobs.idle(review_id):
+        with pytest.raises(jobs_module.ReviewBusy), jobs.idle(review_id):
             pass
         assert client.post(f"/api/reviews/{review_id}/continue", headers=WRITE).status_code == 409
     finally:
-        jobs._threads.pop(review_id)
+        release.set()
+        jobs.wait(review_id, timeout=10)

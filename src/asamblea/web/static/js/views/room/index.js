@@ -1,0 +1,118 @@
+// The room: the live debate.
+//
+// The server sends an event each time something happens (someone takes the
+// lectern, a statement is saved, a round ends...). The page then reloads the
+// review and draws it again. Model text is always shown as plain text.
+import { api } from "../../api.js";
+import { errorBox } from "../../components.js";
+import { h } from "../../dom.js";
+import { setCurrentProject } from "../../main.js";
+import { createScreen } from "../../screen.js";
+import { t } from "../../texts.js";
+import { agendaAndProposal } from "./agenda.js";
+import { hall } from "./hall.js";
+import { personPanel } from "./person-panel.js";
+import { phases } from "./phases.js";
+import { statementsList } from "./statements.js";
+
+// Events after which the page reloads the review. "call_started" only moves
+// someone to the lectern, so it is drawn without reloading.
+const RELOAD_ON = [
+  "connected",
+  "statement_added",
+  "proposal_ready",
+  "round_finished",
+  "awaiting_person",
+  "interrupted",
+  "minutes_ready",
+  "stopped",
+];
+
+export function showRoom(main, reviewId) {
+  const screen = createScreen(main);
+  const state = {
+    view: null,
+    project: null,
+    current: null, // The call in progress, from "call_started": who is preparing to speak.
+    error: null,
+    actionError: null,
+    floor: { text: "", kind: "information" }, // What the person is typing between rounds.
+  };
+
+  const events = new EventSource(`/api/reviews/${reviewId}/events`);
+  events.addEventListener("call_started", (event) => {
+    state.current = JSON.parse(event.data);
+    render();
+  });
+  let reloadTimer = null;
+  for (const type of RELOAD_ON) {
+    events.addEventListener(type, () => {
+      if (type === "stopped") state.current = null;
+      // Several events often come together: reload once for all of them.
+      clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(reload, 120);
+    });
+  }
+
+  reload();
+  return () => {
+    screen.close();
+    events.close();
+    clearTimeout(reloadTimer);
+  };
+
+  async function reload() {
+    try {
+      state.view = await api.get(`/api/reviews/${reviewId}`);
+      if (state.project?.id !== state.view.project_id) {
+        state.project = await api.get(`/api/projects/${state.view.project_id}`);
+        setCurrentProject(state.project.id);
+      }
+      if (!state.view.is_running) state.current = null;
+      state.error = null;
+    } catch (error) {
+      state.error = error;
+    }
+    render();
+  }
+
+  /** Something the person does (take the floor, continue...). True if it worked. */
+  async function act(path, body) {
+    state.actionError = null;
+    try {
+      state.view = await api.post(`/api/reviews/${reviewId}/${path}`, body);
+    } catch (error) {
+      state.actionError = error;
+    }
+    render();
+    return !state.actionError;
+  }
+
+  function render() {
+    const { view, project } = state;
+    if (!view) {
+      screen.drawWaiting(state.error, reload);
+      return;
+    }
+    screen.draw(
+      h(
+        "header",
+        { class: "page-header" },
+        h(
+          "div",
+          {},
+          h("div", { class: "muted" }, t("ui.room.of_project", { name: project?.name ?? "" })),
+          h("h1", {}, view.question),
+        ),
+        view.connection_kind === "demo" ? h("span", { class: "badge demo" }, t("ui.common.demo_badge")) : null,
+      ),
+      phases(view),
+      state.error ? errorBox(state.error, reload) : null,
+      state.actionError ? errorBox(state.actionError) : null,
+      personPanel(view, { act, floor: state.floor, redraw: render }),
+      agendaAndProposal(view),
+      hall(view, state.current),
+      statementsList(view),
+    );
+  }
+}

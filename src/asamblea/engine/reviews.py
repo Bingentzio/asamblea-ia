@@ -293,21 +293,49 @@ def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | 
         )
 
 
+# --- reviews that stopped without saying so ---------------------------------------------
+
 SERVER_STOPPED = "server_stopped"
 
 
-def mark_abandoned(conn: sqlite3.Connection) -> list[int]:
-    """Reviews left running when the app closed: mark them as stopped so they can be resumed.
-
-    Call it once at startup, before anything runs. Resuming never repeats finished work.
-    """
+def mark_interrupted(conn: sqlite3.Connection, review_ids: Iterable[int], reason: str) -> None:
+    """Mark reviews as interrupted if they still say they are running. Resuming them
+    never repeats finished work."""
     with transaction(conn):
-        ids = [
-            r["id"]
-            for r in conn.execute("SELECT id FROM review WHERE status IN ('convened', 'running')")
-        ]
         conn.executemany(
-            "UPDATE review SET status = 'interrupted', stop_reason = ?, updated_at = ? WHERE id = ?",
-            [(SERVER_STOPPED, utc_now(), review_id) for review_id in ids],
+            "UPDATE review SET status = 'interrupted', stop_reason = ?, updated_at = ?"
+            " WHERE id = ? AND status IN ('convened', 'running')",
+            [(reason, utc_now(), review_id) for review_id in review_ids],
         )
+
+
+def mark_abandoned(conn: sqlite3.Connection) -> list[int]:
+    """Reviews left running when the app closed. Call it once at startup, before anything runs."""
+    ids = [
+        r["id"] for r in conn.execute("SELECT id FROM review WHERE status IN ('convened', 'running')")
+    ]
+    mark_interrupted(conn, ids, SERVER_STOPPED)
     return ids
+
+
+# --- listing ---------------------------------------------------------------------------------
+
+
+class ReviewSummary(BaseModel):
+    id: int
+    question: str
+    review_type: str
+    status: str
+    decision: str | None
+    created_at: str
+
+
+def list_reviews(conn: sqlite3.Connection, project_id: int) -> list[ReviewSummary]:
+    """The project's reviews, newest first, with the decision of their minutes."""
+    rows = conn.execute(
+        "SELECT r.id, r.question, r.review_type, r.status, r.created_at, m.decision"
+        " FROM review r LEFT JOIN minutes m ON m.review_id = r.id"
+        " WHERE r.project_id = ? ORDER BY r.id DESC",
+        (project_id,),
+    )
+    return [ReviewSummary(**dict(row)) for row in rows]

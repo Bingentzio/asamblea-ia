@@ -1,0 +1,83 @@
+// Folded advanced options of the convene form, with sensible values by default.
+import { h } from "../../dom.js";
+import { t } from "../../texts.js";
+
+const ROUND_CHOICES = [1, 2, 3, 4];
+const QUICK_MODE = { speakers: 3, rounds: 1 };
+
+/** Folded advanced options: rounds, pause between rounds, call cap and quick mode. */
+export function options({ state, form, redraw, changed }) {
+  const limit = Number.parseInt(form.max_calls, 10);
+  const summary = t("ui.project.options_summary", {
+    rounds: form.rounds,
+    limit: limit > 0 ? t("ui.project.limit_summary", { count: limit }) : t("ui.project.no_limit_summary"),
+  });
+
+  const rounds = h(
+    "select",
+    {
+      onChange: (event) => {
+        form.rounds = Number(event.target.value);
+        changed();
+      },
+    },
+    ROUND_CHOICES.map((n) => h("option", { value: n, selected: n === form.rounds }, String(n))),
+  );
+  const pause = h("input", {
+    type: "checkbox",
+    checked: form.pause_between_rounds,
+    onChange: (event) => {
+      form.pause_between_rounds = event.target.checked;
+    },
+  });
+  const maxCalls = h("input", {
+    type: "number",
+    min: 1,
+    value: form.max_calls,
+    inputmode: "numeric",
+    onChange: (event) => {
+      form.max_calls = event.target.value;
+      redraw();
+    },
+  });
+  const quickMode = h(
+    "button",
+    {
+      type: "button",
+      class: "secondary",
+      onClick: () => {
+        form.rounds = QUICK_MODE.rounds;
+        state.speakersTouched = true;
+        form.speaker_ids = form.speaker_ids.slice(0, QUICK_MODE.speakers);
+        changed();
+      },
+    },
+    t("ui.project.quick_mode"),
+  );
+
+  return h(
+    "details",
+    {
+      class: "options",
+      open: state.optionsOpen,
+      onToggle: (event) => {
+        state.optionsOpen = event.target.open; // So a redraw does not fold it again.
+      },
+    },
+    h("summary", {}, summary),
+    h(
+      "div",
+      { class: "options-body" },
+      h("label", { class: "field inline" }, h("span", {}, t("ui.project.rounds")), rounds),
+      h("label", { class: "check" }, pause, t("ui.project.pause")),
+      h(
+        "label",
+        { class: "field inline" },
+        h("span", {}, t("ui.project.max_calls")),
+        maxCalls,
+        h("small", { class: "muted" }, t("ui.project.max_calls_hint")),
+      ),
+      quickMode,
+    ),
+  );
+}
