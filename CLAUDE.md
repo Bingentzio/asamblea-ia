@@ -283,7 +283,7 @@ Indicar que el acuerdo es entre agentes y no mide quién tiene razón.
 6. API de Claude y OpenAI, pantalla de conexiones, espacios y tope en dinero.
 7. Libro de actas con tareas, continuar una revisión, preguntas previas, ruegos y preguntas, asistentes, equipos, listas, plantillas, búsqueda y copia de seguridad.
 8. Gráficos, caras y pulido visual.
-9. README definitivo, licencia, flujo de GitHub Actions y proyecto de ejemplo inventado.
+9. README definitivo, licencia, flujo de GitHub Actions, proyecto de ejemplo inventado y arranque cómodo: instalar con `pipx` (el comando `asamblea` en cualquier terminal, sin activar el entorno), abrir la app en el navegador al arrancar (con opción para no hacerlo) y acceso directo en el escritorio para Linux, Windows y macOS.
 
 Hasta la fase 5, los documentos se dejan en una carpeta del proyecto y se leen igual que el código.
 
@@ -293,7 +293,7 @@ Hacer un commit al terminar cada fase y enseñar el resultado antes de seguir.
 
 ## Fuera de la primera versión
 
-Ramas "¿Y si...?" (dejar el modelo de datos preparado), grafo de conocimiento del proyecto (módulos, dependencias, riesgos), embeddings, aviso cuando una conclusión queda anticuada porque cambió el código o un documento, participar como uno más en el debate, repetir y comparar revisiones, estadísticas de aciertos, marcar qué aportaciones fueron útiles, crear issues, revisar un pull request, buscar en internet, uso en equipo con usuarios y PostgreSQL.
+Ramas "¿Y si...?" (dejar el modelo de datos preparado), grafo de conocimiento del proyecto (módulos, dependencias, riesgos), embeddings, aviso cuando una conclusión queda anticuada porque cambió el código o un documento, participar como uno más en el debate, repetir y comparar revisiones, estadísticas de aciertos, marcar qué aportaciones fueron útiles, crear issues, revisar un pull request, buscar en internet, uso en equipo con usuarios, PostgreSQL y abrir la app en una ventana propia con pywebview (no Electron, que pesa demasiado).
 
 ## Cómo saber si merece la pena
 
