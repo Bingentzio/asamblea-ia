@@ -13,7 +13,8 @@ const CATEGORIES = ["development", "tech_leadership", "product", "risk", "busine
 const STUBBORNNESS = ["low", "medium", "high"];
 const MODELS = ["", "opus", "sonnet", "haiku"];
 const FACE_STYLES = ["", "feminine", "masculine"];
-const READS = ["code", "structure", "question"];
+// Kinds of material a profile can read; "all" includes every other.
+const MATERIALS = ["all", "docs", "frontend", "backend", "tests", "config", "structure"];
 
 const lines = (text) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 
@@ -78,8 +79,9 @@ export function showParticipants(main) {
       stubbornness: p?.stubbornness ?? "medium",
       sources: (p?.sources ?? []).join("\n"),
       model: p?.model ?? "",
-      reads: p?.reads ?? "code",
+      reads: [...(p?.reads ?? ["all"])],
       web: p?.web ?? false,
+      web_focus: p?.web_focus ?? "",
       face_seed: p?.face_seed ?? `face-${Math.random().toString(36).slice(2, 10)}`,
       face_style: p?.face_style ?? "",
       pack: p?.pack ?? null,
@@ -252,6 +254,7 @@ export function showParticipants(main) {
         "dl",
         { class: "profile-fields" },
         field(t("ui.participants.fields.reads"), readsLabel(p)),
+        p.web && p.web_focus ? field(t("ui.participants.fields.web_focus"), p.web_focus) : null,
         field(t("ui.participants.fields.kind"), kind),
         field(t("ui.participants.fields.concerns"), p.concerns),
         list(t("ui.participants.fields.review_focus"), p.review_focus),
@@ -323,6 +326,61 @@ export function showParticipants(main) {
     );
   }
 
+  /** What the profile reads: several kinds can be ticked; none means only the question. */
+  function materials() {
+    const toggle = (kind, on) => {
+      const chosen = new Set(state.form.reads);
+      if (on) chosen.add(kind);
+      else chosen.delete(kind);
+      state.form.reads = MATERIALS.filter((m) => chosen.has(m));
+      render();
+    };
+    const all = state.form.reads.includes("all");
+    return h(
+      "fieldset",
+      { class: "form-field materials" },
+      h("legend", { class: "label" }, t("ui.participants.fields.reads")),
+      h(
+        "div",
+        { class: "material-options" },
+        MATERIALS.map((kind) =>
+          h(
+            "label",
+            { class: "form-check" },
+            h("input", {
+              type: "checkbox",
+              checked: state.form.reads.includes(kind),
+              disabled: all && kind !== "all",
+              onChange: (event) => toggle(kind, event.target.checked),
+            }),
+            h("span", {}, t(`reads.${kind}`)),
+          ),
+        ),
+      ),
+      h("small", { class: "muted" }, t("ui.participants.fields.reads_hint")),
+    );
+  }
+
+  /** Whether it searches the internet and, if so, what for. */
+  function webFields() {
+    return [
+      h(
+        "label",
+        { class: "form-check" },
+        h("input", {
+          type: "checkbox",
+          checked: state.form.web,
+          onChange: (event) => {
+            state.form.web = event.target.checked;
+            render();
+          },
+        }),
+        h("span", {}, t("ui.participants.fields.web")),
+      ),
+      state.form.web ? input("web_focus", t("ui.participants.fields.web_focus"), { area: 2, hint: t("ui.participants.fields.web_focus_hint") }) : null,
+    ];
+  }
+
   function faceRow() {
     return h(
       "div",
@@ -381,13 +439,8 @@ export function showParticipants(main) {
       select("stubbornness", t(`${f}.stubbornness`), STUBBORNNESS, (s) => t(`stubbornness.${s}`)),
       input("sources", t(`${f}.sources`), { area: 2, hint: t(`${f}.one_per_line`) }),
       select("model", t(`${f}.model`), MODELS, modelName),
-      select("reads", t(`${f}.reads`), READS, (r) => t(`reads.${r}`), t(`${f}.reads_hint`)),
-      h(
-        "label",
-        { class: "form-check" },
-        h("input", { type: "checkbox", checked: state.form.web, onChange: (event) => (state.form.web = event.target.checked) }),
-        h("span", {}, t(`${f}.web`)),
-      ),
+      materials(),
+      webFields(),
       formButtons(),
     );
   }

@@ -13,4 +13,4 @@ experience: Protección de datos en productos con usuarios reales.
 stubbornness: high
 model: sonnet
 face_style: feminine
-reads: code
+reads: [backend, docs]

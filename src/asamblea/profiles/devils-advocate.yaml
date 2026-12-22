@@ -12,5 +12,6 @@ experience: Su papel es llevar la contraria con argumentos.
 stubbornness: high
 model: opus
 face_style: masculine
-reads: structure
+reads: [structure, docs]
 web: true
+web_focus: "casos en los que una decisión parecida salió mal, y por qué"

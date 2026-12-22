@@ -137,6 +137,8 @@ _INSTRUCTIONS = 1_200   # system prompt, convocation, role and what is asked
 _STATEMENT = 400        # one statement, as the others read it in the debate
 _ANSWER = 3_500         # what the model writes in each call, its reasoning included
 _FRAGMENTS = FRAGMENTS_BUDGET // CHARS_PER_TOKEN  # most cited fragments a round sends
+# What a speaker who searches the internet reads in results and pages (case 2: about 35 000).
+_SEARCH = 30_000
 # What a connection adds to every call by itself (Claude Code: its tools and rules).
 PROVIDER_OVERHEAD = {"claude_code": 3_500}
 # Calls allowed above the estimate before a review stops by itself. An answer
@@ -150,22 +152,24 @@ def estimate_tokens(
     review_type: str,
     context_chars: int,
     connection_kind: str = "demo",
-    deep_readers: int | None = None,
+    read_chars: list[int] | None = None,
+    searchers: int = 0,
 ) -> int:
     """Approximate tokens of a whole review, read and written.
 
-    The code goes whole in the initial report of each of the ``deep_readers``
-    (by default, every speaker); each round sends the debate so far, and to
-    them at most ``_FRAGMENTS`` of cited fragments. The others read far less.
+    ``read_chars`` says how much of the material each speaker reads (by default,
+    all of it): it goes whole in their initial report, and each round sends them
+    the debate so far and at most ``_FRAGMENTS`` of cited fragments. Each speaker
+    who searches the internet reads about ``_SEARCH`` more in its report.
     """
-    code = context_chars // CHARS_PER_TOKEN
-    deep = speakers if deep_readers is None else deep_readers
-    share = deep / speakers if speakers else 0
-    total = speakers * _INSTRUCTIONS + deep * code
+    reads = read_chars if read_chars is not None else [context_chars] * speakers
+    code = [chars // CHARS_PER_TOKEN for chars in reads]
+    total = speakers * _INSTRUCTIONS + sum(code) + searchers * _SEARCH
     if needs_proposal_call(review_type):
         total += _INSTRUCTIONS + speakers * _STATEMENT
+    fragments = sum(min(c, _FRAGMENTS) for c in code) / speakers if speakers else 0
     for spoken in range(speakers, speakers * (rounds + 1)):
-        total += _INSTRUCTIONS + round(share * min(code, _FRAGMENTS)) + spoken * _STATEMENT
+        total += _INSTRUCTIONS + round(fragments) + spoken * _STATEMENT
     total += _INSTRUCTIONS + speakers * (rounds + 1) * _STATEMENT
     per_call = _ANSWER + PROVIDER_OVERHEAD.get(connection_kind, 0)
     return total + estimate_calls(speakers, rounds, review_type) * per_call

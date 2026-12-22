@@ -13,4 +13,4 @@ experience: Un año de experiencia profesional.
 stubbornness: low
 model: sonnet
 face_style: masculine
-reads: code
+reads: [backend, frontend, docs]

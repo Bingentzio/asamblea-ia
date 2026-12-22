@@ -14,4 +14,4 @@ experience: Varias aplicaciones publicadas en las tiendas.
 stubbornness: medium
 model: sonnet
 face_style: masculine
-reads: code
+reads: [frontend, config]

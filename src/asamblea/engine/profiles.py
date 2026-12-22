@@ -20,6 +20,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.materials import Material
 from asamblea.engine.tags import ensure_tag
 
 # Claude Code aliases that always point to the latest model of each kind.
@@ -40,9 +41,8 @@ Pack = Literal["warehouse", "games"]
 # How hard it is to make the profile change its mind.
 Stubbornness = Literal["low", "medium", "high"]
 FaceStyle = Literal["", "feminine", "masculine"]
-# What the participant is given to read: the whole code, to go through it in depth; only the
-# structure (the file list and the documents); or only the question, in plain words.
-Reads = Literal["code", "structure", "question"]
+# What "reads" meant before it became a list, as old exported files may still say.
+_OLD_READS = {"code": ["all"], "structure": ["structure", "docs"], "question": []}
 
 CATEGORIES: tuple[str, ...] = get_args(Category)
 PACKS: tuple[str, ...] = get_args(Pack)
@@ -80,9 +80,18 @@ class ProfileData(BaseModel):
     # The Claude model this participant speaks with: an alias of Claude Code ("opus",
     # "sonnet", "haiku") or a full model name ("claude-opus-5-5"). Empty: the connection's.
     model: str = ""
-    reads: Reads = "code"
-    # Searches the internet (other products, prices, known vulnerabilities...).
+    # The kinds of material the participant reads (see ``materials``). Empty: only the question.
+    reads: list[Material] = ["all"]
+    # Searches the internet, and what for: its own perspective, in its own words.
     web: bool = False
+    web_focus: str = ""
+
+    @field_validator("reads", mode="before")
+    @classmethod
+    def _reads_as_list(cls, value: object) -> object:
+        if isinstance(value, str):
+            return _OLD_READS.get(value, [value])
+        return list(dict.fromkeys(value)) if isinstance(value, list) else value
 
     @field_validator("model")
     @classmethod
@@ -145,9 +154,9 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
         """
         INSERT INTO profile (
             id, name, title, role, category, pack, concerns, review_focus, experience,
-            stubbornness, sources, face_seed, face_style, image_path, model, reads, web, is_builtin,
-            is_retired, source_profile_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            stubbornness, sources, face_seed, face_style, image_path, model, reads, web, web_focus,
+            is_builtin, is_retired, source_profile_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET
             name = excluded.name, title = excluded.title, role = excluded.role,
             category = excluded.category,
@@ -157,6 +166,7 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
             face_seed = excluded.face_seed, face_style = excluded.face_style,
             image_path = excluded.image_path,
             model = excluded.model, reads = excluded.reads, web = excluded.web,
+            web_focus = excluded.web_focus,
             is_retired = excluded.is_retired, updated_at = excluded.updated_at
         """,
         (
@@ -175,8 +185,9 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
             profile.face_style,
             profile.image_path,
             profile.model,
-            profile.reads,
+            json.dumps(profile.reads),
             int(profile.web),
+            profile.web_focus,
             int(profile.is_builtin),
             int(profile.is_retired),
             profile.source_profile_id,
@@ -235,8 +246,9 @@ def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
         face_style=row["face_style"],
         image_path=row["image_path"],
         model=row["model"],
-        reads=row["reads"],
+        reads=json.loads(row["reads"]),
         web=bool(row["web"]),
+        web_focus=row["web_focus"],
         is_builtin=bool(row["is_builtin"]),
         is_retired=bool(row["is_retired"]),
         source_profile_id=row["source_profile_id"],

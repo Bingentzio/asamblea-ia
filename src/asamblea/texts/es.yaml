@@ -37,16 +37,35 @@ packs:
   games: Paquete juegos
 
 reads:
-  code: Todo, a fondo
-  structure: La estructura y los documentos
+  all: Todo, a fondo
+  docs: Documentación
+  frontend: Código de interfaz (front)
+  backend: Código de servidor (back)
+  tests: Pruebas
+  config: Configuración e infraestructura
+  structure: La lista de ficheros
   question: Solo la pregunta
   web: Busca en internet
 
 reads_short:
-  code: A fondo
+  all: Todo
+  docs: Docs
+  frontend: Front
+  backend: Back
+  tests: Pruebas
+  config: Infra
   structure: Estructura
   question: Pregunta
   web: Internet
+
+# The kind of each file, in the list of files to send.
+file_kinds:
+  docs: Docs
+  frontend: Front
+  backend: Back
+  tests: Pruebas
+  config: Infra
+  other: Otros
 
 face_styles:
   any: Cualquiera
@@ -323,8 +342,10 @@ ui:
       model: Modelo de Claude
       face_style: Rasgos de la cara
       reads: Qué consulta
-      reads_hint: "«A fondo» lee el código y los documentos línea a línea; «La estructura» ve qué ficheros hay y lee solo los documentos; «Solo la pregunta» opina desde fuera, sin leer nada. Quien no lee a fondo gasta mucho menos."
-      web: "Busca en internet: otros productos, precios, normas o fallos conocidos"
+      reads_hint: "Lee solo los ficheros de los tipos marcados, a fondo. «Todo» incluye los demás tipos y lo que no encaja en ninguno. Sin nada marcado, opina solo con la pregunta, desde fuera. Cuanto menos lee, menos gasta."
+      web: Busca en internet
+      web_focus: Qué busca en internet
+      web_focus_hint: "Desde su punto de vista, por ejemplo: precios de los servicios que se mencionan. Busca solo en su informe previo, tres búsquedas como mucho."
   book:
     title: Libro de actas
     subtitle: "Lo que se ha acordado en {name} y qué queda por hacer."
@@ -423,6 +444,7 @@ ui:
     missing_viewpoints: "Nadie va a mirar: {labels}."
     nobody_reads_deep: "Nadie lee a fondo el código ni los documentos: los fallos concretos pueden pasar sin que nadie los vea."
     searching_web: "Buscan en internet: {names}. Lo que busquen sale a un buscador."
+    nothing_to_read: "No hay nada de lo que leen entre los ficheros marcados: {names}. Opinarán solo con la pregunta."
     add_someone: Convocar a alguien
     no_projects: "No tienes ningún proyecto activo. Crea uno con «Nuevo proyecto», en el menú."
     archived_banner: "Proyecto archivado: no sale en el menú. Todo se guarda."

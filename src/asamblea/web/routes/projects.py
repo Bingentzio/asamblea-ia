@@ -10,6 +10,7 @@ from pydantic import BaseModel, StringConstraints
 from asamblea.engine import reviews, workspaces
 from asamblea.engine.connections import list_connections
 from asamblea.engine.context import MAX_CONTEXT_BUDGET, MAX_CONTEXT_CHARS, MIN_CONTEXT_BUDGET
+from asamblea.engine.materials import file_kind
 from asamblea.texts import text
 from asamblea.web.deps import ArchiveInput, Db, Jobs, conflict, not_found, require_workspace
 from asamblea.web.jobs import ReviewBusy
@@ -75,6 +76,8 @@ def update_project(db: Db, project_id: int, data: ProjectInput) -> workspaces.Pr
 class ContextFile(BaseModel):
     path: str
     size: int
+    # Its kind of material (docs, frontend, backend, tests, config, other): who reads it.
+    kind: str
 
 
 class ProjectFiles(BaseModel):
@@ -94,7 +97,9 @@ def project_files(db: Db, project_id: int) -> ProjectFiles:
         files = reviews.context_files(db, project_id)
     except NotADirectoryError as error:
         raise _invalid(error) from None
-    return ProjectFiles(files=[ContextFile(path=f.path, size=len(f.content)) for f in files])
+    return ProjectFiles(
+        files=[ContextFile(path=f.path, size=len(f.content), kind=file_kind(f.path)) for f in files]
+    )
 
 
 @router.get("/projects/{project_id}/reviews")

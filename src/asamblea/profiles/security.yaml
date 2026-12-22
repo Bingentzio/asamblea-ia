@@ -13,5 +13,6 @@ experience: Auditorías y respuesta a incidentes.
 stubbornness: high
 model: opus
 face_style: feminine
-reads: code
+reads: [backend, frontend, config]
 web: true
+web_focus: "vulnerabilidades conocidas (CVE) de las dependencias y versiones que usa el proyecto, y avisos de seguridad de los servicios que se mencionan"

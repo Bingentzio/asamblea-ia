@@ -79,9 +79,11 @@ function hideCard() {
 /** What a profile reads, and whether it searches the internet: "Solo la pregunta · Busca en internet". */
 export function readsLabel(profile, short = false) {
   const words = short ? "reads_short" : "reads";
-  const parts = [t(`${words}.${profile.reads ?? "code"}`)];
+  const reads = profile.reads ?? ["all"];
+  const kinds = reads.includes("all") ? ["all"] : reads.length ? reads : ["question"];
+  const parts = kinds.map((kind) => t(`${words}.${kind}`));
   if (profile.web) parts.push(t(`${words}.web`));
-  return parts.join(" · ");
+  return parts.join(short ? " · " : ", ");
 }
 
 /** The Claude model a participant speaks with, as people say it: "Sonnet", "claude-opus-5-5". */

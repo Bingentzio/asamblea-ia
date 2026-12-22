@@ -14,5 +14,6 @@ experience: Ha diseñado varios juegos publicados.
 stubbornness: medium
 model: sonnet
 face_style: feminine
-reads: question
+reads: [docs]
 web: true
+web_focus: "juegos parecidos: qué mecánicas usan y cuáles funcionaron o fracasaron"

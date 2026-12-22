@@ -34,6 +34,8 @@ class CompletionRequest(BaseModel):
     # Whether the call may open the review's files (a copy of them, read only), and search
     # the internet. Both come from the speaker's profile.
     read_files: bool = True
+    # The files it may open, when only some: None means every file of the review.
+    visible_files: list[str] | None = None
     web: bool = False
     # The review the call belongs to. Real connections only send ``system`` and
     # ``prompt``; the demo connection reads the review to build valid answers.

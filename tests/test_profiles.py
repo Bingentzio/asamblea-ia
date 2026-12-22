@@ -17,6 +17,7 @@ EXPECTED_BUILTINS = {
     "costs", "devils-advocate",
     "warehouse-manager", "warehouse-operator",
     "genre-player", "game-designer", "theme-fan", "mobile-developer",
+    "devops", "accessibility", "database", "technical-writer",
 }
 
 
@@ -163,8 +164,29 @@ def test_every_builtin_profile_says_how_its_face_is_drawn(db):
 
 def test_builtin_profiles_read_different_things():
     by_id = {p.id: p for p in load_builtin_profiles()}
-    assert by_id["senior-developer"].reads == "code"
-    assert by_id["architect"].reads == "structure"
-    assert by_id["end-user"].reads == "question"
+    assert by_id["senior-developer"].reads == ["all"]
+    assert by_id["architect"].reads == ["structure", "docs"]
+    assert by_id["ux-designer"].reads == ["frontend", "docs"]
+    assert by_id["end-user"].reads == []
     assert by_id["security"].web and by_id["alternatives"].web
     assert not by_id["end-user"].web
+    # Each one that searches says what for, from its own viewpoint.
+    searching = [p for p in by_id.values() if p.web]
+    assert all(p.web_focus for p in searching)
+    assert len({p.web_focus for p in searching}) == len(searching)
+    # Two profiles that read exactly the same, with the same model, would find the same.
+    seen = {}
+    for p in by_id.values():
+        if p.reads and not p.pack:
+            key = (tuple(p.reads), p.web_focus, p.model)
+            assert key not in seen, f"{p.id} reads like {seen[key]}"
+            seen[key] = p.id
+
+
+def test_old_exported_profiles_still_say_what_they_read():
+    from asamblea.engine.profiles import Profile
+
+    base = {"id": "x", "name": "X", "role": "r", "category": "general", "face_seed": "x"}
+    assert Profile(**base, reads="code").reads == ["all"]
+    assert Profile(**base, reads="structure").reads == ["structure", "docs"]
+    assert Profile(**base, reads="question").reads == []

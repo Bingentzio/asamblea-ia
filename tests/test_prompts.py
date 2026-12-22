@@ -25,7 +25,12 @@ def test_the_code_goes_whole_only_in_the_initial_reports(db, convene, scripted):
     for r in statements:
         assert "def send(message):" not in r.prompt
         assert "- app.py (9 lines)" in r.prompt
-        assert "- DECISIONS.md (9 lines)" in r.prompt
+    # In the rounds each one is reminded only of its own files: the senior reads everything,
+    # security reads code and configuration, not the documents.
+    senior = next(r for r in statements if r.speaker_id == "senior-developer")
+    security = next(r for r in statements if r.speaker_id == "security")
+    assert "- DECISIONS.md (9 lines)" in senior.prompt
+    assert "- DECISIONS.md (9 lines)" not in security.prompt
 
 
 def test_rounds_get_the_fragments_the_debate_cited(db, convene, scripted):
@@ -59,11 +64,13 @@ def test_what_is_the_same_for_everyone_goes_first(db, convene, scripted):
     reports = [r for r in requests if r.task == "initial_report"]
     # One system prompt for every speaker, so a provider can cache it.
     assert len({r.system for r in reports}) == 1
-    # The prompts differ only from the role on: the code before it is shared.
+    # The prompts differ only from the material on (each reads its own kinds of file),
+    # and the material goes before the role, so those who read the same share more.
+    first = reports[0].prompt
     for r in reports:
-        role = r.prompt.index("Your role.")
-        assert r.prompt[:role] == reports[0].prompt[: reports[0].prompt.index("Your role.")]
-        assert r.prompt.index("def send(message):") < role
+        material = r.prompt.index("Files you read")
+        assert r.prompt[:material] == first[: first.index("Files you read")]
+        assert r.prompt.index("def send(message):") < r.prompt.index("Your role.")
 
 
 def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
@@ -102,11 +109,20 @@ def test_each_profile_reads_only_its_material(db, convene):
     deep = prompts.initial_report(state, qa)
     assert line in deep.prompt and deep.read_files and not deep.web
 
-    structure = prompts.initial_report(state, qa.model_copy(update={"reads": "structure"}))
+    structure = prompts.initial_report(state, qa.model_copy(update={"reads": ["structure"]}))
     assert code_file in structure.prompt and line not in structure.prompt
     assert not structure.read_files
 
-    question = prompts.initial_report(state, qa.model_copy(update={"reads": "question", "web": True}))
+    docs = prompts.initial_report(state, qa.model_copy(update={"reads": ["docs"]}))
+    assert line not in docs.prompt and docs.read_files
+    assert all(path.endswith(".md") for path in docs.visible_files)
+
+    question = prompts.initial_report(state, qa.model_copy(update={"reads": [], "web": True}))
     assert code_file not in question.prompt and question.web
     assert "search the internet" in question.prompt
     assert "code and documents sent" not in question.prompt
+    # It searches with its own focus, a few times, and only in its report.
+    focused = qa.model_copy(update={"reads": [], "web": True, "web_focus": "precios de los SMS"})
+    assert "Search for: precios de los SMS" in prompts.initial_report(state, focused).prompt
+    assert "at most 3 searches" in prompts.initial_report(state, focused).prompt
+    assert not prompts.statement(state, focused, 1).web

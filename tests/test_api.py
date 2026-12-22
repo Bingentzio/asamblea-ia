@@ -111,18 +111,41 @@ def test_preview_estimates_calls_and_missing_viewpoints(client):
     assert labels and all(isinstance(label, str) for label in labels)
 
 
+CODE_AND_DOCS = [
+    {"path": "src/app/server.py", "size": 30_000},
+    {"path": "web/static/app.js", "size": 8_000},
+    {"path": "docs/decisions.md", "size": 2_000},
+]
+
+
 def test_preview_says_who_searches_the_internet_and_if_nobody_reads_in_depth(client):
-    def preview(*speakers):
-        body = {"review_type": "assess_idea", "speaker_ids": list(speakers), "rounds": 1}
-        body["context_chars"] = 40_000
+    def preview(*speakers, files=CODE_AND_DOCS):
+        body = {"review_type": "assess_idea", "speaker_ids": list(speakers), "rounds": 1, "files": files}
         return client.post("/api/reviews/preview", json=body, headers=WRITE).json()
 
     outside = preview("end-user", "architect", "alternatives")
     assert outside["nobody_reads_deep"] and outside["searching_web"] == ["Nahia"]
     deep = preview("end-user", "architect", "senior-developer")
     assert not deep["nobody_reads_deep"] and deep["searching_web"] == []
-    # Those who do not read the code cost far less.
-    assert outside["estimated_tokens"] < deep["estimated_tokens"]
+    # Those who do not read the code cost far less; searching the internet costs more.
+    assert preview("end-user", "architect", "theme-fan")["estimated_tokens"] < deep["estimated_tokens"]
+    assert outside["estimated_tokens"] > preview("end-user", "architect", "theme-fan")["estimated_tokens"]
+    # The UX designer reads only the interface and the documents: less than the senior.
+    ux = preview("end-user", "architect", "ux-designer")
+    assert ux["estimated_tokens"] < deep["estimated_tokens"]
+
+
+def test_preview_says_who_has_nothing_to_read(client):
+    def preview(files):
+        speakers = ["devops", "technical-writer", "end-user"]
+        body = {"review_type": "assess_idea", "speaker_ids": speakers, "files": files}
+        return client.post("/api/reviews/preview", json=body, headers=WRITE).json()
+
+    # Only documents: the DevOps engineer reads configuration and server code, of which there is none.
+    only_docs = preview([{"path": "docs/idea.md", "size": 3_000}])
+    assert only_docs["nothing_to_read"] == ["Ibai"]
+    # Nothing ticked: an idea without files is normal, nobody is warned.
+    assert preview([])["nothing_to_read"] == []
 
 
 def test_convene_error_has_a_code_and_a_message(client, sample):
@@ -510,7 +533,7 @@ def test_preview_estimates_tokens_and_the_default_cap(client, sample, fake_claud
         return client.post("/api/reviews/preview", json={**body, **extra}, headers=WRITE).json()
 
     demo = preview(connection_id=project["default_connection_id"])
-    real = preview(connection_id=connection["id"], context_chars=40_000)
+    real = preview(connection_id=connection["id"], files=[{"path": "app.py", "size": 40_000}])
     assert demo["default_max_calls"] is None
     assert real["default_max_calls"] == real["estimated_calls"] + 3
     assert real["estimated_tokens"] > demo["estimated_tokens"]

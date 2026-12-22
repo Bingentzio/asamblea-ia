@@ -14,4 +14,4 @@ experience: Años atendiendo incidencias de usuarios por teléfono y por correo.
 stubbornness: medium
 model: sonnet
 face_style: masculine
-reads: structure
+reads: [docs, frontend]

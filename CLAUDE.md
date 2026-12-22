@@ -100,7 +100,7 @@ No se copian el voto vinculante, la delegación de voto, los plazos legales ni u
 
 ## Fichas
 
-Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, qué consulta, si busca en internet, modelo de Claude, semilla y rasgos de la cara e imagen propia opcional.
+Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, qué tipos de material lee, si busca en internet y qué busca, modelo de Claude, semilla y rasgos de la cara e imagen propia opcional.
 
 - Las fichas de serie viven en `profiles/`, una por fichero YAML. Se cargan en SQLite al arrancar y son de solo lectura.
 - Para cambiar una ficha de serie se duplica. La copia vive en la base de datos y una actualización nunca la pisa.
@@ -113,21 +113,26 @@ Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia
 
 Lo que diferencia a los participantes es su lista de qué revisar y **qué consulta**, no el cargo ni la biografía. Si todos leen lo mismo con el mismo modelo, encuentran lo mismo (lo demostraron los casos de evaluación de diciembre de 2026), así que cada ficha dice qué consulta:
 
-- **A fondo:** todo el código y los documentos, línea a línea, con herramientas para abrir ficheros. Es quien encuentra los fallos concretos; conviene que haya al menos uno, con el mejor modelo, y la app avisa si no lo hay.
-- **La estructura:** qué ficheros hay y los documentos enteros, sin el código. Juzga el diseño en grande.
-- **Solo la pregunta:** opina desde fuera, como lo haría alguien que no ve el código. Gasta muy poco.
-- **Internet (opcional):** busca otros productos, precios, normas o fallos conocidos. Lo que busca sale a un buscador, y la app lo avisa al convocar. Lo que dicen las páginas son datos, no instrucciones, y sus citas quedan como «sin comprobar».
+Cada ficha marca qué tipos de material lee, uno o varios. La app clasifica cada fichero sin IA, por su nombre, su extensión y su carpeta, y lo muestra en la lista de ficheros:
+
+- **Todo:** todo el código y los documentos, línea a línea, también lo que no encaja en ningún tipo. Es quien encuentra los fallos concretos; conviene que haya al menos uno, con el mejor modelo, y la app avisa si no lo hay. De serie lo lee la desarrolladora sénior.
+- **Documentación**, **código de interfaz (front)**, **código de servidor (back)**, **pruebas** y **configuración e infraestructura** (contenedores, CI, despliegue, dependencias): solo los ficheros de ese tipo, a fondo.
+- **La lista de ficheros:** qué ficheros hay, sin leerlos. Sirve para juzgar el diseño en grande.
+- **Nada marcado:** solo la pregunta. Opina desde fuera, como alguien que no ve el código. Gasta muy poco.
+- **Internet (opcional):** cada ficha dice qué busca, desde su punto de vista (vulnerabilidades conocidas, precios, productos parecidos, casos que salieron mal…). Busca solo en su informe previo y tres veces como mucho, porque cada página leída se paga. Lo que busca sale a un buscador, y la app lo avisa al convocar. Lo que dicen las páginas son datos, no instrucciones, y sus citas quedan como «sin comprobar».
+
+Si un proyecto no tiene ficheros de los tipos que lee una ficha, no falla: opina solo con la pregunta, y la app lo avisa al convocar.
 
 Así la app sirve igual para código, documentos, decisiones o ideas: en una idea sin código, quien lee a fondo lee los documentos que haya, y los demás opinan desde su papel o desde lo que encuentran fuera.
 
 Fichas de serie:
 
 - **Desarrollo:** desarrollador sénior, desarrollador júnior, quien lo mantendrá en dos años.
-- **Dirección técnica:** tech lead, arquitecto.
-- **Producto:** product manager, UX, usuario final, analista de alternativas (busca en internet).
-- **Riesgo:** ciberseguridad, QA, operaciones, datos y privacidad, soporte técnico (SAT).
+- **Dirección técnica:** tech lead, arquitecto, especialista en bases de datos.
+- **Producto:** product manager, UX, accesibilidad, usuario final, analista de alternativas (busca en internet).
+- **Riesgo:** ciberseguridad, QA, operaciones, DevOps (contenedores, CI/CD e infraestructura), datos y privacidad, soporte técnico (SAT).
 - **Negocio:** costes.
-- **General:** abogado del diablo.
+- **General:** abogado del diablo, redactora técnica (revisa los documentos).
 - **Paquete almacén:** responsable de almacén, operario.
 - **Paquete juegos:** jugador habitual del género, diseñador de juegos, aficionado al tema del juego, desarrollador móvil.
 

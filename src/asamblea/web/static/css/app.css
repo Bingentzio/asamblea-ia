@@ -883,3 +883,10 @@ table.ballot tbody th { font-weight: 700; }
 .profile-search { flex: 0 1 300px; min-width: 200px; }
 /* A profile with a viewpoint the convocation lacks. */
 .catalogue-card.helps { border-style: dashed; border-color: var(--qualify); }
+
+/* What a profile reads: several kinds, in two columns. */
+.materials { border: 0; padding: 0; margin: 0; }
+.material-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px; }
+/* The kind of each file, in the list of files to send. */
+.file-kind { font-size: .72rem; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); white-space: nowrap; }
+.material-options .form-check { margin: 2px 0; }

@@ -606,16 +606,16 @@ def test_profiles_are_duplicated_changed_written_freely_and_deleted(app_page, se
     expect(panel).to_contain_text("Haiku")
 
     page.get_by_role("button", name="Escribir en texto libre").click()
-    panel.get_by_label("Nombre").fill("Oihana")
+    panel.get_by_label("Nombre").fill("Maddi")
     panel.get_by_label("Cómo es este participante").fill("Mira siempre cuánto cuesta mantenerlo.")
     panel.get_by_role("button", name="Guardar").click()
     expect(panel).to_contain_text("Ficha creada.")
-    expect(page.locator(".catalogue-card", has_text="Oihana")).to_be_visible()
+    expect(page.locator(".catalogue-card", has_text="Maddi")).to_be_visible()
 
     page.once("dialog", lambda dialog: dialog.accept())
     panel.get_by_role("button", name="Borrar").click()
-    expect(panel).to_contain_text("Ficha de Oihana borrada.")
-    expect(page.locator(".catalogue-card", has_text="Oihana")).to_have_count(0)
+    expect(panel).to_contain_text("Ficha de Maddi borrada.")
+    expect(page.locator(".catalogue-card", has_text="Maddi")).to_have_count(0)
 
 
 def test_face_styles_choose_hair_but_never_the_wrong_kind(app_page):

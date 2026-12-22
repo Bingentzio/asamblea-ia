@@ -144,7 +144,7 @@ export function showProject(main, projectId) {
       review_type: form.review_type,
       speaker_ids: form.speaker_ids,
       rounds: form.rounds,
-      context_chars: fitting(state.files, form.selected, form.budget).used,
+      files: fitting(state.files, form.selected, form.budget).sent.map(({ path, size }) => ({ path, size })),
       connection_id: form.connection_id,
     });
     if (asked === state.previewAsked) state.preview = preview;

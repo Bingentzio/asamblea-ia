@@ -225,10 +225,12 @@ def test_without_tools_what_does_not_fit_is_left_out(db, convene, project_folder
 def test_tools_and_files_follow_what_the_profile_reads(fake_claude, db, convene):
     state = load_review(db, convene(rounds=1))
     provider = ClaudeCodeProvider(executable=fake_claude.path)
-    for reads, web in (("code", True), ("structure", False), ("question", True)):
+    for reads, web in ((["all"], True), (["structure"], False), ([], True), (["docs"], False)):
         profile = state.speaker("qa").model_copy(update={"reads": reads, "web": web})
         provider.complete(prompts.initial_report(state, profile))
-    code, structure, question = (call["args"] for call in fake_claude.calls())
+    code, structure, question, docs = (call["args"] for call in fake_claude.calls())
+    # Only the documents are written to its working folder.
+    assert sorted(fake_claude.calls()[3]["files"]) == ["DECISIONS.md"]
     assert code[code.index("--tools") + 1] == "Read,Grep,Glob,WebSearch,WebFetch"
     assert code[code.index("--allowedTools") + 1] == "WebSearch,WebFetch"
     assert structure[structure.index("--tools") + 1] == ""

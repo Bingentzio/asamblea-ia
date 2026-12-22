@@ -13,5 +13,6 @@ experience: Presupuestos de proyectos de software.
 stubbornness: medium
 model: sonnet
 face_style: masculine
-reads: question
+reads: [docs]
 web: true
+web_focus: "precios reales y actuales de los servicios, licencias o proveedores que se mencionan"

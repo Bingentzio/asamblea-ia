@@ -43,12 +43,16 @@ function filesUnder(node) {
 export function fitting(files, selected, budget) {
   let used = 0;
   const leftOut = [];
+  const sent = [];
   for (const file of files) {
     if (!selected.has(file.path)) continue;
     if (used + file.size > budget) leftOut.push(file);
-    else used += file.size;
+    else {
+      used += file.size;
+      sent.push(file);
+    }
   }
-  return { used, leftOut };
+  return { used, leftOut, sent };
 }
 
 /** Everything ticked when it fits; nothing when the folders hold more than fits, so the person chooses. */
@@ -236,6 +240,7 @@ function fileRow(ctx, file, label) {
         onChange: (event) => setMany(ctx, [file], event.target.checked),
       }),
       h("span", { class: "mono grow-text", title: file.path }, label),
+      file.kind ? h("span", { class: `file-kind kind-${file.kind}` }, t(`file_kinds.${file.kind}`)) : null,
       h("span", { class: "small muted" }, kb(file.size)),
     ),
   );

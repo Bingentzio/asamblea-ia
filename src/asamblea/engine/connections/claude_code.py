@@ -123,6 +123,8 @@ class ClaudeCodeProvider:
     def complete(self, request: CompletionRequest) -> CompletionResult:
         program = find_program(self.executable)
         files = request.review.files if request.review and request.read_files else {}
+        if request.visible_files is not None:
+            files = {path: text for path, text in files.items() if path in request.visible_files}
         wanted = (TOOLS if request.read_files else "", WEB_TOOLS if request.web else "")
         tools = ",".join(t for t in wanted if t)
         with tempfile.TemporaryDirectory(prefix="asamblea-") as temp:
