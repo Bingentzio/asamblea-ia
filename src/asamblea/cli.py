@@ -4,6 +4,8 @@
   and opens the app in the browser once it is ready (``--no-browser`` to skip it).
 * ``asamblea demo`` runs a whole review with the demo connection, in memory, and
   prints the minutes. Nothing is saved.
+* ``asamblea backup [file or folder]`` copies all the app's data, without keys.
+* ``asamblea restore <file>`` puts a backup back; the app must be closed.
 """
 
 from __future__ import annotations
@@ -37,6 +39,12 @@ def _parser() -> argparse.ArgumentParser:
     demo.add_argument("--question", default=text("cli.demo_question"))
     demo.add_argument("--rounds", type=int, default=2)
     demo.add_argument("--speakers", nargs="+", default=DEMO_SPEAKERS)
+    backup = commands.add_parser("backup", help=text("cli.backup_help"))
+    backup.add_argument(
+        "target", type=Path, nargs="?", default=Path.cwd(), help=text("cli.backup_target_help")
+    )
+    restore = commands.add_parser("restore", help=text("cli.restore_help"))
+    restore.add_argument("source", type=Path)
     return parser
 
 
@@ -109,8 +117,48 @@ def demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def backup(args: argparse.Namespace, settings: Settings) -> int:
+    from asamblea.engine.backup import make_backup
+
+    if not settings.db_path.exists():
+        print(text("cli.nothing_to_back_up", path=settings.data_dir), file=sys.stderr)
+        return 2
+    try:
+        target = make_backup(settings.db_path, args.target)
+    except FileExistsError as error:
+        print(text("cli.backup_exists", path=error.args[0]), file=sys.stderr)
+        return 2
+    print(text("cli.backup_done", path=target))
+    return 0
+
+
+def restore(args: argparse.Namespace, settings: Settings) -> int:
+    from asamblea.engine.backup import NotABackup, restore_backup
+
+    try:
+        lock = lock_data_folder(settings.data_dir)
+    except DataFolderInUse:
+        print(text("cli.restore_app_open", path=settings.data_dir), file=sys.stderr)
+        return 2
+    try:
+        kept = restore_backup(settings.db_path, args.source)
+    except (NotABackup, FileNotFoundError):
+        print(text("cli.not_a_backup", path=args.source), file=sys.stderr)
+        return 2
+    finally:
+        lock.close()
+    print(text("cli.restore_done", path=args.source))
+    if kept:
+        print(text("cli.restore_kept", path=kept))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args, settings = parse_args(argv)
     if args.command == "demo":
         return demo(args)
+    if args.command == "backup":
+        return backup(args, settings)
+    if args.command == "restore":
+        return restore(args, settings)
     return serve(settings, open_browser=not args.no_browser)

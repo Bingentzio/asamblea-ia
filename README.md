@@ -116,6 +116,15 @@ Para actualizarla después de traer cambios del repositorio: `pipx install --for
 
 Los datos se guardan en la carpeta de datos de tu usuario, o en la que indiques con `--data-dir` o con la variable `ASAMBLEA_DATA_DIR`. Solo puede haber una Asamblea abierta por carpeta de datos.
 
+### Copia de seguridad
+
+```bash
+asamblea backup ~/copias               # deja asamblea-AAAA-MM-DD-HHMM.db en esa carpeta
+asamblea restore ~/copias/asamblea-2026-12-23-0130.db
+```
+
+La copia lleva todo lo que guarda la app: proyectos, asambleas, actas, tus fichas y tus conexiones. No lleva claves, porque la app nunca las guarda (solo su referencia), ni tus ficheros, porque la app solo enlaza sus carpetas. Se puede hacer con la app abierta. Para restaurar hay que cerrarla antes; los datos que había se guardan al lado, por si los necesitas.
+
 ### Para desarrollarla
 
 En la carpeta del proyecto:
@@ -196,7 +205,7 @@ Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de
 - **Conexiones por API** con Claude y OpenAI, con tope en dinero, y varios espacios (por ejemplo, Personal y Trabajo).
 - **Asistentes:** muchos perfiles que escuchan y votan sin debatir, sin disparar el gasto.
 - **Más formas de participar:** preguntas previas, ruegos y preguntas a un participante, a todos o a la secretaria, y continuar una asamblea.
-- **Equipos, listas y plantillas,** y copia de seguridad de un espacio.
+- **Equipos, listas y plantillas.**
 - **Más gráficos:** vista por argumento, evolución de posturas, matriz de riesgos y respaldo de las conclusiones.
 
 ## Conectar la IA

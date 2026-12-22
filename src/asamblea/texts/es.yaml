@@ -18,6 +18,18 @@ cli:
   demo_help: Lanza una revisión completa con la conexión demo y muestra el acta. No guarda nada.
   demo_folder_help: Carpeta que se analiza. Por defecto, un proyecto de ejemplo inventado.
   demo_question: ¿Está bien resuelto el envío de recordatorios?
+  backup_help: Copia todos los datos de la app (proyectos, actas, fichas tuyas, conexiones), sin claves.
+  backup_target_help: Fichero o carpeta donde dejar la copia. Por defecto, la carpeta actual.
+  backup_done: "Copia de seguridad en {path}. No lleva claves ni tus ficheros: solo lo que guarda la app."
+  backup_exists: "Ya existe {path}. Elige otro nombre."
+  nothing_to_back_up: "No hay datos que copiar en {path}."
+  restore_help: Pone una copia de seguridad en lugar de los datos actuales. Cierra antes la app.
+  restore_app_open: >-
+    La app está abierta con los datos de {path}. Ciérrala (Ctrl+C en su terminal)
+    y vuelve a restaurar.
+  not_a_backup: "{path} no es una copia de seguridad de Asamblea."
+  restore_done: "Restaurada la copia {path}. Arranca la app para verla."
+  restore_kept: "Los datos que había se guardan en {path}, por si los necesitas."
   network_refused: >-
     Por seguridad, la app solo escucha en esta máquina. Para abrirla desde otro
     equipo, usa un túnel SSH: ssh -L {port}:localhost:{port} usuario@servidor
