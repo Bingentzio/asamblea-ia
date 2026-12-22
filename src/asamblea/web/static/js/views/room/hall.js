@@ -21,6 +21,7 @@ export function hall(view, current) {
       seats.map((seat, index) => seatFor(view, seat, index, seats.length, lectern)),
     ),
     // Once the session is over nobody is at the lectern, and it is not drawn.
+    lectern?.speaker ? h("div", { class: "podium", "aria-hidden": "true" }) : null,
     lectern || !view.statements.length ? h("div", { class: "lectern" }, lecternContent(view, lectern)) : null,
     h(
       "div",

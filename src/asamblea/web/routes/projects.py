@@ -9,6 +9,7 @@ from pydantic import BaseModel, StringConstraints
 
 from asamblea.engine import reviews, workspaces
 from asamblea.engine.connections import list_connections
+from asamblea.engine.context import MAX_CONTEXT_CHARS
 from asamblea.texts import text
 from asamblea.web.deps import Db, not_found
 
@@ -79,6 +80,8 @@ class ContextFile(BaseModel):
 class ContextPreview(BaseModel):
     included: list[ContextFile]
     left_out: list[str]
+    # How much text the participants can read; what does not fit is left out.
+    budget: int = MAX_CONTEXT_CHARS
 
 
 @router.get("/projects/{project_id}/context")

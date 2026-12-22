@@ -31,9 +31,10 @@ function proposal(view) {
   const several = view.items.length > 1;
   const amended = view.items.some((item) => item.amended_texts.length);
   const pending = view.amendments.filter((a) => a.status === "pending");
+  // The centre of the debate: highlighted, as on the table of the assembly.
   return h(
     "section",
-    { class: "card" },
+    { class: "card proposal-card" },
     h("h2", {}, t("ui.room.proposal")),
     view.items.map((item) =>
       h(

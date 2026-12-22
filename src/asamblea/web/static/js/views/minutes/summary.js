@@ -1,0 +1,197 @@
+// The minutes as the person reads them: the result first, then agreements,
+// tasks, votes, disagreements and what they rest on. Built from the minutes'
+// data, not from their text. The full text stays one click away.
+import { speakerOf, voteLabel } from "../../components.js";
+import { h } from "../../dom.js";
+import { t } from "../../texts.js";
+
+const CONFIDENCE_COLOUR = { high: "support", medium: "qualify", low: "rebut" };
+const VOTE_ORDER = ["for", "abstain", "against"];
+const BASIS_ORDER = ["code", "document", "person", "general_knowledge", "assumption"];
+
+export function minutesSummary(view, minutes) {
+  const { secretary, items } = minutes.payload;
+  return [
+    resultCard(view, secretary),
+    secretary.idea ? ideaBlock(secretary.idea) : null,
+    agreements(items),
+    tasks(secretary.tasks),
+    items.map((item) => ballot(view, item)),
+    disagreements(view, minutes.payload),
+    assumptions(secretary.assumptions_to_check),
+    backing(minutes.payload.evidence_basis),
+  ];
+}
+
+function resultCard(view, secretary) {
+  const colour = CONFIDENCE_COLOUR[secretary.confidence] ?? "qualify";
+  return h(
+    "section",
+    { class: "result-card" },
+    h(
+      "div",
+      {},
+      view.connection_kind === "demo" ? h("p", { class: "small muted" }, t("minutes.demo_warning")) : null,
+      h("h1", {}, secretary.summary),
+      secretary.final_proposal ? h("p", { class: "lead" }, secretary.final_proposal) : null,
+    ),
+    h(
+      "div",
+      { class: `confidence tone-${colour}` },
+      h("strong", {}, t("ui.minutes.confidence", { level: t(`confidence.${secretary.confidence}`) })),
+      secretary.confidence_reason ? h("p", {}, secretary.confidence_reason) : null,
+    ),
+  );
+}
+
+function ideaBlock(idea) {
+  return section(
+    t("minutes.idea"),
+    idea.must_be_true.length
+      ? [h("div", { class: "label" }, t("minutes.idea_must_be_true")), list(idea.must_be_true)]
+      : null,
+    idea.most_doubtful ? [h("div", { class: "label" }, t("minutes.idea_most_doubtful")), h("p", {}, idea.most_doubtful)] : null,
+    idea.cheapest_test ? [h("div", { class: "label" }, t("minutes.idea_cheapest_test")), h("p", {}, idea.cheapest_test)] : null,
+  );
+}
+
+function agreements(items) {
+  return section(
+    t("ui.minutes.agreements"),
+    items.map((item) =>
+      h(
+        "div",
+        { class: "row-item" },
+        h(
+          "div",
+          { class: "row-between" },
+          h("span", { class: "muted small" }, t("minutes.item_heading", { position: item.position, title: item.title })),
+          h("span", { class: `badge outcome-${item.outcome}` }, t(`outcomes.${item.outcome}`)),
+        ),
+        h("p", { class: "strong" }, item.agreement || item.final_proposal),
+        item.agreement && item.final_proposal
+          ? h("p", { class: "small" }, t("minutes.final_proposal", { text: item.final_proposal }))
+          : null,
+        item.what_would_change_minds.length
+          ? h("p", { class: "small muted" }, t("ui.minutes.would_change", { text: item.what_would_change_minds.join(" ") }))
+          : null,
+      ),
+    ),
+  );
+}
+
+function tasks(taskList) {
+  if (!taskList.length) return null;
+  return section(
+    t("minutes.tasks"),
+    h(
+      "table",
+      { class: "tasks" },
+      h(
+        "tbody",
+        {},
+        taskList.map((task) =>
+          h(
+            "tr",
+            {},
+            h("td", { class: "strong" }, task.description),
+            h("td", {}, task.owner || "—"),
+            h("td", { class: "muted" }, task.due_date || ""),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/** One item's votes: each speaker, then speakers and the person as separate bars. */
+function ballot(view, item) {
+  const mine = view.votes.find((v) => v.voter_kind === "person" && v.agenda_item_id === item.id);
+  const several = view.items.length > 1;
+  return section(
+    several ? t("ui.minutes.ballot_item", { n: item.position }) : t("minutes.ballot"),
+    h("p", { class: "small muted" }, t("ui.minutes.ballot_note")),
+    h(
+      "ul",
+      { class: "speaker-votes" },
+      item.votes.map((vote) =>
+        h("li", {}, h("span", { class: "small" }, speakerOf(view, vote.voter_id).name), voteLabel(vote.vote)),
+      ),
+    ),
+    h(
+      "div",
+      { class: "vote-bars" },
+      voteBar(t("ui.minutes.group_speakers"), item.speaker_votes),
+      voteBar(t("ui.minutes.group_you"), mine ? { [mine.vote]: 1 } : {}),
+    ),
+  );
+}
+
+/** A group's votes as one bar. Groups are never added together. */
+function voteBar(label, counts) {
+  const total = VOTE_ORDER.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
+  const parts = VOTE_ORDER.filter((key) => counts[key]);
+  const text = total
+    ? parts.map((key) => t(`ui.minutes.count_${key}_${counts[key] === 1 ? "one" : "many"}`, { n: counts[key] })).join(", ")
+    : t("ui.minutes.no_vote_yet");
+  return h(
+    "div",
+    { class: "vote-bar" },
+    h("span", { class: "strong" }, label),
+    h(
+      "span",
+      { class: "bar", "aria-hidden": "true" },
+      parts.map((key) => h("span", { class: `segment vote-${key}`, style: `flex:${counts[key]}` })),
+    ),
+    h("span", { class: "small" }, text),
+  );
+}
+
+function disagreements(view, payload) {
+  const { secretary, items } = payload;
+  const lines = [
+    ...items.flatMap((item) =>
+      item.objections.map((o) => t("minutes.objection", { name: speakerOf(view, o.profile_id).name, reason: o.reason })),
+    ),
+    ...secretary.dissents.map((d) => t("minutes.dissent", { name: speakerOf(view, d.profile_id).name, text: d.text })),
+    ...secretary.disagreements,
+  ];
+  if (!lines.length) return null;
+  return section(t("minutes.disagreements"), list(lines));
+}
+
+function assumptions(lines) {
+  if (!lines.length) return null;
+  return section(t("minutes.assumptions"), list(lines));
+}
+
+/** How much of the debate rests on code, documents, the person's data or assumptions. */
+function backing(counts) {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  if (!total) return null;
+  return section(
+    t("ui.minutes.backing"),
+    h(
+      "ul",
+      { class: "backing" },
+      BASIS_ORDER.filter((key) => counts[key]).map((key) =>
+        h(
+          "li",
+          {},
+          h("span", {}, t(`evidence_basis.${key}`)),
+          h("span", { class: "bar" }, h("span", { class: `segment basis-${key}`, style: `width:${(100 * counts[key]) / total}%` })),
+          h("span", { class: "small muted" }, String(counts[key])),
+        ),
+      ),
+    ),
+    h("p", { class: "small muted" }, t("minutes.agents_note")),
+  );
+}
+
+function section(title, ...children) {
+  return h("section", { class: "minutes-section" }, h("h2", {}, title), children);
+}
+
+function list(lines) {
+  return h("ul", {}, lines.map((line) => h("li", {}, line)));
+}

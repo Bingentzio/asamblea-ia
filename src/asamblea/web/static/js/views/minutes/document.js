@@ -1,7 +1,9 @@
-// The minutes themselves, as Markdown, and the box to correct the draft.
+// The minutes: the summary first, and the full text (Markdown, as it is
+// downloaded) one click away. The full text is where the draft is corrected.
 import { h } from "../../dom.js";
 import { renderMarkdown } from "../../markdown.js";
 import { t } from "../../texts.js";
+import { minutesSummary } from "./summary.js";
 
 export function minutesDocument(ctx, approved) {
   return ctx.state.draft === null ? reading(ctx, approved) : correcting(ctx);
@@ -9,25 +11,31 @@ export function minutesDocument(ctx, approved) {
 
 function reading({ state, redraw }, approved) {
   const { minutes } = state;
+  const correct = h(
+    "button",
+    {
+      type: "button",
+      class: "link",
+      onClick: () => {
+        state.draft = minutes.markdown;
+        redraw();
+      },
+    },
+    t("ui.minutes.edit"),
+  );
   return h(
     "article",
-    { class: "card minutes-doc" },
-    minutes.is_edited ? h("p", { class: "small muted" }, t("ui.minutes.edited_note")) : null,
-    renderMarkdown(minutes.markdown),
-    approved
-      ? null
-      : h(
-          "button",
-          {
-            type: "button",
-            class: "link",
-            onClick: () => {
-              state.draft = minutes.markdown;
-              redraw();
-            },
-          },
-          t("ui.minutes.edit"),
-        ),
+    { class: "minutes-doc" },
+    minutesSummary(state.view, minutes),
+    // Corrected by hand, the full text is the valid version: it is shown open.
+    h(
+      "details",
+      { class: "full-minutes", open: minutes.is_edited },
+      h("summary", {}, t("ui.minutes.full_minutes")),
+      minutes.is_edited ? h("p", { class: "notice warning" }, t("ui.minutes.edited_note")) : null,
+      renderMarkdown(minutes.markdown),
+      approved ? null : correct,
+    ),
   );
 }
 

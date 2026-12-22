@@ -43,7 +43,8 @@ def wait_until_stopped(page, server, review_id):
 def test_first_screen_is_the_sample_project(app_page):
     expect(app_page).to_have_url(re.compile(r"#/proyecto/1$"))
     expect(app_page.get_by_role("heading", name="¿Qué llevas a la asamblea?")).to_be_visible()
-    expect(app_page.get_by_text("notifications.py")).to_be_visible()
+    expect(app_page.get_by_text("notifications.py", exact=True)).to_be_visible()
+    expect(app_page.get_by_text("Solo se leen. Tus ficheros no se tocan.")).to_be_visible()
     expect(app_page.get_by_text("Unas 17 llamadas a la IA")).to_be_visible()
 
 
@@ -59,16 +60,20 @@ def test_a_whole_review_from_the_page(app_page):
     page.get_by_role("button", name="Seguir con la ronda 2").click()
 
     page.get_by_role("link", name="Ver el acta").click()
-    expect(page.get_by_role("heading", name=re.compile("^Acta:"))).to_be_visible()
+    # The result first; the full text, folded, one click away.
+    expect(page.get_by_text("El acta completa")).to_be_visible()
+    expect(page.get_by_role("heading", name="Acuerdos", exact=True)).to_be_visible()
 
     page.get_by_role("button", name="A favor").click()
-    expect(page.get_by_text("Tu voto: A favor")).to_be_visible()
+    expect(page.get_by_role("button", name="A favor")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".vote-bar", has_text="Tú")).to_contain_text("1 a favor")
 
     page.get_by_role("button", name="Aceptada").click()
     page.get_by_label("Por qué").last.fill("Me convence")
     page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Aprobar el acta").click()
     expect(page.get_by_text("Acta aprobada. Ya no se puede cambiar.")).to_be_visible()
+    page.get_by_text("El acta completa").click()
     expect(page.get_by_text("Me convence").first).to_be_visible()
 
 
@@ -83,12 +88,14 @@ def test_correcting_the_draft_survives_other_actions(app_page, server):
     review_id = convene_by_api(app_page, server)
     wait_until_stopped(app_page, server, review_id)
     app_page.goto(f"{server.url}/#/revision/{review_id}/acta")
+    app_page.get_by_text("El acta completa").click()
     app_page.get_by_role("button", name="Corregir el borrador").click()
     draft = app_page.locator("textarea.mono")
     draft.fill("# Mi corrección")
     app_page.get_by_role("button", name="En contra").click()  # Redraws the screen.
     expect(draft).to_have_value("# Mi corrección")
     app_page.get_by_role("button", name="Guardar", exact=True).click()
+    # Corrected by hand, the full text is the valid version and is shown open.
     expect(app_page.get_by_role("heading", name="Mi corrección")).to_be_visible()
 
 

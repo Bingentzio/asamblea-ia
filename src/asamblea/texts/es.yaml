@@ -49,7 +49,7 @@ connection_kinds:
 
 sample_project:
   name: Proyecto de ejemplo
-  context: Biblioteca de barrio inventada que envía recordatorios por correo. Sirve para probar la app con la conexión demo.
+  context: "Proyecto inventado para probar la app: una biblioteca de barrio que avisa por correo a sus socios para que devuelvan los libros. Sus ficheros (notifications.py y DECISIONS.md) vienen con la app."
 
 errors:
   not_found: No existe.
@@ -219,6 +219,9 @@ ui:
     no_speakers: Todavía no has elegido ponentes.
     speakers_hint: "Recomendado: de {min} a {max}. Como mucho, {limit}."
     send_title: Se les va a enviar
+    send_explained: Los participantes leen estos ficheros de las carpetas del proyecto. Desmarca lo que no venga a cuento para esta pregunta.
+    budget: "{used} de unos {budget} que caben"
+    read_only: Solo se leen. Tus ficheros no se tocan.
     no_folders: El proyecto no tiene carpetas. Añádelas en «Editar proyecto».
     left_out: "No caben y no se envían: {files}"
     options: Opciones
@@ -326,5 +329,21 @@ ui:
     approve_confirm: ¿Aprobar el acta? Después ya no se puede cambiar.
     approved: Acta aprobada. Ya no se puede cambiar.
     edit: Corregir el borrador
-    edited_note: Has corregido el texto a mano, así que ya no se regenera.
+    edited_note: "Has corregido el acta a mano: este texto es la versión válida y ya no se regenera."
+    full_minutes: El acta completa
+    confidence: "Confianza {level}"
+    agreements: Acuerdos
+    would_change: "Cambiaría si: {text}"
+    ballot_item: "Votación del punto {n}"
+    ballot_note: Es consultiva. La decisión es tuya.
+    group_speakers: Ponentes
+    group_you: Tú
+    no_vote_yet: Sin votar
+    count_for_one: "{n} a favor"
+    count_for_many: "{n} a favor"
+    count_against_one: "{n} en contra"
+    count_against_many: "{n} en contra"
+    count_abstain_one: "{n} abstención"
+    count_abstain_many: "{n} abstenciones"
+    backing: En qué se apoya
     not_ready: La secretaria todavía está redactando el acta.
