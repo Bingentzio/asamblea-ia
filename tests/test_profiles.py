@@ -29,14 +29,15 @@ def test_builtin_profiles_have_a_first_name_and_a_short_role():
     names = [p.name for p in builtins]
     assert len(set(names)) == len(names), "two built-in profiles share a first name"
     for profile in builtins:
-        assert profile.title and len(profile.title) <= 20, profile.id
+        # Under the face in the room and when convening: two short lines at most.
+        assert profile.title and len(profile.title) <= 24, profile.id
         assert profile.label == f"{profile.name} ({profile.title})"
 
 
 def test_short_role_is_stored_and_kept_by_a_copy(db):
-    assert profiles.get_profile(db, "security").title == "Seguridad"
+    assert profiles.get_profile(db, "security").title == "Analista de seguridad"
     copy = profiles.duplicate_profile(db, "security", name="Edurne prudente")
-    assert copy.title == "Seguridad" and copy.label == "Edurne prudente (Seguridad)"
+    assert copy.title == "Analista de seguridad" and copy.label == "Edurne prudente (Analista de seguridad)"
 
 
 def test_builtin_profiles_only_use_fixed_tags():

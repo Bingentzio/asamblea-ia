@@ -186,23 +186,7 @@ export function looksLikeAQuestion(text) {
   return clean.includes("?") || /\bo no\.?$/i.test(clean);
 }
 
-const MODEL_CHOICES = ["", "opus", "sonnet", "haiku"];
-
-/** Which Claude model a speaker talks with. Saved in their profile at once. */
-function modelChooser(profile, setModel) {
-  const choices = MODEL_CHOICES.includes(profile.model) ? MODEL_CHOICES : [...MODEL_CHOICES, profile.model];
-  return h(
-    "select",
-    {
-      class: "model-choice",
-      "aria-label": t("ui.project.model_of", { name: profile.name }),
-      onChange: (event) => setModel(profile.id, event.target.value),
-    },
-    choices.map((m) => h("option", { value: m, selected: m === profile.model }, modelName(m))),
-  );
-}
-
-function speakers({ state, form, choosePeople, setModel }) {
+function speakers({ state, form, choosePeople }) {
   const chosen = form.speaker_ids.map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
   const [min, max] = state.preview?.recommended_speakers ?? [4, 6];
   const limit = state.preview?.max_speakers ?? 8;
@@ -216,7 +200,12 @@ function speakers({ state, form, choosePeople, setModel }) {
       linkButton(t("ui.project.change_speakers"), () => choosePeople()),
     ),
     chosen.length
-      ? h("ul", { class: "people" }, chosen.map((p) => h("li", {}, person(p, { size: 56 }), modelChooser(p, setModel))))
+      ? h(
+          "ul",
+          { class: "people" },
+          // The model is shown, not changed here: it is changed in Participants.
+          chosen.map((p) => h("li", {}, person(p, { size: 56 }), h("span", { class: "speaker-model" }, modelName(p.model)))),
+        )
       : h("p", { class: "muted" }, t("ui.project.no_speakers")),
     h("small", { class: "muted" }, t("ui.project.speakers_hint", { min, max, limit })),
     h("p", { class: "small muted models-hint" }, t("ui.project.models_hint")),

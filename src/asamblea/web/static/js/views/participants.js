@@ -204,7 +204,7 @@ export function showParticipants(main) {
             if (matchMedia("(max-width: 900px)").matches) main.querySelector(".profile-panel")?.scrollIntoView();
           },
         },
-        avatar(p, { size: 44 }),
+        avatar(p, { size: 58 }),
         h(
           "span",
           { class: "catalogue-text" },

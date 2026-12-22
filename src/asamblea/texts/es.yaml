@@ -358,7 +358,7 @@ ui:
     no_speakers: Todavía no has elegido ponentes.
     speakers_hint: "Recomendado: de {min} a {max}. Como mucho, {limit}."
     model_of: "Modelo de {name}"
-    models_hint: "Debajo de cada cara, el modelo de Claude con el que habla. Se guarda en su ficha; si es de serie, se guarda en una copia que la sustituye."
+    models_hint: "Debajo de cada cara, el modelo de Claude con el que habla. Se cambia en Participantes."
     send_title: Se les va a enviar
     send_explained: Los participantes leen los ficheros que marques. Una carpeta marca o desmarca todo lo que tiene dentro.
     too_big: "Las carpetas tienen {count} ficheros ({size}), más de los {budget} que caben. Marca las carpetas o los ficheros que vengan a cuento."

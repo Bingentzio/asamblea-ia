@@ -50,7 +50,7 @@ def test_first_screen_is_the_sample_project(app_page):
 
 def test_a_participant_shows_their_card(app_page):
     edurne = app_page.locator(".people .participant", has_text="Edurne")
-    expect(edurne).to_contain_text("Seguridad")
+    expect(edurne).to_contain_text("Analista de seguridad")
     card = app_page.locator("#participant-card")
     # In sight first: scrolling closes the card, and a person only points at what they see.
     edurne.scroll_into_view_if_needed()
@@ -544,13 +544,11 @@ def test_each_kind_of_review_says_when_to_choose_it(app_page):
     expect(hint).to_contain_text("una decisión que ya has tomado")
 
 
-def test_each_speaker_shows_and_keeps_their_model(app_page):
+def test_each_speaker_shows_their_model_but_it_is_changed_in_participants(app_page):
     page = app_page
-    choice = page.get_by_label("Modelo de Amaia")
-    expect(choice).to_have_value("sonnet")
-    choice.select_option("haiku")
-    page.reload()
-    expect(page.get_by_label("Modelo de Amaia")).to_have_value("haiku")
+    amaia = page.locator(".speakers .people li", has_text="Amaia")
+    expect(amaia.locator(".speaker-model")).to_have_text("Sonnet")
+    expect(page.locator(".speakers select")).to_have_count(0)
 
 
 def test_the_minutes_book_follows_tasks_and_decisions(app_page, server):
@@ -594,7 +592,7 @@ def test_profiles_are_duplicated_changed_written_freely_and_deleted(app_page, se
     panel = page.locator(".profile-panel")
     expect(panel).to_contain_text("Ficha de serie")
     panel.get_by_role("button", name="Duplicar para cambiarla").click()
-    expect(panel).to_contain_text("QA · Tuya")
+    expect(panel).to_contain_text("Ingeniera de QA · Tuya")
     # The model changes in the profile itself, without opening the form.
     panel.get_by_label("Modelo de Claude").select_option("opus")
     expect(panel).to_contain_text("Modelo cambiado.")

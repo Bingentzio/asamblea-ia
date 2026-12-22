@@ -50,9 +50,9 @@ def test_speakers_are_named_with_their_short_role(db, convene, scripted):
     provider = scripted()
     ReviewRunner(db, provider).run(convene())
     prompts = "\n".join(r.prompt for r in provider.requests)
-    assert 'You are "Edurne (Seguridad)" (id: security)' in prompts
+    assert 'You are "Edurne (Analista de seguridad)" (id: security)' in prompts
     # Others are named the same way, with the id the model must answer to.
-    assert "Edurne (Seguridad) (id: security)" in prompts
+    assert "Edurne (Analista de seguridad) (id: security)" in prompts
 
 
 def test_pause_between_rounds_and_ask_for_the_floor(db, convene, scripted):
@@ -274,7 +274,7 @@ def test_supports_are_recorded_and_an_objection_wins(db, convene, scripted):
     assert record.supported_by == ["security"] and record.objected_by == ["senior-developer"]
     assert record.status == "alternative"
     minutes = db.execute("SELECT payload, markdown FROM minutes").fetchone()
-    assert "La apoyaban: Edurne (Seguridad)." in minutes["markdown"]
+    assert "La apoyaban: Edurne (Analista de seguridad)." in minutes["markdown"]
     # Security voted for the final text but wanted amendment 1: the minutes say so.
     assert "Prefería la enmienda 1, que quedó fuera." in minutes["markdown"]
 
@@ -346,5 +346,5 @@ def test_validating_says_whether_the_decision_holds_as_it_was_taken(db, convene,
     assert "Con espera fija, los reintentos saturan el servidor." in markdown
     assert "no votaron la decisión original, sino el texto final" in markdown
     # The amendment that went in is named, not only counted.
-    assert "Enmienda 1, de Amaia (QA): cambiar «con espera» por «con espera exponencial». " \
+    assert "Enmienda 1, de Amaia (Ingeniera de QA): cambiar «con espera» por «con espera exponencial». " \
         "Entró en el texto final." in markdown

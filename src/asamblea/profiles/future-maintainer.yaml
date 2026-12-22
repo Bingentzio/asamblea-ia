@@ -1,5 +1,5 @@
 name: Leire
-title: Mantenimiento
+title: Heredera del código
 role: "Quien lo mantendrá en dos años. Heredará el sistema cuando nadie del equipo actual recuerde por qué se hizo así."
 category: development
 tags: [maintainability, testing]
