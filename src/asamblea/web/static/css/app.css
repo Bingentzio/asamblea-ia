@@ -69,6 +69,7 @@
   --lift-2: 4px 4px 0 var(--pop-shadow);   /* cards */
   --lift-3: 6px 6px 0 var(--pop-shadow);   /* dialogs, above everything */
   --pop-shadow: var(--comic-ink);  /* the colour of hard shadows: ink, black in dark mode */
+  --face-line: var(--comic-ink);  /* the outline of faces and their rings: light in dark mode */
   --ease: cubic-bezier(.2, .8, .2, 1);
   --page-glow: rgb(36 71 216 / .07);
   --head: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
@@ -266,16 +267,18 @@ textarea { resize: vertical; }
 .badge.archived { color: var(--muted); background: var(--surface-2); }
 .text-muted { color: var(--muted); }   /* built in side.js: text-${colour} */
 
-/* Comic faces, drawn in faces.js. The ring shows the stance. */
+/* Comic faces, drawn in faces.js, with a hard ink shadow like everything else (a filter,
+   so it follows the stance ring too). The ring shows the stance, outlined in ink. */
 .avatar { --size: 64px; width: var(--size); height: var(--size); border-radius: 50%; flex: none; overflow: hidden;
   display: inline-grid; place-items: center; color: var(--comic-ink); box-sizing: border-box;
-  border: 2.5px solid var(--comic-ink); font: 800 calc(var(--size) * .26) / 1 var(--head); }
+  border: 2.5px solid var(--comic-ink); font: 800 calc(var(--size) * .26) / 1 var(--head);
+  filter: drop-shadow(2px 2px 0 var(--pop-shadow)); }
 .avatar svg { display: block; }
-.avatar.mood-support { box-shadow: 0 0 0 3px var(--support); }
-.avatar.mood-qualify { box-shadow: 0 0 0 3px var(--qualify); }
-.avatar.mood-rebut { box-shadow: 0 0 0 3px var(--rebut); }
+.avatar.mood-support { box-shadow: 0 0 0 4px var(--support), 0 0 0 6px var(--face-line); }
+.avatar.mood-qualify { box-shadow: 0 0 0 4px var(--qualify), 0 0 0 6px var(--face-line); }
+.avatar.mood-rebut { box-shadow: 0 0 0 4px var(--rebut), 0 0 0 6px var(--face-line); }
 .avatar.you { background: var(--yellow); font-size: calc(var(--size) * .26); }
-.avatar.ghost { background: transparent; border-style: dashed; border-color: var(--muted); }
+.avatar.ghost { background: transparent; border-style: dashed; border-color: var(--muted); filter: none; }
 
 /* A participant: face, name and short role. Their card floats beside them (components.js). */
 .participant { position: relative; display: grid; justify-items: center; gap: 2px; text-align: center;
@@ -442,15 +445,21 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(
 .seat { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: grid;
   justify-items: center; gap: 3px; width: 130px; text-align: center; }
 .seat-name { font-size: .8rem; font-weight: 700; line-height: 1.2; }
-/* A soft halo behind names, so they read over any tier. */
-.seat .participant-name, .seat .participant-title { text-shadow: 0 0 6px var(--hall-1), 0 0 2px var(--hall-1); }
-/* A drop shadow (a filter), so it adds to the stance ring and the next-speaker ring instead of replacing them. */
-.seat .avatar { filter: drop-shadow(0 4px 5px rgb(22 24 29 / .3)); }
-.seat-mood { display: inline-flex; gap: 3px; align-items: center; font-size: .72rem; font-weight: 700; }
-.seat.empty .seat-name { color: var(--muted); font-weight: 500; }
+/* The name on a little plaque, so it reads over any tier; the role under it, with a halo. */
+.seat .participant-name, .seat .seat-name { background: var(--surface); border: 2px solid var(--line); border-radius: 6px;
+  padding: 1px 7px; box-shadow: 2px 2px 0 var(--pop-shadow); }
+.seat .participant-title { text-shadow: 0 0 6px var(--hall-1), 0 0 2px var(--hall-1); }
+.seat .avatar { filter: drop-shadow(3px 3px 0 var(--pop-shadow)); }
+/* The stance, a sticker in its colour, a little crooked. */
+.seat-mood { display: inline-flex; gap: 3px; align-items: center; font-size: .7rem; font-weight: 800; padding: 1px 7px;
+  border: 1.5px solid currentColor; border-radius: 999px; background: var(--surface); transform: rotate(-3deg); }
+.seat-mood.stance-support { background: var(--support-soft); }
+.seat-mood.stance-qualify { background: var(--qualify-soft); }
+.seat-mood.stance-rebut { background: var(--rebut-soft); }
+.seat.empty .seat-name { color: var(--muted); font-weight: 500; border-style: dashed; box-shadow: none; }
 
 /* The one preparing their turn waits in their seat. */
-.seat.next .avatar { box-shadow: 0 0 0 4px var(--blue); }
+.seat.next .avatar { box-shadow: 0 0 0 4px var(--blue), 0 0 0 6px var(--face-line); }
 .seat-next { font-size: .72rem; font-weight: 800; color: var(--blue); }
 
 /* From the lectern to the one answered: a dashed line in the colour of the stance. */
@@ -467,18 +476,20 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(
 
 /* Hands up to vote, and the vote on each item under the name. */
 .raised-hand { position: absolute; top: -14px; left: calc(50% + 18px); z-index: 1; display: grid; place-items: center;
-  width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); }
+  width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface);
+  box-shadow: 2px 2px 0 var(--pop-shadow); transform: rotate(12deg); }
 .raised-hand.vote-for { color: var(--support); background: var(--support-soft); }
 .raised-hand.vote-against { color: var(--rebut); background: var(--rebut-soft); }
 .raised-hand.vote-abstain, .raised-hand.vote-mixed { color: var(--qualify); background: var(--qualify-soft); }
 .seat-votes { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
-.seat-vote { display: inline-flex; align-items: center; gap: 2px; font-size: .72rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; }
+.seat-vote { display: inline-flex; align-items: center; gap: 2px; font-size: .72rem; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+  border: 1.5px solid currentColor; }
 .seat-vote.vote-for { color: var(--support); background: var(--support-soft); }
 .seat-vote.vote-against { color: var(--rebut); background: var(--rebut-soft); }
 .seat-vote.vote-abstain { color: var(--qualify); background: var(--qualify-soft); }
 
 /* Your turn: your seat lights up and you are called to the lectern. */
-.seat.you.turn .avatar { box-shadow: 0 0 0 5px var(--yellow), 0 0 0 8px var(--line); }
+.seat.you.turn .avatar { box-shadow: 0 0 0 5px var(--yellow), 0 0 0 8px var(--face-line); }
 .seat.you.turn .seat-name { font-weight: 800; }
 
 /* The lectern, in the middle, with a wooden stand beside it. */
@@ -495,12 +506,12 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(
 .results p { margin: 0; }
 .podium { position: absolute; left: calc(50% - min(230px, 29%) - 70px); top: 52%; width: 64px; height: 76px;
   transform: translateY(-30%); background: linear-gradient(90deg, var(--wood), var(--wood-light) 45%, var(--wood)); border: 2.5px solid var(--comic-ink); border-radius: 4px;
-  box-shadow: inset 0 14px 0 var(--wood), 0 10px 16px -8px rgb(22 24 29 / .5); }
+  box-shadow: inset 0 14px 0 var(--wood), 4px 4px 0 var(--pop-shadow); }
 
 /* The chairing table, at the front; the secretary lights up while writing. */
 .table { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 28px;
   background: linear-gradient(180deg, var(--wood-light), var(--wood) 55%); color: #fff; border: 2.5px solid var(--comic-ink); border-radius: 14px; padding: 10px 26px;
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / .18), 0 12px 20px -10px rgb(22 24 29 / .55); }
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / .18), 4px 4px 0 var(--pop-shadow); }
 .table span { display: grid; text-align: center; }
 .table small { opacity: .8; }
 .table .busy { background: var(--yellow); color: var(--on-yellow); border-radius: 10px; padding: 4px 10px; margin: -4px -10px; }
@@ -641,9 +652,9 @@ table.ballot tbody th { font-weight: 700; }
   text-align: center; border-radius: 14px; padding: 2px; touch-action: none; }
 .map-node:active { cursor: grabbing; }
 .map-node:focus-visible { outline: 3px solid var(--blue); }
-.map-node .avatar { transition: transform .15s var(--ease), box-shadow .15s; filter: drop-shadow(0 4px 5px rgb(22 24 29 / .3)); }
+.map-node .avatar { transition: transform .15s var(--ease), box-shadow .15s; filter: drop-shadow(3px 3px 0 var(--pop-shadow)); }
 .map-node:hover .avatar { transform: scale(1.06); }
-.map-node.selected .avatar { box-shadow: 0 0 0 4px var(--blue); }
+.map-node.selected .avatar { box-shadow: 0 0 0 4px var(--blue), 0 0 0 6px var(--face-line); }
 .map-node-name { font: 700 1rem/1.15 var(--text); color: var(--ink); text-shadow: 0 0 6px var(--surface), 0 0 2px var(--surface); }
 .map-node-title { font-size: .8rem; color: var(--muted); line-height: 1.1; text-shadow: 0 0 6px var(--surface); }
 /* The proposal: the chairing table, in wood, as in the room. */
@@ -670,7 +681,7 @@ table.ballot tbody th { font-weight: 700; }
 @keyframes pulse { 50% { opacity: .45; } }
 @keyframes pop { 0% { transform: scale(.85); } 70% { transform: scale(1.06); } }
 @keyframes fade { from { opacity: 0; } }
-@keyframes call { 50% { box-shadow: 0 0 0 9px var(--yellow), 0 0 0 12px var(--line); } }
+@keyframes call { 50% { box-shadow: 0 0 0 9px var(--yellow), 0 0 0 12px var(--face-line); } }
 @keyframes flow { to { stroke-dashoffset: -13; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
@@ -712,6 +723,7 @@ table.ballot tbody th { font-weight: 700; }
   --wood-light: #8C5634;
   --shadow: 4px 4px 0 #000;
   --pop-shadow: #000;
+  --face-line: #D9DEE7;
   --page-glow: rgb(143 166 255 / .08);
   --hall-top: #1A2333;
   --hall-floor: #1B1E25;
@@ -724,14 +736,13 @@ table.ballot tbody th { font-weight: 700; }
 [data-theme="dark"] .proposal-card ins { background: rgb(255 210 63 / .14); border-bottom-color: var(--yellow); }
 [data-theme="dark"] .proposal-card ins.pending { background: rgb(255 255 255 / .06); border-bottom: 3px dashed var(--yellow); }
 /* The faces keep their black outline; a light edge separates them from the dark. */
-[data-theme="dark"] .avatar { border-color: #D9DEE7; }
+[data-theme="dark"] .avatar { border-color: var(--face-line); }
 [data-theme="dark"] .avatar.ghost { border-color: var(--muted); }
 [data-theme="dark"] .participant-card { box-shadow: 4px 4px 0 #000; }
 [data-theme="dark"] .table { border-color: #000; }
 [data-theme="dark"] .brand-seat { fill: #10131A; }
 /* The marker under the name, dimmer: light text on full yellow does not read. */
 [data-theme="dark"] .brand > span { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--yellow) 45%, transparent) 62% 92%, transparent 92%); }
-[data-theme="dark"] .seat .avatar { filter: drop-shadow(0 4px 6px rgb(0 0 0 / .7)); }
 
 /* Medium screens: a narrower menu and side column, so the main card keeps its room. */
 @media (max-width: 1180px) and (min-width: 961px) {
@@ -769,6 +780,7 @@ table.ballot tbody th { font-weight: 700; }
   .seat:nth-child(odd) { margin-top: 14px; }
   .seat .avatar { --size: 48px !important; }
   .seat-mood { display: none; }
+  .seat .seat-name { font-size: .68rem; padding: 1px 4px; text-wrap: balance; }
   .raised-hand { top: -8px; left: calc(50% + 10px); width: 24px; height: 24px; }
   .answer-arrow, .podium { display: none; }
   .lectern, .table { position: static; transform: none; width: auto; }
