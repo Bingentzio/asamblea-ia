@@ -48,6 +48,22 @@ def test_first_screen_is_the_sample_project(app_page):
     expect(app_page.get_by_text("Unas 17 llamadas a la IA")).to_be_visible()
 
 
+def test_faces_are_drawn_from_the_seed(app_page):
+    faces = app_page.locator(".people .avatar")
+    expect(faces.first.locator("svg")).to_be_visible()
+    # The same seed gives the same face; different profiles get different ones.
+    drawn = app_page.evaluate(
+        """async () => {
+          const { faceSvg } = await import('/static/js/faces.js');
+          const once = faceSvg('senior-developer', 'rebut').outerHTML;
+          return [once === faceSvg('senior-developer', 'rebut').outerHTML,
+                  once === faceSvg('security', 'rebut').outerHTML,
+                  once === faceSvg('senior-developer', 'support').outerHTML];
+        }"""
+    )
+    assert drawn == [True, False, False]
+
+
 def test_a_whole_review_from_the_page(app_page):
     page = app_page
     convene_from_the_form(page)

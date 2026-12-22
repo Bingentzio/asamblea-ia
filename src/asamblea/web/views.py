@@ -31,6 +31,8 @@ class SpeakerView(BaseModel):
     name: str
     role: str
     category: str
+    # Only to draw the face in the browser; never sent to a model.
+    face_seed: str
 
 
 class ItemView(AgendaItem):
@@ -134,7 +136,8 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         estimated_calls=estimate_calls(len(state.speakers), state.rounds_planned, state.review_type),
         items=items,
         speakers=[
-            SpeakerView(id=p.id, name=p.name, role=p.role, category=p.category) for p in state.speakers
+            SpeakerView(id=p.id, name=p.name, role=p.role, category=p.category, face_seed=p.face_seed)
+            for p in state.speakers
         ],
         statements=state.statements,
         amendments=state.amendments,

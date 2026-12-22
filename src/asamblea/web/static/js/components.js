@@ -1,32 +1,15 @@
 // Pieces shared by several screens.
 import { h } from "./dom.js";
+import { faceSvg } from "./faces.js";
 import { icon } from "./icons.js";
 import { t } from "./texts.js";
 
-// Flat colours for the placeholder faces (the comic faces arrive in phase 8).
-const FACE_COLOURS = ["#F4B860", "#8EC5E8", "#F29E8E", "#A7D49B", "#C9A7E8", "#F2D16B", "#9AD0C2", "#E8A7C9"];
-
-function hash(text) {
-  let value = 0;
-  for (const char of text) value = (value * 31 + char.codePointAt(0)) >>> 0;
-  return value;
-}
-
-function initials(name) {
-  const words = name.replace(/\(.*?\)/g, "").split(/\s+/).filter((w) => w.length > 2 || /^[A-Z]/.test(w));
-  return (words.slice(0, 2).map((w) => w[0]).join("") || name.slice(0, 2)).toUpperCase();
-}
-
-/** Placeholder face: initials on a colour taken from the profile id. Not sent to any model. */
+/** A participant's comic face; its expression follows whether they support, qualify or rebut. */
 export function avatar(speaker, { size = 64, mood = null } = {}) {
   return h(
     "span",
-    {
-      class: `avatar${mood ? ` mood-${mood}` : ""}`,
-      style: `--size:${size}px;--face:${FACE_COLOURS[hash(speaker.id) % FACE_COLOURS.length]}`,
-      "aria-hidden": "true",
-    },
-    initials(speaker.name),
+    { class: `avatar${mood ? ` mood-${mood}` : ""}`, style: `--size:${size}px`, "aria-hidden": "true" },
+    faceSvg(speaker.face_seed ?? speaker.id, mood),
   );
 }
 

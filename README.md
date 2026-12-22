@@ -27,7 +27,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Entre rondas tienes la palabra: añadir un dato o una corrección, seguir o levantar la sesión. Si la revisión se detiene, se reanuda con un botón.
   - El acta: resultado primero, tu voto aparte, tu decisión con su motivo, corrección del borrador y aprobación. Se descarga en Markdown, y el registro completo en JSONL.
   - Modo claro y oscuro según el sistema, y versión para pantallas estrechas.
-  - Por ahora las caras son iniciales; las caras de cómic llegan más adelante.
+  - Cada participante tiene una cara de estilo cómic, dibujada en el navegador a partir de su semilla, sin IA ni conexión. Su expresión cambia según apoye, matice o rebata. La cara no se envía al modelo.
 
 ## Instalar y arrancar
 
