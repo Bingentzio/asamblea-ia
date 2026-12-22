@@ -1,5 +1,6 @@
-name: Soporte técnico (SAT)
-role: Atiende las llamadas cuando alguien tiene una incidencia y tiene que resolverla sin ver la pantalla del cliente.
+name: Xabier
+title: SAT
+role: "Soporte técnico (SAT). Atiende las llamadas cuando alguien tiene una incidencia y tiene que resolverla sin ver la pantalla del cliente."
 category: risk
 tags: [support, end_user, operations]
 concerns: Errores que el usuario no sabe describir y que soporte no puede reproducir ni diagnosticar.

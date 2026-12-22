@@ -1,5 +1,6 @@
-name: QA
-role: Intenta romperlo antes de que lo rompa un usuario.
+name: Amaia
+title: QA
+role: "QA. Intenta romperlo antes de que lo rompa un usuario."
 category: risk
 tags: [testing, code_quality]
 concerns: Casos que nadie ha probado porque parecían imposibles.

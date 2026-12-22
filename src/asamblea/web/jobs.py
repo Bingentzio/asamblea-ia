@@ -1,0 +1,143 @@
+"""Runs each review in the background, one thread per review.
+
+The life of a review here:
+
+1. ``start`` launches a thread, unless the review is already running: a review
+   never runs twice at once, so no call to the model is ever repeated.
+2. The thread opens its own database connection and lets the runner advance
+   the review as far as it can. The runner's events go to the pages (``events``).
+3. If anything fails, the review is marked as interrupted, so it never looks
+   as if it were still running. The person can resume it later.
+4. At the end the thread is forgotten first and the stop announced after:
+   whoever reacts to "stopped" already sees the review as not running.
+
+What the person does between rounds happens inside ``idle``: meanwhile the
+review cannot start.
+"""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from asamblea.engine.connections import get_connection, provider_for
+from asamblea.engine.connections.base import (
+    CompletionRequest,
+    CompletionResult,
+    ConnectionNotAvailable,
+    Provider,
+)
+from asamblea.engine.db import connect
+from asamblea.engine.reviews import mark_interrupted
+from asamblea.engine.runner import ReviewRunner
+from asamblea.web.events import EventBroker
+
+log = logging.getLogger(__name__)
+
+
+class ReviewBusy(RuntimeError):
+    """The review is running; the person has to wait for the turn to end."""
+
+
+class ReviewJobs:
+    def __init__(self, db_path: Path, broker: EventBroker, demo_delay: float = 0.0) -> None:
+        self.db_path = db_path
+        self.broker = broker
+        self.demo_delay = demo_delay
+        self._threads: dict[int, threading.Thread] = {}
+        self._lock = threading.Lock()  # Guards _threads: starting and stopping never overlap.
+
+    def is_running(self, review_id: int) -> bool:
+        return review_id in self._threads
+
+    def start(self, review_id: int) -> bool:
+        """Advance the review in the background. False if it is already running."""
+        with self._lock:
+            if self.is_running(review_id):
+                return False
+            thread = threading.Thread(
+                target=self._run, args=(review_id,), name=f"review-{review_id}", daemon=True
+            )
+            self._threads[review_id] = thread
+            thread.start()
+        return True
+
+    def _run(self, review_id: int) -> None:
+        status = "interrupted"
+        try:
+            conn = connect(self.db_path)
+            try:
+                runner = ReviewRunner(conn, self._provider(conn, review_id), on_event=self.broker.publish)
+                status = runner.run(review_id).status
+            finally:
+                conn.close()
+        except Exception as error:
+            # Usually the runner has marked the review already. Not if it failed before
+            # it could (the database was locked, say): then it is done here.
+            log.exception("Review %s failed", review_id)
+            self._mark_interrupted(review_id, f"internal_error: {type(error).__name__}")
+        finally:
+            with self._lock:
+                del self._threads[review_id]
+            self.broker.publish({"type": "stopped", "review_id": review_id, "status": status})
+
+    @contextmanager
+    def idle(self, review_id: int) -> Iterator[None]:
+        """Hold the review still: it is not running and cannot start until the block ends.
+
+        Raises ReviewBusy if it is running now.
+        """
+        with self._lock:
+            if self.is_running(review_id):
+                raise ReviewBusy(review_id)
+            yield
+
+    def wait(self, review_id: int, timeout: float | None = None) -> None:
+        """Block until the review stops running (used by tests)."""
+        with self._lock:
+            thread = self._threads.get(review_id)
+        if thread is not None:
+            thread.join(timeout)
+
+    # --- helpers ------------------------------------------------------------------------
+
+    def _provider(self, conn: sqlite3.Connection, review_id: int) -> Provider | None:
+        """The review's connection; None lets the runner record why it cannot run."""
+        row = conn.execute("SELECT connection_id FROM review WHERE id = ?", (review_id,)).fetchone()
+        if row is None or row["connection_id"] is None:
+            return None
+        try:
+            provider = provider_for(get_connection(conn, row["connection_id"]))
+        except (LookupError, ConnectionNotAvailable):
+            return None
+        if provider.kind == "demo" and self.demo_delay > 0:
+            return PacedProvider(provider, self.demo_delay)
+        return provider
+
+    def _mark_interrupted(self, review_id: int, reason: str) -> None:
+        try:
+            conn = connect(self.db_path)
+            try:
+                mark_interrupted(conn, [review_id], reason)
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            log.exception("Could not mark review %s as interrupted", review_id)
+
+
+class PacedProvider:
+    """Waits a little before each demo answer, so the live debate can be followed."""
+
+    def __init__(self, inner: Provider, delay: float) -> None:
+        self.inner = inner
+        self.kind = inner.kind
+        self.delay = delay
+
+    def complete(self, request: CompletionRequest) -> CompletionResult:
+        time.sleep(self.delay)
+        return self.inner.complete(request)

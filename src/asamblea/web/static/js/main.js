@@ -1,0 +1,75 @@
+// Entry point: loads the texts and the projects, and shows the screen the
+// address asks for:
+//   #/proyecto/3          project: convene an assembly
+//   #/revision/7          the room, with the live debate
+//   #/revision/7/acta     the minutes
+import { api } from "./api.js";
+import { errorBox } from "./components.js";
+import { mount } from "./dom.js";
+import { loadTexts, t } from "./texts.js";
+import { renderMenu } from "./views/menu.js";
+import { showMinutes } from "./views/minutes/index.js";
+import { showProject } from "./views/project/index.js";
+import { showRoom } from "./views/room/index.js";
+
+export const app = {
+  workspace: null,
+  projects: [],
+  projectId: null,
+  // Closes what the current screen opened, and stops it drawing once the person has left.
+  cleanup: null,
+};
+
+export async function reloadProjects() {
+  app.projects = await api.get(`/api/workspaces/${app.workspace.id}/projects`);
+  renderMenu();
+}
+
+export function setCurrentProject(projectId) {
+  app.projectId = projectId;
+  renderMenu();
+}
+
+function route() {
+  app.cleanup?.();
+  app.cleanup = null;
+  const main = document.getElementById("main");
+  const hash = location.hash;
+  let match;
+  if ((match = hash.match(/^#\/revision\/(\d+)\/acta$/))) {
+    app.cleanup = showMinutes(main, Number(match[1]));
+  } else if ((match = hash.match(/^#\/revision\/(\d+)$/))) {
+    app.cleanup = showRoom(main, Number(match[1]));
+  } else if ((match = hash.match(/^#\/proyecto\/(\d+)$/))) {
+    setCurrentProject(Number(match[1]));
+    app.cleanup = showProject(main, Number(match[1]));
+  } else if (app.projects.length) {
+    location.replace(`#/proyecto/${app.projects[0].id}`);
+  }
+  main.focus({ preventScroll: true });
+}
+
+// An unexpected error never leaves a blank screen: it is shown at the top.
+function showUnexpected(error) {
+  const main = document.getElementById("main");
+  main.prepend(errorBox(error instanceof Error ? error : new Error(String(error)), () => location.reload()));
+}
+window.addEventListener("error", (event) => showUnexpected(event.error ?? event.message));
+window.addEventListener("unhandledrejection", (event) => showUnexpected(event.reason));
+
+async function boot() {
+  try {
+    await loadTexts();
+    document.title = t("app.name");
+    document.querySelector(".skip").textContent = t("ui.common.skip");
+    document.getElementById("menu").setAttribute("aria-label", t("ui.menu.label"));
+    [app.workspace] = await api.get("/api/workspaces");
+    await reloadProjects();
+    window.addEventListener("hashchange", route);
+    route();
+  } catch (error) {
+    mount(document.getElementById("main"), errorBox(error, () => location.reload()));
+  }
+}
+
+boot();

@@ -7,9 +7,9 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 ## Qué funciona ya
 
 - La base de datos local, que se crea y se actualiza sola al arrancar.
-- El catálogo de 21 fichas de serie y sus etiquetas. Las fichas de serie no se editan: se duplican, y la copia es tuya.
+- El catálogo de 21 fichas de serie y sus etiquetas. Cada una tiene un nombre de pila inventado, en euskera, y su rol en una o dos palabras (Edurne, Seguridad). Al pasar el ratón por su cara o pulsarla se ve qué es, qué le preocupa y qué revisa. Las fichas de serie no se editan: se duplican, y la copia es tuya.
 - Los paquetes de fichas por proyecto (almacén, juegos): una ficha de un paquete solo aparece en los proyectos que lo activan.
-- **El motor completo de una revisión, de momento solo con la conexión demo y desde la terminal:**
+- **El motor completo de una revisión, de momento solo con la conexión demo:**
   - Convocatoria con orden del día (de uno a tres puntos), ponentes (de 2 a 8), estimación de llamadas y aviso de quórum si falta un punto de vista.
   - Informes previos a ciegas, primera propuesta, rondas con turnos y enmiendas, votación consultiva y acta en borrador con formato de ADR.
   - Comprobación de citas sin IA: comprobada, encontrada en otro lugar, no encontrada o suposición.
@@ -20,11 +20,39 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Exportación del registro completo en JSONL.
 - La app solo lee las carpetas del proyecto: no sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos (`.env`, claves, certificados).
 - La conexión demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto.
-- Una API local de consulta. Todavía no hay interfaz.
+- **La interfaz web, en el navegador:**
+  - La primera vez se abre un proyecto de ejemplo inventado. Puedes crear proyectos y editar su contexto, prioridades, carpetas, ficheros que no se envían y paquetes de fichas.
+  - En el proyecto, «¿Qué llevas a la asamblea?»: tipo de revisión, pregunta, orden del día, ponentes elegidos del catálogo, aviso de quórum, ficheros que se van a enviar (se pueden desmarcar), estimación de llamadas y opciones plegadas (rondas, pausa, tope y modo rápido).
+  - La sala, en directo: fases, orden del día y propuesta, con las enmiendas incorporadas subrayadas y las pendientes en su sitio (tachado el texto que cambian). Asientos en semicírculo y atril, donde quien acaba de hablar se queda mientras el siguiente prepara su turno; una flecha señala a quién apoya, matiza o rebate. La secretaria se ilumina en la mesa al redactar, tu asiento cuando tienes la palabra, y al votar cada ponente levanta la mano y el centro muestra el resultado. Las intervenciones, plegadas por ronda, con su postura y sus citas comprobadas.
+  - Entre rondas tienes la palabra: añadir un dato o una corrección, seguir o levantar la sesión. Si la revisión se detiene, se reanuda con un botón.
+  - El acta: resultado primero, tu voto aparte, tu decisión con su motivo, corrección del borrador y aprobación. Se descarga en Markdown, y el registro completo en JSONL.
+  - Modo claro y oscuro según el sistema, y versión para pantallas estrechas.
+  - Cada participante tiene una cara de estilo cómic, dibujada en el navegador a partir de su semilla, sin IA ni conexión. Su expresión cambia según apoye, matice o rebata. La cara no se envía al modelo.
 
 ## Instalar y arrancar
 
-Hace falta Python 3.11 o superior. En la carpeta del proyecto:
+Hace falta Python 3.11 o superior.
+
+### Para usarla
+
+Con [pipx](https://pipx.pypa.io/), que instala la app en un entorno propio y deja el comando `asamblea` disponible en cualquier terminal:
+
+```bash
+pipx install ruta/a/asamblea-ia        # la carpeta del proyecto
+asamblea
+```
+
+En Debian y Ubuntu, pipx se instala con `sudo apt install pipx` y, la primera vez, `pipx ensurepath` (después, abre una terminal nueva).
+
+Al arrancar se abre la app en el navegador, en `http://127.0.0.1:8000`. Para que no se abra: `asamblea --no-browser`. Para pararla: Ctrl+C. Las opciones van antes de la orden: `asamblea --port 8001 serve`. Con la conexión demo, cada respuesta tarda un poco a propósito, para que se pueda seguir el debate.
+
+Para actualizarla después de traer cambios del repositorio: `pipx install --force ruta/a/asamblea-ia`.
+
+Los datos se guardan en la carpeta de datos de tu usuario, o en la que indiques con `--data-dir` o con la variable `ASAMBLEA_DATA_DIR`. Solo puede haber una Asamblea abierta por carpeta de datos.
+
+### Para desarrollarla
+
+En la carpeta del proyecto:
 
 ```bash
 python3 -m venv .venv
@@ -33,7 +61,9 @@ pip install -e ".[dev]"
 asamblea
 ```
 
-La app escucha en `http://127.0.0.1:8000`. Los datos se guardan en la carpeta de datos de tu usuario, o en la que indiques con `--data-dir` o con la variable `ASAMBLEA_DATA_DIR`.
+`source .venv/bin/activate` hace que `python`, `pip` y `asamblea` sean los de `.venv` en esa terminal. Sin activarlo también funciona con la ruta completa: `.venv/bin/asamblea`. En Debian y Ubuntu, si `python3 -m venv` falla, instala antes el paquete `python3-venv`.
+
+Si prefieres tener el comando `asamblea` en cualquier terminal mientras desarrollas, `pipx install -e .` la instala en modo editable: cada cambio en el código se nota al volver a arrancarla, sin reinstalar.
 
 Para ver una revisión completa con la conexión demo, sin guardar nada:
 
@@ -44,7 +74,12 @@ asamblea demo --folder ruta/a/tu/código --question "¿Está bien resuelto el lo
 
 Para pasar las pruebas: `pytest`. Para revisar el estilo: `ruff check src tests`.
 
-En Debian y Ubuntu, si `python3 -m venv` falla, instala antes el paquete `python3-venv`.
+Las pruebas en el navegador (`tests/browser/`) abren la app de verdad en un Chromium sin ventana: convocan, siguen el debate, piden la palabra y aprueban el acta. Se saltan si no está instalado Playwright. Para activarlas:
+
+```bash
+pip install -e ".[dev,browser]"
+python -m playwright install chromium
+```
 
 ## Cómo está organizado el código
 
@@ -62,6 +97,20 @@ El motor (`src/asamblea/engine/`) no depende de la web: se puede usar desde la t
 | `state.py` | Todo lo que se sabe de una revisión, leído de la base de datos |
 | `connections/` | Conexiones con la IA; de momento, la demo |
 | `profiles.py`, `tags.py`, `workspaces.py` | Fichas, etiquetas, espacios y proyectos |
+
+La web (`src/asamblea/web/`) solo llama al motor:
+
+| Módulo | Qué hace |
+|---|---|
+| `app.py` | Junta las rutas, los trabajos en segundo plano y la página |
+| `routes/` | La API: catálogo, proyectos y revisiones |
+| `jobs.py` | Ejecuta cada revisión en segundo plano, una sola vez a la vez |
+| `events.py` | Pasa lo que ocurre en la revisión a las páginas que la siguen en directo (SSE) |
+| `views.py` | Lo que la página necesita para dibujar una revisión |
+| `security.py` | Solo atiende en este equipo y exige una cabecera propia en lo que cambia datos |
+| `static/` | La página: HTML, CSS y JavaScript sin compilar |
+
+En `static/js/`, cada pantalla es una carpeta con una pieza por parte de la pantalla: `views/project/` (convocar), `views/room/` (la sala: fases, orden del día, asientos y atril, tu turno, intervenciones) y `views/minutes/` (el acta). `dom.js` construye la página sin `innerHTML`, así que el texto de los modelos se muestra siempre como texto, y `screen.js` hace que una pantalla deje de dibujarse cuando sales de ella.
 
 Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de serie en `src/asamblea/profiles/`.
 
@@ -146,3 +195,5 @@ Y entra en `http://localhost:8000`.
 ## Licencia
 
 MIT.
+
+Las fuentes Figtree y Bricolage Grotesque van incluidas para que la app funcione sin conexión. Tienen licencia SIL Open Font License 1.1 (`src/asamblea/web/static/fonts/`).

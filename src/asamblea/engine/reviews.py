@@ -44,6 +44,10 @@ class ConveneError(ValueError):
         self.code = code
 
 
+class ProjectNotFound(LookupError):
+    """Convening in a project that does not exist (it was removed, for example)."""
+
+
 class ReviewStateError(RuntimeError):
     """The action does not fit the current state of the review."""
 
@@ -138,7 +142,10 @@ def _validate(request: ConveneRequest) -> None:
 def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     """Create the review and freeze its context. Returns the review id."""
     _validate(request)
-    project = get_project(conn, request.project_id)
+    try:
+        project = get_project(conn, request.project_id)
+    except LookupError:
+        raise ProjectNotFound(request.project_id) from None
     try:
         connection = get_connection(conn, request.connection_id)
     except LookupError:
@@ -284,3 +291,51 @@ def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | 
             "UPDATE review SET max_calls = ?, updated_at = ? WHERE id = ?",
             (max_calls, utc_now(), review_id),
         )
+
+
+# --- reviews that stopped without saying so ---------------------------------------------
+
+SERVER_STOPPED = "server_stopped"
+
+
+def mark_interrupted(conn: sqlite3.Connection, review_ids: Iterable[int], reason: str) -> None:
+    """Mark reviews as interrupted if they still say they are running. Resuming them
+    never repeats finished work."""
+    with transaction(conn):
+        conn.executemany(
+            "UPDATE review SET status = 'interrupted', stop_reason = ?, updated_at = ?"
+            " WHERE id = ? AND status IN ('convened', 'running')",
+            [(reason, utc_now(), review_id) for review_id in review_ids],
+        )
+
+
+def mark_abandoned(conn: sqlite3.Connection) -> list[int]:
+    """Reviews left running when the app closed. Call it once at startup, before anything runs."""
+    ids = [
+        r["id"] for r in conn.execute("SELECT id FROM review WHERE status IN ('convened', 'running')")
+    ]
+    mark_interrupted(conn, ids, SERVER_STOPPED)
+    return ids
+
+
+# --- listing ---------------------------------------------------------------------------------
+
+
+class ReviewSummary(BaseModel):
+    id: int
+    question: str
+    review_type: str
+    status: str
+    decision: str | None
+    created_at: str
+
+
+def list_reviews(conn: sqlite3.Connection, project_id: int) -> list[ReviewSummary]:
+    """The project's reviews, newest first, with the decision of their minutes."""
+    rows = conn.execute(
+        "SELECT r.id, r.question, r.review_type, r.status, r.created_at, m.decision"
+        " FROM review r LEFT JOIN minutes m ON m.review_id = r.id"
+        " WHERE r.project_id = ? ORDER BY r.id DESC",
+        (project_id,),
+    )
+    return [ReviewSummary(**dict(row)) for row in rows]

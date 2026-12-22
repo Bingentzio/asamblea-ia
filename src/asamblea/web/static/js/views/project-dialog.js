@@ -1,0 +1,112 @@
+// Create or edit a project. In sight, what every project needs: name, what it is
+// about and the folders read. Folded under "More options": priorities, ignored
+// files and extra profiles; open when editing a project that uses any of them.
+import { api } from "../api.js";
+import { errorBox } from "../components.js";
+import { h } from "../dom.js";
+import { app } from "../main.js";
+import { t } from "../texts.js";
+
+const PACKS = ["warehouse", "games"];
+
+const lines = (text) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+const usesMoreOptions = (project) =>
+  Boolean(project?.priorities || project?.ignore_patterns?.length || project?.packs?.length);
+
+/** project = null creates a new one. onSaved receives the saved project. */
+export function openProjectDialog(project, onSaved) {
+  const fields = {
+    name: h("input", {
+      type: "text",
+      required: true,
+      value: project?.name ?? "",
+      placeholder: t("ui.edit_project.name_placeholder"),
+    }),
+    context: h("textarea", { rows: 3, placeholder: t("ui.edit_project.context_placeholder") }),
+    priorities: h("textarea", { rows: 2, placeholder: t("ui.edit_project.priorities_placeholder") }),
+    folders: h("textarea", {
+      rows: 2,
+      spellcheck: "false",
+      class: "mono",
+      placeholder: t("ui.edit_project.folders_placeholder"),
+    }),
+    ignore: h("textarea", { rows: 2, spellcheck: "false", class: "mono" }),
+  };
+  fields.context.value = project?.context ?? "";
+  fields.priorities.value = project?.priorities ?? "";
+  fields.folders.value = (project?.folders ?? []).join("\n");
+  fields.ignore.value = (project?.ignore_patterns ?? []).join("\n");
+  const packs = PACKS.map((pack) =>
+    h("input", { type: "checkbox", value: pack, checked: project?.packs?.includes(pack) }),
+  );
+  const errorSlot = h("div");
+
+  const field = (label, input, hint) =>
+    h("label", { class: "field" }, h("span", {}, label), input, hint ? h("small", { class: "muted" }, hint) : null);
+
+  const dialog = h(
+    "dialog",
+    { class: "dialog" },
+    h(
+      "form",
+      {
+        method: "dialog",
+        onSubmit: async (event) => {
+          event.preventDefault();
+          const body = {
+            name: fields.name.value.trim(),
+            context: fields.context.value.trim(),
+            priorities: fields.priorities.value.trim(),
+            folders: lines(fields.folders.value),
+            ignore_patterns: lines(fields.ignore.value),
+            packs: packs.filter((box) => box.checked).map((box) => box.value),
+          };
+          try {
+            const saved = project
+              ? await api.put(`/api/projects/${project.id}`, body)
+              : await api.post(`/api/workspaces/${app.workspace.id}/projects`, body);
+            dialog.close();
+            onSaved(saved);
+          } catch (error) {
+            errorSlot.replaceChildren(errorBox(error));
+          }
+        },
+      },
+      h("h2", {}, project ? t("ui.edit_project.title") : t("ui.edit_project.new_title")),
+      project ? null : h("p", { class: "muted" }, t("ui.edit_project.intro")),
+      field(t("ui.edit_project.name"), fields.name),
+      field(t("ui.edit_project.context"), fields.context, t("ui.edit_project.context_hint")),
+      field(t("ui.edit_project.folders"), fields.folders, t("ui.edit_project.folders_hint")),
+      h(
+        "details",
+        { class: "more-options", open: usesMoreOptions(project) },
+        h("summary", {}, t("ui.edit_project.more")),
+        field(t("ui.edit_project.priorities"), fields.priorities, t("ui.edit_project.priorities_hint")),
+        field(t("ui.edit_project.ignore"), fields.ignore, t("ui.edit_project.ignore_hint")),
+        h(
+          "fieldset",
+          { class: "field" },
+          h("legend", {}, t("ui.edit_project.packs")),
+          h("small", { class: "muted" }, t("ui.edit_project.packs_hint")),
+          packs.map((box) => h("label", { class: "check" }, box, t(`ui.edit_project.pack_${box.value}`))),
+        ),
+      ),
+      errorSlot,
+      h(
+        "div",
+        { class: "actions" },
+        h("button", { type: "button", class: "secondary", onClick: () => dialog.close() }, t("ui.common.cancel")),
+        h("button", { type: "submit", class: "primary" }, t("ui.common.save")),
+      ),
+    ),
+  );
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+  fields.name.focus();
+}

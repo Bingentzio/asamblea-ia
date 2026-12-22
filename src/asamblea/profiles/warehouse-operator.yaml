@@ -1,5 +1,6 @@
-name: Operaria de almacén
-role: Prepara pedidos con el terminal en la mano y los guantes puestos.
+name: Izaro
+title: Operaria
+role: "Operaria de almacén. Prepara pedidos con el terminal en la mano y los guantes puestos."
 category: warehouse
 pack: warehouse
 tags: [warehouse, end_user]

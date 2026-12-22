@@ -7,8 +7,12 @@ app:
   under_construction: En construcción. De momento solo están el catálogo de participantes y la conexión demo.
 
 cli:
-  starting: "Asamblea arrancando en http://{host}:{port}"
+  starting: "Asamblea arrancando en {url} (Ctrl+C para pararla)"
+  no_browser_help: No abrir la app en el navegador al arrancar.
   data_dir: "Datos en {path}"
+  data_dir_in_use: >-
+    Ya hay una Asamblea abierta con los datos de {path}. Usa esa, o arranca
+    esta con otra carpeta: asamblea --data-dir otra/carpeta serve
   migrations_applied: "Base de datos actualizada: {names}"
   serve_help: Arranca la app en este equipo (opción por defecto).
   demo_help: Lanza una revisión completa con la conexión demo y muestra el acta. No guarda nada.
@@ -43,7 +47,28 @@ connection_kinds:
   openai_api: API de OpenAI
   claude_code: Claude Code
 
+sample_project:
+  name: Proyecto de ejemplo
+  context: "Proyecto inventado para probar la app: una biblioteca de barrio que avisa por correo a sus socios para que devuelvan los libros. Sus ficheros (notifications.py y DECISIONS.md) vienen con la app."
+
 errors:
+  not_found: No existe.
+  folder_not_found: "No existe la carpeta {path}."
+  unknown_pack: "No existe el paquete de fichas {packs}."
+  review_running: La asamblea está en marcha. Espera a que termine el turno.
+  review_wrong_moment: Ahora no se puede hacer eso.
+  minutes_not_ready: El acta todavía no está lista.
+  minutes_approved: El acta está aprobada y ya no se puede cambiar.
+  convene:
+    agenda_size: El orden del día lleva de uno a tres puntos.
+    duplicate_speaker: Hay un ponente repetido.
+    speaker_count: Hacen falta de 2 a 8 ponentes.
+    round_count: Las rondas van de 1 a 4.
+    decision_missing: Escribe en cada punto la decisión que quieres validar.
+    call_limit: El tope tiene que ser de al menos una llamada.
+    connection_missing: No existe esa conexión.
+    profile_missing: Alguno de los ponentes ya no existe.
+    folder_missing: No se encuentra una de las carpetas del proyecto.
   bad_host: Cabecera Host no permitida.
   bad_origin: Petición rechazada por proceder de otro origen.
   missing_request_header: Falta la cabecera de la app en una petición que cambia datos.
@@ -147,3 +172,200 @@ minutes:
   decision: Decisión
   decision_line: "{decision}. {reason}"
   none: Nada.
+
+review_status:
+  convened: Convocada
+  running: En marcha
+  awaiting_person: Esperando tu turno
+  interrupted: Detenida
+  minutes_draft: Acta en borrador
+  approved: Acta aprobada
+
+ui:
+  common:
+    loading: Cargando…
+    error: Algo ha fallado.
+    retry: Reintentar
+    close: Cerrar
+    cancel: Cancelar
+    save: Guardar
+    demo_badge: Demo
+    skip: Ir al contenido
+    invalid_data: "Revisa los datos: falta algo o no es válido."
+    demo_note: "Conexión demo: respuestas de ejemplo, sin cuenta ni gasto."
+  menu:
+    label: Principal
+    workspace: "Espacio: {name}"
+    project: Proyecto
+    participants: Participantes
+    libraries: Bibliotecas
+    minutes_book: Libro de actas
+    connections: Conexiones
+    later: más adelante
+    my_projects: Mis proyectos
+    new_project: + Nuevo proyecto
+  project:
+    edit: Editar proyecto
+    headline: ¿Qué llevas a la asamblea?
+    question_label: Cuéntalo como a un compañero
+    question_placeholder: Por ejemplo, ¿está bien resuelto el envío de recordatorios? ¿Qué cambiarías?
+    agenda: Orden del día
+    add_item: + Añadir punto
+    remove_item: Quitar
+    item_placeholder: Punto que se trata
+    decision_placeholder: La decisión que quieres validar
+    speakers: "Ponentes: debaten"
+    change_speakers: Cambiar
+    no_speakers: Todavía no has elegido ponentes.
+    speakers_hint: "Recomendado: de {min} a {max}. Como mucho, {limit}."
+    send_title: Se les va a enviar
+    send_explained: Los participantes leen estos ficheros de las carpetas del proyecto. Desmarca lo que no venga a cuento para esta pregunta.
+    budget: "{used} de unos {budget} que caben"
+    read_only: Solo se leen. Tus ficheros no se tocan.
+    no_folders: El proyecto no tiene carpetas. Añádelas en «Editar proyecto».
+    left_out: "No caben y no se envían: {files}"
+    options: Opciones
+    options_summary: "Opciones: {rounds} rondas, {limit}"
+    no_limit_summary: sin tope de llamadas
+    limit_summary: "tope de {count} llamadas"
+    rounds: Rondas
+    pause: Parar entre rondas para que puedas pedir la palabra
+    max_calls: Tope de llamadas
+    max_calls_hint: Vacío para no poner tope.
+    quick_mode: "Modo rápido: 3 ponentes y 1 ronda"
+    estimate: "Unas {calls} llamadas a la IA"
+    convene: Convocar la asamblea
+    missing_viewpoints: "Nadie va a mirar: {labels}."
+    add_someone: Convocar a alguien
+    recent: Últimas asambleas
+    no_reviews: Todavía no hay ninguna asamblea en este proyecto.
+    write_question: Escribe qué llevas a la asamblea.
+  picker:
+    title: Elige quién debate
+    all: Todas
+    selected: "{count} elegidos"
+    limit_reached: "Como mucho, {max} ponentes."
+    done: Listo
+  edit_project:
+    title: Editar proyecto
+    new_title: Nuevo proyecto
+    intro: "Un proyecto es el producto o la idea sobre la que harás varias asambleas. Crea otro cuando cambie el producto, no la pregunta."
+    name: Nombre
+    name_placeholder: Por ejemplo, App de la biblioteca
+    context: ¿De qué trata?
+    context_placeholder: "Qué es, para quién, en qué fase está y con qué cuentas. Por ejemplo: app móvil para socios de una biblioteca, en pruebas, la llevo yo sola por las tardes."
+    context_hint: Todos los participantes lo leen antes de opinar.
+    folders: Carpetas que se leen, una por línea
+    folders_placeholder: /home/tu-usuario/proyectos/mi-app
+    folders_hint: "La ruta completa de una carpeta de tu ordenador, con código o documentos. La app solo la lee: nunca modifica ni ejecuta nada. Puedes dejarlo vacío y añadirla después."
+    more: Más opciones
+    priorities: Prioridades
+    priorities_placeholder: "Por ejemplo: primero que sea fácil de mantener, después el coste."
+    priorities_hint: Sirven para desempatar cuando la asamblea no se pone de acuerdo.
+    ignore: Ficheros que no se envían, uno por línea
+    ignore_hint: Por ejemplo, *.lock o docs/antiguo/*. Los ficheros con claves (.env, certificados…) no se envían nunca.
+    packs: Fichas extra para este tipo de proyecto
+    packs_hint: Las fichas de software (desarrollo, seguridad, producto…) están siempre. Estas solo aparecen en los proyectos que las activan.
+    pack_warehouse: "Almacén: responsable de almacén y operaria."
+    pack_games: "Juegos: jugador del género, diseño de juego, aficionada al tema y desarrollo móvil."
+  person:
+    concerns: "Le preocupa:"
+    reviews: "Revisa:"
+  room:
+    of_project: "Asamblea de {name}"
+    phases_label: Fases
+    phase_initial_reports: Informes previos
+    phase_proposal: Propuesta
+    phase_round: "Ronda {n}"
+    phase_minutes: Acta
+    in_progress: en curso
+    agenda: Orden del día
+    item_number: "Punto {n}"
+    proposal: Propuesta sobre la mesa
+    no_proposal: La secretaria la redactará después de los informes previos.
+    legend_incorporated: enmienda incorporada
+    legend_old: texto que se quiere cambiar
+    legend_new: enmienda pendiente
+    amendment_by: "Enmienda de {name}"
+    pending_amendments: Enmiendas pendientes
+    amendment_line: "{name} propone cambiar «{old}» por «{new}»"
+    hall_label: La asamblea
+    at_lectern: en el atril
+    preparing: "{name} prepara su intervención"
+    preparing_turn: prepara su turno
+    writing: redactando…
+    secretary_writing: La secretaria está redactando
+    your_turn: Tienes la palabra
+    your_turn_hint: "La asamblea te espera: añade un dato, corrige algo o sigue con la siguiente ronda."
+    results: Resultado de la votación
+    results_note: Es consultiva. Quien decide eres tú, en el acta.
+    moderator: Moderador
+    gives_floor: da la palabra
+    secretary: Secretaria
+    takes_minutes: levanta acta
+    you: Tú
+    your_seat: Tu asiento
+    adjourn: Levantar la sesión
+    adjourn_confirm: ¿Levantar la sesión? La secretaria redactará el acta con lo hablado hasta ahora.
+    statements: Intervenciones
+    statement_count: "· {n} intervenciones"
+    nobody_yet: Todavía no ha hablado nadie.
+    report: Informe previo
+    round: "Ronda {n}"
+    answers: "a {name}"
+    about_proposal: sobre la propuesta
+    evidence: Respaldo
+    risks: Riesgos
+    changed_position: "Cambia de postura. Le convenció: {by}"
+    amendment: "Enmienda: cambiar «{old}» por «{new}»"
+    vote: "Vota: {vote}"
+    awaiting_title: "Ronda {n} terminada. Tienes la palabra."
+    floor_label: Añade un dato o corrige algo antes de seguir
+    floor_information: Dato
+    floor_correction: Corrección
+    floor_send: Pedir la palabra
+    continue: "Seguir con la ronda {n}"
+    your_note: "Tú, tras la ronda {n}"
+    interrupted: La asamblea se ha detenido.
+    not_running: La asamblea no está en marcha.
+    reason_call_limit: Se alcanzó el tope de llamadas.
+    reason_server_stopped: "La app se cerró mientras estaba en marcha. Puedes reanudarla: no se repite nada."
+    reason_error: "Motivo: {detail}"
+    resume: Reanudar
+    remove_limit: Quitar el tope y reanudar
+    see_minutes: Ver el acta
+    live: En directo
+    calls: "{made} de unas {estimated} llamadas"
+  minutes:
+    title: Acta
+    back_to_room: Ver la asamblea
+    download: Descargar acta
+    download_log: Registro completo (JSONL)
+    your_vote: Tu voto
+    your_vote_hint: Se muestra aparte y nunca se suma al de los ponentes.
+    decision: Tu decisión
+    reason: Por qué
+    save_decision: Guardar la decisión
+    approve: Aprobar el acta
+    approve_hint: Al aprobarla ya no se puede cambiar.
+    approve_confirm: ¿Aprobar el acta? Después ya no se puede cambiar.
+    approved: Acta aprobada. Ya no se puede cambiar.
+    edit: Corregir el borrador
+    edited_note: "Has corregido el acta a mano: este texto es la versión válida y ya no se regenera."
+    full_minutes: El acta completa
+    confidence: "Confianza {level}"
+    agreements: Acuerdos
+    would_change: "Cambiaría si: {text}"
+    vote: Voto
+    ballot_note: Es consultiva. La decisión es tuya.
+    group_speakers: Ponentes
+    group_you: Tú
+    no_vote_yet: Sin votar
+    count_for_one: "{n} a favor"
+    count_for_many: "{n} a favor"
+    count_against_one: "{n} en contra"
+    count_against_many: "{n} en contra"
+    count_abstain_one: "{n} abstención"
+    count_abstain_many: "{n} abstenciones"
+    backing: En qué se apoya
+    not_ready: La secretaria todavía está redactando el acta.

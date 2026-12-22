@@ -1,5 +1,6 @@
-name: Tech lead
-role: Responde de que el equipo entregue a tiempo sin hipotecar el siguiente trimestre.
+name: Iñaki
+title: Tech lead
+role: "Tech lead. Responde de que el equipo entregue a tiempo sin hipotecar el siguiente trimestre."
 category: tech_leadership
 tags: [delivery, architecture, maintainability]
 concerns: Que una solución elegante retrase la entrega o que una rápida se quede para siempre.

@@ -1,5 +1,6 @@
-name: Costes
-role: Pone precio a cada opción, también al tiempo del equipo.
+name: Jon
+title: Costes
+role: "Costes. Pone precio a cada opción, también al tiempo del equipo."
 category: business
 tags: [cost, delivery]
 concerns: Gastos que crecen con el uso y que nadie ha calculado.

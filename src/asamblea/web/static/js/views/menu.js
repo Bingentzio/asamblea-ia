@@ -1,0 +1,68 @@
+// Side menu: sections of the app and the projects of the workspace.
+import { h, mount } from "../dom.js";
+import { icon } from "../icons.js";
+import { app, reloadProjects } from "../main.js";
+import { t } from "../texts.js";
+import { openProjectDialog } from "./project-dialog.js";
+
+// Only "Proyecto" works for now; the rest arrive in later phases.
+const SECTIONS = ["project", "participants", "libraries", "minutes_book", "connections"];
+
+export function renderMenu() {
+  const nav = document.getElementById("menu");
+  if (!nav || !app.workspace) return;
+  const projectHref = app.projectId ? `#/proyecto/${app.projectId}` : "#/";
+  mount(
+    nav,
+    h("div", { class: "brand" }, t("app.name")),
+    h("div", { class: "workspace" }, t("ui.menu.workspace", { name: app.workspace.name })),
+    h(
+      "ul",
+      { class: "sections" },
+      SECTIONS.map((key) =>
+        h(
+          "li",
+          {},
+          key === "project"
+            ? h("a", { href: projectHref, class: "section active", "aria-current": "page" }, icon(key, 20),
+                h("span", {}, t(`ui.menu.${key}`)))
+            : h("span", { class: "section disabled", "aria-disabled": "true" }, icon(key, 20),
+                h("span", {}, t(`ui.menu.${key}`), h("small", {}, t("ui.menu.later")))),
+        ),
+      ),
+    ),
+    h("div", { class: "menu-title" }, t("ui.menu.my_projects")),
+    h(
+      "ul",
+      { class: "projects" },
+      app.projects.map((project) =>
+        h(
+          "li",
+          {},
+          h(
+            "a",
+            {
+              href: `#/proyecto/${project.id}`,
+              class: project.id === app.projectId ? "current" : null,
+              "aria-current": project.id === app.projectId ? "true" : null,
+            },
+            project.name,
+          ),
+        ),
+      ),
+    ),
+    h(
+      "button",
+      {
+        type: "button",
+        class: "link",
+        onClick: () =>
+          openProjectDialog(null, async (created) => {
+            await reloadProjects();
+            location.hash = `#/proyecto/${created.id}`;
+          }),
+      },
+      t("ui.menu.new_project"),
+    ),
+  );
+}

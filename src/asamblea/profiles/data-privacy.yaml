@@ -1,5 +1,6 @@
-name: Datos y privacidad
-role: Se pregunta qué datos se guardan, quién los ve y cuánto tiempo.
+name: Ainhoa
+title: Privacidad
+role: "Datos y privacidad. Se pregunta qué datos se guardan, quién los ve y cuánto tiempo."
 category: risk
 tags: [privacy, security]
 concerns: Guardar datos personales sin necesidad o sin poder borrarlos.

@@ -71,7 +71,7 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
         "items": items,
         "evidence_basis": dict(Counter(e.basis for e in evidence)),
         "citation_status": dict(Counter(e.check_status for e in evidence if e.check_status)),
-        "speakers": {p.id: p.name for p in state.speakers},
+        "speakers": {p.id: p.label for p in state.speakers},
         "files_sent": len(state.files),
         "code_commits": state.code_commits,
     }

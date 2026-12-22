@@ -23,6 +23,10 @@ dev = [
     "httpx2>=2.18",
     "ruff>=0.6",
 ]
+# Browser tests (tests/browser). After installing: python -m playwright install chromium
+browser = [
+    "pytest-playwright>=0.10.0",
+]
 
 [project.scripts]
 asamblea = "asamblea.cli:main"

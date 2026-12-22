@@ -24,6 +24,21 @@ def test_builtin_catalogue_is_complete():
     assert {p.id for p in load_builtin_profiles()} == EXPECTED_BUILTINS
 
 
+def test_builtin_profiles_have_a_first_name_and_a_short_role():
+    builtins = load_builtin_profiles()
+    names = [p.name for p in builtins]
+    assert len(set(names)) == len(names), "two built-in profiles share a first name"
+    for profile in builtins:
+        assert profile.title and len(profile.title) <= 20, profile.id
+        assert profile.label == f"{profile.name} ({profile.title})"
+
+
+def test_short_role_is_stored_and_kept_by_a_copy(db):
+    assert profiles.get_profile(db, "security").title == "Seguridad"
+    copy = profiles.duplicate_profile(db, "security", name="Edurne prudente")
+    assert copy.title == "Seguridad" and copy.label == "Edurne prudente (Seguridad)"
+
+
 def test_builtin_profiles_only_use_fixed_tags():
     fixed = {t.slug for t in load_fixed_tags()}
     for profile in load_builtin_profiles():

@@ -26,10 +26,15 @@ def utc_now() -> str:
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
-    """Open a connection in autocommit mode; use ``transaction()`` to group writes."""
+    """Open a connection in autocommit mode; use ``transaction()`` to group writes.
+
+    A connection may be opened in one thread and used in another (the web server
+    does that), but never by two threads at the same time: each request and each
+    running review opens its own.
+    """
     if str(path) != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, isolation_level=None)
+    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 5000")

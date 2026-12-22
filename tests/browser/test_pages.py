@@ -1,0 +1,240 @@
+"""The page, as a person uses it: convene, follow the debate, take the floor, approve."""
+
+import re
+
+from playwright.sync_api import expect
+
+WRITE = {"X-Asamblea": "1"}
+
+
+def convene_from_the_form(page, question="¿Está bien el envío de recordatorios?"):
+    page.get_by_placeholder("Por ejemplo").fill(question)
+    page.get_by_role("button", name="Convocar la asamblea").click()
+    expect(page).to_have_url(re.compile(r"#/revision/\d+$"))
+
+
+def convene_by_api(page, server, **overrides):
+    body = {
+        "project_id": 1,
+        "question": "¿Mantenemos los reintentos?",
+        "review_type": "code_review",
+        "agenda": [{"title": "Reintentos"}],
+        "speaker_ids": ["senior-developer", "security", "qa"],
+        "connection_id": 1,
+        "rounds": 1,
+        "pause_between_rounds": False,
+        **overrides,
+    }
+    response = page.request.post(f"{server.url}/api/reviews", data=body, headers=WRITE)
+    assert response.ok, response.text()
+    return response.json()["id"]
+
+
+def wait_until_stopped(page, server, review_id):
+    """Until the review stops running; returns its view."""
+    for _ in range(200):
+        view = page.request.get(f"{server.url}/api/reviews/{review_id}").json()
+        if not view["is_running"]:
+            return view
+        page.wait_for_timeout(50)
+    raise AssertionError("The review never stopped")
+
+
+def test_first_screen_is_the_sample_project(app_page):
+    expect(app_page).to_have_url(re.compile(r"#/proyecto/1$"))
+    expect(app_page.get_by_role("heading", name="¿Qué llevas a la asamblea?")).to_be_visible()
+    expect(app_page.get_by_text("notifications.py", exact=True)).to_be_visible()
+    expect(app_page.get_by_text("Solo se leen. Tus ficheros no se tocan.")).to_be_visible()
+    expect(app_page.get_by_text("Unas 17 llamadas a la IA")).to_be_visible()
+
+
+def test_a_participant_shows_their_card(app_page):
+    edurne = app_page.locator(".people .participant", has_text="Edurne")
+    expect(edurne).to_contain_text("Seguridad")
+    card = app_page.locator("#participant-card")
+    height = app_page.evaluate("document.documentElement.scrollHeight")
+    edurne.hover()
+    expect(card).to_be_visible()
+    expect(card).to_contain_text("Le preocupa:")
+    # It floats: the page does not grow, and the card stays inside the window.
+    assert app_page.evaluate("document.documentElement.scrollHeight") == height
+    box = card.bounding_box()
+    assert box["y"] >= 0 and box["y"] + box["height"] <= app_page.viewport_size["height"]
+    app_page.mouse.move(0, 0)
+    expect(card).to_be_hidden()
+    # A tap (focus) opens it too, for touch screens and the keyboard.
+    edurne.focus()
+    expect(card).to_be_visible()
+
+
+def test_faces_are_drawn_from_the_seed(app_page):
+    faces = app_page.locator(".people .avatar")
+    expect(faces.first.locator("svg")).to_be_visible()
+    # The same seed gives the same face; different profiles get different ones.
+    drawn = app_page.evaluate(
+        """async () => {
+          const { faceSvg } = await import('/static/js/faces.js');
+          const once = faceSvg('senior-developer', 'rebut').outerHTML;
+          return [once === faceSvg('senior-developer', 'rebut').outerHTML,
+                  once === faceSvg('security', 'rebut').outerHTML,
+                  once === faceSvg('senior-developer', 'support').outerHTML];
+        }"""
+    )
+    assert drawn == [True, False, False]
+
+
+def test_a_whole_review_from_the_page(app_page):
+    page = app_page
+    convene_from_the_form(page)
+
+    # The form pauses between rounds by default: the person gets the floor.
+    expect(page.get_by_text("Ronda 1 terminada. Tienes la palabra.")).to_be_visible()
+    # A pending amendment shows in place: the old text struck through, the new one beside it.
+    amendment = page.locator(".proposal-card .amendment-inline").first
+    expect(amendment.locator("del")).to_be_visible()
+    expect(amendment.locator("ins.pending")).to_be_visible()
+    # The assembly waits for the person: their seat lights up and they are at the lectern.
+    expect(page.locator(".seat.you.turn")).to_be_visible()
+    expect(page.locator(".lectern.your-turn")).to_contain_text("Tienes la palabra")
+    # Statements are folded by round: the initial reports and round 1 so far.
+    expect(page.locator("details.round")).to_have_count(2)
+    page.get_by_label("Añade un dato o corrige algo antes de seguir").fill("Somos 300 socios.")
+    page.get_by_role("button", name="Pedir la palabra").click()
+    expect(page.get_by_text("Somos 300 socios.")).to_be_visible()
+    page.get_by_role("button", name="Seguir con la ronda 2").click()
+
+    # Once they have voted: a hand up in every seat and the result in the middle.
+    expect(page.locator(".lectern.results")).to_contain_text("Resultado de la votación")
+    expect(page.locator(".raised-hand")).to_have_count(page.locator(".hall .seat:not(.you)").count())
+    page.get_by_role("link", name="Ver el acta").click()
+    # The result first; the full text, folded, one click away.
+    expect(page.get_by_text("El acta completa")).to_be_visible()
+    expect(page.get_by_role("heading", name="Acuerdos", exact=True)).to_be_visible()
+
+    page.get_by_role("button", name="A favor").click()
+    expect(page.get_by_role("button", name="A favor")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".vote-bar", has_text="Tú")).to_contain_text("1 a favor")
+
+    page.get_by_role("button", name="Aceptada").click()
+    page.get_by_label("Por qué").last.fill("Me convence")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Aprobar el acta").click()
+    expect(page.get_by_text("Acta aprobada. Ya no se puede cambiar.")).to_be_visible()
+    page.get_by_text("El acta completa").click()
+    expect(page.get_by_text("Me convence").first).to_be_visible()
+
+
+def test_model_and_person_text_is_never_html(app_page, server):
+    review_id = convene_by_api(app_page, server, question="<img src=x onerror=alert(1)> ¿Vale?")
+    app_page.goto(f"{server.url}/#/revision/{review_id}")
+    expect(app_page.get_by_role("heading", name="<img src=x onerror=alert(1)> ¿Vale?")).to_be_visible()
+    assert app_page.locator("main img").count() == 0
+
+
+def test_correcting_the_draft_survives_other_actions(app_page, server):
+    review_id = convene_by_api(app_page, server)
+    wait_until_stopped(app_page, server, review_id)
+    app_page.goto(f"{server.url}/#/revision/{review_id}/acta")
+    app_page.get_by_text("El acta completa").click()
+    app_page.get_by_role("button", name="Corregir el borrador").click()
+    draft = app_page.locator("textarea.mono")
+    draft.fill("# Mi corrección")
+    app_page.get_by_role("button", name="En contra").click()  # Redraws the screen.
+    expect(draft).to_have_value("# Mi corrección")
+    app_page.get_by_role("button", name="Guardar", exact=True).click()
+    # Corrected by hand, the full text is the valid version and is shown open.
+    expect(app_page.get_by_role("heading", name="Mi corrección")).to_be_visible()
+
+
+def test_options_stay_open_while_changing_them(app_page):
+    app_page.get_by_text("Opciones: 2 rondas").click()
+    app_page.locator("details.options select").select_option("3")
+    expect(app_page.locator("details.options select")).to_be_visible()
+    expect(app_page.get_by_text("Opciones: 3 rondas")).to_be_visible()
+
+
+def test_blank_agenda_items_fall_back_to_the_question(app_page):
+    app_page.get_by_role("button", name="+ Añadir punto").click()
+    convene_from_the_form(app_page, "¿Seguimos así?")
+    expect(app_page.get_by_text("1. ¿Seguimos así?")).to_be_visible()
+
+
+def test_a_late_answer_never_redraws_a_screen_already_left(app_page, server):
+    review_id = convene_by_api(app_page, server)
+
+    def slow(route):
+        app_page.wait_for_timeout(1500)
+        route.continue_()
+
+    app_page.route("**/api/reviews/preview", slow)
+    app_page.get_by_role("button", name="Valorar una idea").click()  # Asks for a new estimate.
+    app_page.evaluate(f"location.hash = '#/revision/{review_id}'")
+    heading = app_page.get_by_role("heading", name="¿Mantenemos los reintentos?")
+    expect(heading).to_be_visible()
+    app_page.wait_for_timeout(2000)  # The estimate arrives now.
+    expect(heading).to_be_visible()
+
+
+def test_a_stuck_review_can_be_resumed(app_page, server):
+    review_id = convene_by_api(app_page, server, max_calls=2)
+    wait_until_stopped(app_page, server, review_id)
+    conn = server.db()
+    # As if the runner had died without saying so.
+    conn.execute(
+        "UPDATE review SET status = 'running', stop_reason = NULL, max_calls = NULL WHERE id = ?",
+        (review_id,),
+    )
+    conn.close()
+    app_page.goto(f"{server.url}/#/revision/{review_id}")
+    expect(app_page.get_by_text("La asamblea no está en marcha.")).to_be_visible()
+    app_page.get_by_role("button", name="Reanudar").click()
+    expect(app_page.get_by_role("link", name="Ver el acta")).to_be_visible()
+
+
+def test_new_project_from_the_menu(app_page, tmp_path):
+    folder = tmp_path / "code"
+    folder.mkdir()
+    (folder / "main.py").write_text("print('hola')\n", encoding="utf-8")
+    app_page.get_by_role("button", name="+ Nuevo proyecto").click()
+    dialog = app_page.get_by_role("dialog")
+    dialog.get_by_label("Nombre").fill("Mi app")
+    dialog.get_by_label("Carpetas que se leen, una por línea").fill(str(folder))
+    dialog.get_by_role("button", name="Guardar").click()
+    expect(app_page.get_by_role("link", name="Mi app")).to_be_visible()
+    expect(app_page.get_by_text("main.py")).to_be_visible()
+
+
+def test_narrow_screen(app_page, server):
+    five = ["senior-developer", "security", "qa", "support", "devils-advocate"]
+    review_id = convene_by_api(app_page, server, speaker_ids=five)
+    app_page.set_viewport_size({"width": 390, "height": 844})
+    app_page.goto(f"{server.url}/#/revision/{review_id}")
+    expect(app_page.get_by_role("link", name="Ver el acta")).to_be_visible()
+    width = app_page.evaluate("document.documentElement.scrollWidth")
+    assert width <= 390, "Nothing should overflow sideways on a phone"
+    # The hall grows with its seats: nothing of it covers the statements below.
+    rounds = app_page.locator("details.round")
+    rounds.first.locator("summary").click(timeout=3000)
+    expect(rounds.first).to_have_attribute("open", "")
+
+
+def test_the_speaker_picker_keeps_its_size(app_page):
+    app_page.get_by_role("button", name="Cambiar").first.click()
+    dialog = app_page.locator("dialog[open]")
+    expect(dialog).to_be_visible()
+    # The limit warning only shows after trying to go past the limit.
+    expect(dialog.get_by_text("Como mucho, 8 ponentes.")).to_be_hidden()
+
+    def size(locator):
+        box = locator.bounding_box()
+        return round(box["width"]), round(box["height"])
+
+    window_sizes, card_sizes = set(), set()
+    chips = dialog.locator(".chips button")
+    for i in range(chips.count()):
+        chips.nth(i).click()
+        expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
+        window_sizes.add(size(dialog))
+        card_sizes.update(size(card) for card in dialog.locator(".profile-option").all())
+    assert len(window_sizes) == 1, window_sizes
+    assert len(card_sizes) == 1, card_sizes

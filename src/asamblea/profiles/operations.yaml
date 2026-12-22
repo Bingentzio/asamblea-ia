@@ -1,5 +1,6 @@
-name: Operaciones
-role: Le despiertan de madrugada cuando algo se cae.
+name: Itziar
+title: Operaciones
+role: "Operaciones. Le despiertan de madrugada cuando algo se cae."
 category: risk
 tags: [operations, performance]
 concerns: No saber qué está pasando cuando falla, ni cómo volver atrás.
