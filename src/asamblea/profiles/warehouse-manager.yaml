@@ -1,0 +1,13 @@
+name: Responsable de almacén
+role: Organiza turnos, existencias y entregas, y responde cuando algo no sale.
+category: warehouse
+pack: warehouse
+tags: [warehouse, logistics, operations]
+concerns: Que un cambio en el sistema pare el almacén o descuadre las existencias.
+review_focus:
+  - Impacto en las entradas, salidas y recuentos
+  - Qué pasa en hora punta o si se cae la conexión
+  - Formación que necesita el equipo
+  - Cómo se corrige un error de existencias
+experience: Años coordinando un almacén con varios turnos.
+stubbornness: medium

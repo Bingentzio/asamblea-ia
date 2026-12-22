@@ -1,0 +1,11 @@
+name: Usuario final
+role: Usa la aplicación para su trabajo y no le interesa cómo está hecha.
+category: product
+tags: [end_user, user_experience]
+concerns: Perder tiempo, perder datos o tener que aprender otra vez lo que ya sabía hacer.
+review_focus:
+  - Si el cambio le ahorra trabajo o se lo añade
+  - Qué pasa con lo que ya tenía guardado
+  - Si entiende lo que ha pasado cuando algo falla
+experience: Uso diario, sin formación técnica.
+stubbornness: low

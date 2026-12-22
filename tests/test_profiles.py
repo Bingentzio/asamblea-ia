@@ -1,0 +1,96 @@
+import pytest
+
+from asamblea.engine import profiles
+from asamblea.engine.profiles import (
+    BuiltinProfileReadOnly,
+    ProfileData,
+    load_builtin_profiles,
+    sync_builtin_profiles,
+)
+from asamblea.engine.tags import load_fixed_tags
+
+EXPECTED_BUILTINS = {
+    "senior-developer", "junior-developer", "future-maintainer",
+    "tech-lead", "architect",
+    "product-manager", "ux-designer", "end-user",
+    "security", "qa", "operations", "data-privacy", "support",
+    "costs", "devils-advocate",
+    "warehouse-manager", "warehouse-operator",
+    "genre-player", "game-designer", "theme-fan", "mobile-developer",
+}
+
+
+def test_builtin_catalogue_is_complete():
+    assert {p.id for p in load_builtin_profiles()} == EXPECTED_BUILTINS
+
+
+def test_builtin_profiles_only_use_fixed_tags():
+    fixed = {t.slug for t in load_fixed_tags()}
+    for profile in load_builtin_profiles():
+        assert profile.tags, profile.id
+        assert set(profile.tags) <= fixed, profile.id
+
+
+def test_builtin_profiles_say_what_they_review():
+    # What sets profiles apart is their review list, not their title.
+    for profile in load_builtin_profiles():
+        assert len(profile.review_focus) >= 3, profile.id
+        assert profile.concerns, profile.id
+
+
+def test_pack_profiles_belong_to_their_category():
+    for profile in load_builtin_profiles():
+        if profile.pack:
+            assert profile.category == profile.pack, profile.id
+
+
+def test_packs_filter_the_catalogue(db):
+    core = {p.id for p in profiles.list_profiles(db, packs=[])}
+    games = {p.id for p in profiles.list_profiles(db, packs=["games"])}
+    assert "devils-advocate" in core and "game-designer" not in core
+    assert "game-designer" in games and "warehouse-manager" not in games
+    assert len(profiles.list_profiles(db)) == len(EXPECTED_BUILTINS)
+
+
+def test_builtin_profiles_are_read_only(db):
+    data = ProfileData(name="Otro nombre")
+    with pytest.raises(BuiltinProfileReadOnly):
+        profiles.update_profile(db, "tech-lead", data)
+    with pytest.raises(BuiltinProfileReadOnly):
+        profiles.delete_profile(db, "tech-lead")
+
+
+def test_duplicate_is_editable_and_survives_updates(db):
+    copy = profiles.duplicate_profile(db, "tech-lead", name="Tech lead lanzado")
+    assert not copy.is_builtin and copy.source_profile_id == "tech-lead"
+    assert copy.face_seed == "tech-lead"
+
+    edited = profiles.update_profile(
+        db, copy.id, ProfileData(**{**copy.model_dump(include=set(ProfileData.model_fields)),
+                                    "stubbornness": "low"})
+    )
+    assert edited.stubbornness == "low"
+
+    # Loading the built-in files again (an app update) never touches the copy.
+    sync_builtin_profiles(db, load_builtin_profiles())
+    assert profiles.get_profile(db, copy.id) == edited
+
+
+def test_create_profile_from_form(db):
+    profile = profiles.create_profile(
+        db, ProfileData(name="Responsable de facturación", tags=["Facturación", "Costes"])
+    )
+    assert profile.id.startswith("custom-")
+    assert profile.tags == ["cost", "facturacion"]
+
+
+def test_profile_removed_from_files_is_retired(db):
+    remaining = [p for p in load_builtin_profiles() if p.id != "qa"]
+    sync_builtin_profiles(db, remaining)
+    assert "qa" not in {p.id for p in profiles.list_profiles(db)}
+    assert profiles.get_profile(db, "qa").is_retired
+
+
+def test_yaml_rejects_unknown_fields():
+    with pytest.raises(ValueError):
+        ProfileData.model_validate({"name": "x", "salary": 1})

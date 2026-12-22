@@ -1,0 +1,26 @@
+# Etiquetas fijas: clave en el código y texto que se muestra.
+# Sirven para filtrar fichas, repartir asistentes y calcular el quórum.
+# Las etiquetas creadas al vuelo no van aquí: viven en la base de datos.
+
+code_quality: Calidad del código
+maintainability: Mantenimiento
+architecture: Arquitectura
+delivery: Plazos y entrega
+learning_curve: Curva de aprendizaje
+performance: Rendimiento
+product: Producto
+user_experience: Experiencia de usuario
+accessibility: Accesibilidad
+end_user: Usuario final
+security: Seguridad
+testing: Pruebas y calidad
+operations: Operaciones
+support: Soporte técnico
+privacy: Datos y privacidad
+cost: Costes
+critique: Crítica
+warehouse: Almacén
+logistics: Logística
+games: Juegos
+game_design: Diseño de juegos
+mobile: Móvil

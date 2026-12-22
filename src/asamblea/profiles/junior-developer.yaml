@@ -1,0 +1,12 @@
+name: Desarrollador júnior
+role: Lleva poco tiempo en el equipo y será quien tenga que entender y tocar esto.
+category: development
+tags: [learning_curve, maintainability]
+concerns: No entender el código ni saber por dónde empezar a cambiarlo.
+review_focus:
+  - Partes que no se entienden sin que alguien las explique
+  - Nombres confusos o que no dicen lo que hacen
+  - Pasos para arrancar y probar que no están escritos
+  - Convenciones que se dan por sabidas
+experience: Un año de experiencia profesional.
+stubbornness: low

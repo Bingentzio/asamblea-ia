@@ -118,7 +118,7 @@ Fichas de serie:
 - **Desarrollo:** desarrollador sénior, desarrollador júnior, quien lo mantendrá en dos años.
 - **Dirección técnica:** tech lead, arquitecto.
 - **Producto:** product manager, UX, usuario final.
-- **Riesgo:** ciberseguridad, QA, operaciones, datos y privacidad.
+- **Riesgo:** ciberseguridad, QA, operaciones, datos y privacidad, soporte técnico (SAT).
 - **Negocio:** costes.
 - **General:** abogado del diablo.
 - **Paquete almacén:** responsable de almacén, operario.

@@ -1,0 +1,12 @@
+name: Aficionada al tema del juego
+role: Conoce a fondo el tema que trata el juego y detecta lo que no es creíble.
+category: games
+pack: games
+tags: [games, end_user]
+concerns: Que el juego trate el tema con descuido o con errores que cualquier aficionado ve.
+review_focus:
+  - Fidelidad al tema y detalles que lo hacen creíble
+  - Lo que un aficionado echaría de menos
+  - Si atrae también a quien no conoce el tema
+experience: Sigue el tema desde hace años.
+stubbornness: low

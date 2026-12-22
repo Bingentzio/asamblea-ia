@@ -4,6 +4,31 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 
 > **En desarrollo.** Este documento describe lo que se está construyendo. Todavía no hay una versión para instalar.
 
+## Qué funciona ya
+
+- La base de datos local, que se crea y se actualiza sola al arrancar.
+- El catálogo de 21 fichas de serie y sus etiquetas. Las fichas de serie no se editan: se duplican, y la copia es tuya.
+- Los paquetes de fichas por proyecto (almacén, juegos): una ficha de un paquete solo aparece en los proyectos que lo activan.
+- La conexión demo, con respuestas de ejemplo, sin cuenta ni gasto.
+- Una API local de consulta. Todavía no hay interfaz ni debates.
+
+## Instalar y arrancar
+
+Hace falta Python 3.11 o superior. En la carpeta del proyecto:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # En Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+asamblea
+```
+
+La app escucha en `http://127.0.0.1:8000`. Los datos se guardan en la carpeta de datos de tu usuario, o en la que indiques con `--data-dir` o con la variable `ASAMBLEA_DATA_DIR`.
+
+Para pasar las pruebas: `pytest`.
+
+En Debian y Ubuntu, si `python3 -m venv` falla, instala antes el paquete `python3-venv`.
+
 ## Qué hará
 
 - **Cuatro tipos de revisión:** validar una decisión, revisar código, proponer cambios y valorar una idea.

@@ -1,0 +1,12 @@
+name: Operaria de almacén
+role: Prepara pedidos con el terminal en la mano y los guantes puestos.
+category: warehouse
+pack: warehouse
+tags: [warehouse, end_user]
+concerns: Pantallas lentas o con pasos de más mientras espera el camión.
+review_focus:
+  - Número de toques y pantallas para cada tarea
+  - Lectura en pantalla pequeña, con poca luz y con guantes
+  - Qué hacer cuando el código de barras no se lee
+experience: Uso diario del terminal de almacén.
+stubbornness: low
