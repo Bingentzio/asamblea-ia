@@ -51,13 +51,18 @@ def test_first_screen_is_the_sample_project(app_page):
 def test_a_participant_shows_their_card(app_page):
     edurne = app_page.locator(".people .participant", has_text="Edurne")
     expect(edurne).to_contain_text("Seguridad")
-    card = edurne.locator(".participant-card")
-    expect(card).to_be_hidden()
+    card = app_page.locator("#participant-card")
+    height = app_page.evaluate("document.documentElement.scrollHeight")
     edurne.hover()
     expect(card).to_be_visible()
     expect(card).to_contain_text("Le preocupa:")
-    # A tap (focus) opens it too, for touch screens and the keyboard.
+    # It floats: the page does not grow, and the card stays inside the window.
+    assert app_page.evaluate("document.documentElement.scrollHeight") == height
+    box = card.bounding_box()
+    assert box["y"] >= 0 and box["y"] + box["height"] <= app_page.viewport_size["height"]
     app_page.mouse.move(0, 0)
+    expect(card).to_be_hidden()
+    # A tap (focus) opens it too, for touch screens and the keyboard.
     edurne.focus()
     expect(card).to_be_visible()
 
@@ -84,6 +89,12 @@ def test_a_whole_review_from_the_page(app_page):
 
     # The form pauses between rounds by default: the person gets the floor.
     expect(page.get_by_text("Ronda 1 terminada. Tienes la palabra.")).to_be_visible()
+    # A pending amendment shows in place: the old text struck through, the new one beside it.
+    amendment = page.locator(".proposal-card .amendment-inline").first
+    expect(amendment.locator("del")).to_be_visible()
+    expect(amendment.locator("ins.pending")).to_be_visible()
+    # Statements are folded by round: the initial reports and round 1 so far.
+    expect(page.locator("details.round")).to_have_count(2)
     page.get_by_label("Añade un dato o corrige algo antes de seguir").fill("Somos 300 socios.")
     page.get_by_role("button", name="Pedir la palabra").click()
     expect(page.get_by_text("Somos 300 socios.")).to_be_visible()

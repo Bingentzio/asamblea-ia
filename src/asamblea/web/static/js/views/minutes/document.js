@@ -26,15 +26,19 @@ function reading({ state, redraw }, approved) {
   return h(
     "article",
     { class: "minutes-doc" },
-    minutesSummary(state.view, minutes),
-    // Corrected by hand, the full text is the valid version: it is shown open.
     h(
-      "details",
-      { class: "full-minutes", open: minutes.is_edited },
-      h("summary", {}, t("ui.minutes.full_minutes")),
-      minutes.is_edited ? h("p", { class: "notice warning" }, t("ui.minutes.edited_note")) : null,
-      renderMarkdown(minutes.markdown),
-      approved ? null : correct,
+      "div",
+      { class: "minutes-grid" },
+      minutesSummary(state.view, minutes),
+      // Corrected by hand, the full text is the valid version: it is shown open.
+      h(
+        "details",
+        { class: "full-minutes", open: minutes.is_edited },
+        h("summary", {}, t("ui.minutes.full_minutes")),
+        minutes.is_edited ? h("p", { class: "notice warning" }, t("ui.minutes.edited_note")) : null,
+        renderMarkdown(minutes.markdown),
+        approved ? null : correct,
+      ),
     ),
   );
 }

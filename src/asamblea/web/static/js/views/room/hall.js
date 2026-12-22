@@ -93,16 +93,44 @@ function lecternContent(view, lectern) {
   }
   const stance = statement.stances[0];
   const target = stance?.target ? speakerOf(view, stance.target).name : null;
+  // A new statement is said little by little; the face shows the stance at the end.
+  const speaking = stance && !alreadySaid.has(statement.id) && !reducedMotion();
+  alreadySaid.add(statement.id);
+  const face = avatar(speaker, { size: LECTERN_SIZE, mood: speaking ? null : stance?.stance });
+  if (speaking) face.classList.add("arriving");
+  const words = stance ? h("p", { "aria-live": "polite" }, speaking ? "" : stance.reason) : null;
+  const badge = stance ? stanceBadge(stance.stance, target) : null;
+  if (speaking) {
+    badge.classList.add("waiting");
+    sayLittleByLittle(words, stance.reason, () => {
+      const withStance = avatar(speaker, { size: LECTERN_SIZE, mood: stance.stance });
+      withStance.classList.add("arriving");
+      face.replaceWith(withStance);
+      badge.classList.remove("waiting");
+    });
+  }
   return h(
     "div",
     { class: "lectern-speaker" },
-    avatar(speaker, { size: LECTERN_SIZE, mood: stance?.stance }),
-    h(
-      "div",
-      {},
-      h("strong", {}, speaker.name),
-      stance ? h("p", {}, stance.reason) : null,
-      stance ? stanceBadge(stance.stance, target) : null,
-    ),
+    face,
+    h("div", {}, h("strong", {}, speaker.name), words, badge),
   );
+}
+
+// Statements already said at the lectern: a redraw shows them whole, without starting over.
+const alreadySaid = new Set();
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Writes `text` into `element` a few characters at a time, then calls `done`. */
+function sayLittleByLittle(element, text, done) {
+  const duration = Math.min(2600, 18 * text.length);
+  const start = performance.now();
+  const step = (now) => {
+    if (!element.isConnected && now - start > 50) return; // The room was drawn again.
+    const shown = Math.ceil((text.length * (now - start)) / duration);
+    element.textContent = text.slice(0, shown);
+    if (shown < text.length) requestAnimationFrame(step);
+    else done();
+  };
+  requestAnimationFrame(step);
 }

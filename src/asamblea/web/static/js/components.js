@@ -15,34 +15,80 @@ export function avatar(speaker, { size = 64, mood = null } = {}) {
 
 /**
  * A participant: face, name and short role. Pointing at it or tapping it (it takes
- * the focus) opens their card: what they are, what worries them and what they review.
+ * the focus) shows their card: what they are, what worries them and what they review.
  * `extra` goes under the name, such as their stance in the room.
  */
-export function person(speaker, { size = 64, mood = null, extra = null, label = null } = {}) {
+export function person(speaker, { size = 64, mood = null, extra = null } = {}) {
+  const show = (event) => showCard(event.currentTarget, speaker);
   return h(
     "span",
-    { class: "participant", tabindex: "0", "aria-label": `${speaker.name}${speaker.title ? `, ${speaker.title}` : ""}` },
+    {
+      class: "participant",
+      tabindex: "0",
+      "aria-label": `${speaker.name}${speaker.title ? `, ${speaker.title}` : ""}`,
+      onMouseEnter: show,
+      onFocus: show,
+      onMouseLeave: hideCard,
+      onBlur: hideCard,
+    },
     avatar(speaker, { size, mood }),
-    h("span", { class: "participant-name" }, label ?? speaker.name),
+    h("span", { class: "participant-name" }, speaker.name),
     speaker.title ? h("span", { class: "participant-title" }, speaker.title) : null,
     extra,
-    personCard(speaker),
   );
 }
 
-function personCard(speaker) {
-  if (!speaker.role && !speaker.concerns) return null;
+// One floating card for the whole page. It takes no room in the page: it is placed
+// beside the face, above it if there is no room below, and always inside the window.
+let card = null;
+const GAP = 8;
+
+function showCard(anchor, speaker) {
+  if (!speaker.role && !speaker.concerns) return;
+  if (!card) {
+    card = h("div", { class: "participant-card", role: "tooltip", id: "participant-card" });
+    document.body.append(card);
+    window.addEventListener("scroll", hideCard, { passive: true });
+    window.addEventListener("hashchange", hideCard);
+  }
+  card.replaceChildren(...cardContent(speaker));
+  card.style.visibility = "hidden";
+  card.hidden = false;
+  const box = anchor.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = card;
+  const below = box.bottom + GAP;
+  const top = below + height <= innerHeight - GAP ? below : Math.max(GAP, box.top - GAP - height);
+  const left = Math.min(Math.max(GAP, box.left + box.width / 2 - width / 2), innerWidth - width - GAP);
+  card.style.top = `${top}px`;
+  card.style.left = `${left}px`;
+  card.style.visibility = "";
+  anchor.setAttribute("aria-describedby", card.id);
+  // Screens redraw while the pointer rests on a face: the card goes with its face.
+  const follow = () => {
+    if (card.hidden) return;
+    if (anchor.isConnected) requestAnimationFrame(follow);
+    else hideCard();
+  };
+  requestAnimationFrame(follow);
+}
+
+function hideCard() {
+  if (card) card.hidden = true;
+}
+
+function cardContent(speaker) {
   const focus = speaker.review_focus ?? [];
-  return h(
-    "span",
-    { class: "participant-card", role: "tooltip" },
-    h("strong", {}, [speaker.name, speaker.title].filter(Boolean).join(" · ")),
-    speaker.role ? h("span", {}, speaker.role) : null,
-    speaker.concerns ? h("span", {}, h("b", {}, t("ui.person.concerns")), " ", speaker.concerns) : null,
-    focus.length
-      ? h("span", {}, h("b", {}, t("ui.person.reviews")), h("ul", {}, focus.map((item) => h("li", {}, item))))
-      : null,
-  );
+  return [
+    h(
+      "div",
+      { class: "card-head" },
+      avatar(speaker, { size: 40 }),
+      h("div", {}, h("strong", {}, speaker.name), speaker.title ? h("div", { class: "muted small" }, speaker.title) : null),
+    ),
+    speaker.role ? h("p", {}, speaker.role) : null,
+    speaker.concerns ? h("p", {}, h("b", {}, t("ui.person.concerns")), " ", speaker.concerns) : null,
+    focus.length ? h("div", {}, h("b", {}, t("ui.person.reviews")), h("ul", {}, focus.map((item) => h("li", {}, item)))) : null,
+  ];
 }
 
 /** Supports, qualifies or rebuts: colour, icon and text together. */

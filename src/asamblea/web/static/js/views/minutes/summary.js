@@ -45,7 +45,7 @@ function resultCard(view, secretary) {
 }
 
 function ideaBlock(idea) {
-  return section(
+  return section("idea",
     t("minutes.idea"),
     idea.must_be_true.length
       ? [h("div", { class: "label" }, t("minutes.idea_must_be_true")), list(idea.must_be_true)]
@@ -56,7 +56,7 @@ function ideaBlock(idea) {
 }
 
 function agreements(items) {
-  return section(
+  return section("agreements",
     t("ui.minutes.agreements"),
     items.map((item) =>
       h(
@@ -82,7 +82,7 @@ function agreements(items) {
 
 function tasks(taskList) {
   if (!taskList.length) return null;
-  return section(
+  return section("tasks",
     t("minutes.tasks"),
     h(
       "table",
@@ -113,7 +113,7 @@ function ballot(view, items) {
     view.votes.find((v) => v.voter_kind === kind && v.agenda_item_id === itemId && (!voterId || v.voter_id === voterId));
   const several = items.length > 1;
   const itemName = (item) => (several ? t("ui.room.item_number", { n: item.position }) : t("ui.minutes.vote"));
-  return section(
+  return section("ballot",
     t("minutes.ballot"),
     h("p", { class: "small muted" }, t("ui.minutes.ballot_note")),
     h(
@@ -181,19 +181,19 @@ function disagreements(view, payload) {
     ...secretary.disagreements,
   ];
   if (!lines.length) return null;
-  return section(t("minutes.disagreements"), list(lines));
+  return section("disagreements", t("minutes.disagreements"), list(lines));
 }
 
 function assumptions(lines) {
   if (!lines.length) return null;
-  return section(t("minutes.assumptions"), list(lines));
+  return section("assumptions", t("minutes.assumptions"), list(lines));
 }
 
 /** How much of the debate rests on code, documents, the person's data or assumptions. */
 function backing(counts) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   if (!total) return null;
-  return section(
+  return section("backing",
     t("ui.minutes.backing"),
     h(
       "ul",
@@ -212,8 +212,9 @@ function backing(counts) {
   );
 }
 
-function section(title, ...children) {
-  return h("section", { class: "minutes-section" }, h("h2", {}, title), children);
+/** `kind` places the section in the two-column layout of wide screens. */
+function section(kind, title, ...children) {
+  return h("section", { class: `minutes-section section-${kind}` }, h("h2", {}, title), children);
 }
 
 function list(lines) {

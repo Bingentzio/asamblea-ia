@@ -357,7 +357,7 @@ ins { text-decoration: none; background: var(--support-soft); border-bottom: 3px
 .table { background: var(--wood); color: #fff; border: 2.5px solid #16181D; }
 
 /* --- minutes: the result first ------------------------------------------------------ */
-.minutes-doc { display: grid; gap: 26px; padding: 0; }
+.minutes-doc { padding: 0; }
 .result-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 300px); gap: 24px; align-items: center;
   background: var(--surface); border: var(--border); border-radius: var(--radius); padding: 28px 30px; box-shadow: var(--shadow); }
 .result-card h1 { font-size: clamp(1.4rem, 2.6vw, 2rem); margin: 0 0 10px; }
@@ -406,7 +406,8 @@ table.tasks td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--soft-l
 /* ==== Less scrolling, and the participant card ===================================== */
 
 /* The header text takes the room and the button stays beside it. */
-.page-header > div { flex: 1 1 320px; min-width: 0; }
+.page-header > div:first-child { flex: 1 1 320px; min-width: 0; }
+.page-header > div:not(:first-child) { flex: none; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .page-header > button, .page-header > .badge { flex: none; }
 .page-header { margin-bottom: 14px; }
 
@@ -416,14 +417,15 @@ table.tasks td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--soft-l
 .participant:focus-visible { outline: 3px solid var(--blue); }
 .participant-name { font-size: .9rem; font-weight: 800; line-height: 1.15; margin-top: 2px; }
 .participant-title { font-size: .76rem; color: var(--muted); line-height: 1.15; }
-.participant-card { display: none; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-  z-index: 20; width: 280px; text-align: left; gap: 6px; padding: 14px 16px; font-size: .84rem; font-weight: 400;
+.participant-card { position: fixed; z-index: 100; width: min(300px, calc(100vw - 16px)); display: grid; gap: 6px;
+  padding: 12px 14px; font-size: .82rem; line-height: 1.35; text-align: left; pointer-events: none;
   background: var(--surface); color: var(--ink); border: var(--border); border-radius: 14px; box-shadow: var(--shadow); }
-.participant-card ul { margin: 2px 0 0; padding-left: 18px; }
-.participant:hover > .participant-card, .participant:focus > .participant-card { display: grid; }
+.participant-card[hidden] { display: none; }
+.participant-card p { margin: 0; }
+.participant-card ul { margin: 2px 0 0; padding-left: 16px; }
+.participant-card .card-head { display: flex; gap: 10px; align-items: center; font-size: .95rem; }
 .people li { width: 96px; font-weight: 400; }
 .seat { width: 130px; }
-.seat:has(.participant:hover), .seat:has(.participant:focus) { z-index: 30; }
 .hall { overflow: visible; height: clamp(380px, 34vw, 450px); }
 
 /* Statements folded by round. */
@@ -443,3 +445,55 @@ table.ballot tbody th { font-weight: 700; }
 .convene-footer > span { flex: 1 1 auto; }
 .convene-footer > button { flex: none; }
 .page-header > .header-actions { flex: none; display: flex; gap: 12px; align-items: center; }
+
+/* Amendments in place in the proposal. */
+del { text-decoration: line-through 2px; text-decoration-color: var(--rebut); opacity: .75; }
+ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed #16181D; }
+.amendment-inline { cursor: help; }
+.amendment-inline sup { font-weight: 700; margin-left: 2px; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; }
+
+/* Minutes: two columns when their column is wide enough; the result and the full
+   text go across both. */
+.minutes-doc { container-type: inline-size; }
+.minutes-grid { display: grid; gap: 26px; }
+@container (min-width: 700px) {
+  .minutes-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .minutes-grid > * { grid-column: 1 / -1; }
+  /* Side by side: agreements and tasks; assumptions and what the debate rests on. */
+  .minutes-grid > .section-agreements, .minutes-grid > .section-assumptions { grid-column: 1; }
+  .minutes-grid > .section-tasks, .minutes-grid > .section-backing { grid-column: 2; }
+  .result-card { order: -2; } .section-idea { order: -1; }
+  .section-agreements, .section-tasks { order: 1; }
+  .section-ballot { order: 2; } .section-disagreements { order: 3; }
+  .section-assumptions, .section-backing { order: 4; }
+  .full-minutes { order: 10; }
+  .section-backing .backing li { grid-template-columns: minmax(90px, 140px) minmax(60px, 1fr) 26px; }
+}
+}
+
+/* ==== Movement: always short, and none when the system asks for less ============== */
+.badge.waiting { visibility: hidden; }
+/* Screens are redrawn whole on each event, so only something new is animated:
+   the card as it appears, and a face arriving at the lectern. */
+@media (prefers-reduced-motion: no-preference) {
+  .participant-card:not([hidden]) { animation: fade .15s ease-out; }
+  .avatar.arriving { animation: pop .35s ease-out; }
+}
+@keyframes pop { 0% { transform: scale(.85); } 70% { transform: scale(1.06); } }
+@keyframes fade { from { opacity: 0; } }
+
+/* ==== Dark mode: the yellow stays as an accent, not a block that dazzles ============ */
+@media (prefers-color-scheme: dark) {
+  .proposal-card { background: #2A2410; color: var(--ink); border-color: var(--yellow); box-shadow: 4px 4px 0 #000; }
+  .proposal-card .muted { color: #C9BE95; }
+  .proposal-card h2 { color: var(--yellow); }
+  .proposal-card ins { background: rgb(255 210 63 / .14); border-bottom-color: var(--yellow); }
+  .proposal-card ins.pending { background: rgb(255 255 255 / .06); border-bottom: 3px dashed var(--yellow); }
+  /* The faces keep their black outline; a light edge separates them from the dark. */
+  .avatar { border-color: #D9DEE7; }
+  .avatar.ghost { border-color: var(--muted); }
+  .participant-card { box-shadow: 4px 4px 0 #000; }
+  .table { border-color: #000; }
+  .full-minutes, .statements details.round > summary { border-color: var(--soft-line); }
+}

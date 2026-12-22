@@ -274,7 +274,10 @@ ui:
     item_number: "Punto {n}"
     proposal: Propuesta sobre la mesa
     no_proposal: La secretaria la redactará después de los informes previos.
-    amended_note: Lo subrayado viene de enmiendas ya incorporadas.
+    legend_incorporated: enmienda incorporada
+    legend_old: texto que se quiere cambiar
+    legend_new: enmienda pendiente
+    amendment_by: "Enmienda de {name}"
     pending_amendments: Enmiendas pendientes
     amendment_line: "{name} propone cambiar «{old}» por «{new}»"
     hall_label: La asamblea
