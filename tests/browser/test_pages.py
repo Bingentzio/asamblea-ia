@@ -544,10 +544,10 @@ def test_each_kind_of_review_says_when_to_choose_it(app_page):
     expect(hint).to_contain_text("una decisión que ya has tomado")
 
 
-def test_each_speaker_shows_their_model_but_it_is_changed_in_participants(app_page):
+def test_a_speaker_model_shows_on_their_card_and_is_not_changed_when_convening(app_page):
     page = app_page
-    amaia = page.locator(".speakers .people li", has_text="Amaia")
-    expect(amaia.locator(".speaker-model")).to_have_text("Sonnet")
+    page.locator(".speakers .people .participant", has_text="Amaia").hover()
+    expect(page.locator(".participant-card")).to_contain_text("Modelo: Sonnet")
     expect(page.locator(".speakers select")).to_have_count(0)
 
 
@@ -616,3 +616,25 @@ def test_profiles_are_duplicated_changed_written_freely_and_deleted(app_page, se
     panel.get_by_role("button", name="Borrar").click()
     expect(panel).to_contain_text("Ficha de Oihana borrada.")
     expect(page.locator(".catalogue-card", has_text="Oihana")).to_have_count(0)
+
+
+def test_face_styles_choose_hair_but_never_the_wrong_kind(app_page):
+    counts = app_page.evaluate(
+        """async () => {
+            const { faceSvg } = await import("/static/js/faces.js");
+            const beard = "M29 57 C29 80";
+            const moustache = "M38 66 C42 61";
+            const long = "M20 46 C14 10";
+            const count = { feminineFacial: 0, masculineLong: 0, anyFacial: 0 };
+            for (let i = 0; i < 200; i++) {
+                const html = (style) => faceSvg(`seed-${i}`, null, style).outerHTML;
+                const f = html("feminine"), m = html("masculine"), a = html("");
+                if (f.includes(beard) || f.includes(moustache)) count.feminineFacial++;
+                if (m.includes(long)) count.masculineLong++;
+                if (a.includes(beard) || a.includes(moustache)) count.anyFacial++;
+            }
+            return count;
+        }"""
+    )
+    assert counts["feminineFacial"] == 0 and counts["masculineLong"] == 0
+    assert counts["anyFacial"] > 0  # Left to chance, anything can still appear.

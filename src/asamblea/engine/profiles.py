@@ -39,6 +39,7 @@ Category = Literal[
 Pack = Literal["warehouse", "games"]
 # How hard it is to make the profile change its mind.
 Stubbornness = Literal["low", "medium", "high"]
+FaceStyle = Literal["", "feminine", "masculine"]
 
 CATEGORIES: tuple[str, ...] = get_args(Category)
 PACKS: tuple[str, ...] = get_args(Pack)
@@ -70,6 +71,8 @@ class ProfileData(BaseModel):
     stubbornness: Stubbornness = "medium"
     sources: list[str] = []
     face_seed: str | None = None
+    # How the face is drawn: only its hair and facial hair depend on it. "": left to chance.
+    face_style: FaceStyle = ""
     image_path: str | None = None
     # The Claude model this participant speaks with: an alias of Claude Code ("opus",
     # "sonnet", "haiku") or a full model name ("claude-opus-5-5"). Empty: the connection's.
@@ -136,16 +139,17 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
         """
         INSERT INTO profile (
             id, name, title, role, category, pack, concerns, review_focus, experience,
-            stubbornness, sources, face_seed, image_path, model, is_builtin, is_retired,
+            stubbornness, sources, face_seed, face_style, image_path, model, is_builtin, is_retired,
             source_profile_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET
             name = excluded.name, title = excluded.title, role = excluded.role,
             category = excluded.category,
             pack = excluded.pack, concerns = excluded.concerns,
             review_focus = excluded.review_focus, experience = excluded.experience,
             stubbornness = excluded.stubbornness, sources = excluded.sources,
-            face_seed = excluded.face_seed, image_path = excluded.image_path,
+            face_seed = excluded.face_seed, face_style = excluded.face_style,
+            image_path = excluded.image_path,
             model = excluded.model, is_retired = excluded.is_retired, updated_at = excluded.updated_at
         """,
         (
@@ -161,6 +165,7 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
             profile.stubbornness,
             json.dumps(profile.sources, ensure_ascii=False),
             profile.face_seed,
+            profile.face_style,
             profile.image_path,
             profile.model,
             int(profile.is_builtin),
@@ -218,6 +223,7 @@ def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
         stubbornness=row["stubbornness"],
         sources=json.loads(row["sources"]),
         face_seed=row["face_seed"],
+        face_style=row["face_style"],
         image_path=row["image_path"],
         model=row["model"],
         is_builtin=bool(row["is_builtin"]),

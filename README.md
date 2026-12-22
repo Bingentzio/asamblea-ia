@@ -33,7 +33,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Una enmienda se incorpora si nadie se opone en la ronda siguiente. Si alguien se opone, queda como alternativa en el acta, con quién la apoyaba y quién se opuso.
   - En la última ronda se vota el texto que queda.
 - **Sin repeticiones:** los ponentes no repiten lo ya dicho y la secretaria dice cada cosa una sola vez.
-- **Un modelo por ficha:** con Claude Code, cada ponente habla con el modelo de su ficha (`model:` en su YAML: `opus`, `sonnet`, `haiku` o un nombre completo como `claude-opus-5-5`). Sin él, usa el de la conexión, igual que la secretaria. De serie, Opus para los perfiles más técnicos y el abogado del diablo, Sonnet para la mayoría y Haiku para las voces de usuario. Al convocar se ve el modelo bajo cada cara, y se cambia en Participantes, en la propia ficha: en una de serie, el cambio crea una copia tuya que la sustituye en el catálogo, porque las de serie no se tocan.
+- **Un modelo por ficha:** con Claude Code, cada ponente habla con el modelo de su ficha (`model:` en su YAML: `opus`, `sonnet`, `haiku` o un nombre completo como `claude-opus-5-5`). Sin él, usa el de la conexión, igual que la secretaria. De serie, Opus para los perfiles más técnicos y el abogado del diablo, Sonnet para la mayoría y Haiku para las voces de usuario. Al convocar se ve al pasar el ratón por cada cara, y se cambia en Participantes, en la propia ficha: en una de serie, el cambio crea una copia tuya que la sustituye en el catálogo, porque las de serie no se tocan.
 - **Citas comprobadas sin IA:** comprobada, encontrada en otro lugar, no encontrada o suposición.
 - **Objeción con pruebas:** una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación.
 - **Qué recibe cada ponente:**
@@ -89,7 +89,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Tus carpetas no se tocan en ningún caso.
 - **Conexiones:** la demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto, y Claude Code con tu propia sesión. Ver [Conectar la IA](#conectar-la-ia).
 - **Solo lectura:** la app solo lee las carpetas del proyecto. No sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos (`.env`, claves, certificados).
-- **Caras de estilo cómic,** dibujadas en el navegador a partir de una semilla, sin IA. Su expresión cambia según apoyen, maticen o rebatan. La cara no se envía al modelo.
+- **Caras de estilo cómic,** dibujadas en el navegador a partir de una semilla, sin IA. Su expresión cambia según apoyen, maticen o rebatan. Cada ficha dice si sus rasgos son femeninos, masculinos o cualquiera, para que la cara cuadre con el nombre; el resto sale al azar. La cara no se envía al modelo.
 - **Modo claro y oscuro,** que se elige al pie del menú (Auto, Claro u Oscuro). La app también funciona en el móvil.
 - **Base de datos local,** que se crea y se actualiza sola al arrancar.
 

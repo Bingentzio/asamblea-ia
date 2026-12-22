@@ -12,6 +12,7 @@ import { t } from "../texts.js";
 const CATEGORIES = ["development", "tech_leadership", "product", "risk", "business", "general", "warehouse", "games"];
 const STUBBORNNESS = ["low", "medium", "high"];
 const MODELS = ["", "opus", "sonnet", "haiku"];
+const FACE_STYLES = ["", "feminine", "masculine"];
 
 const lines = (text) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 
@@ -76,6 +77,7 @@ export function showParticipants(main) {
       sources: (p?.sources ?? []).join("\n"),
       model: p?.model ?? "",
       face_seed: p?.face_seed ?? `face-${Math.random().toString(36).slice(2, 10)}`,
+      face_style: p?.face_style ?? "",
       pack: p?.pack ?? null,
     };
   }
@@ -334,6 +336,21 @@ export function showParticipants(main) {
           },
         },
         t("ui.participants.other_face"),
+      ),
+      h(
+        "label",
+        { class: "form-field" },
+        h("span", { class: "label" }, t("ui.participants.fields.face_style")),
+        h(
+          "select",
+          {
+            onChange: (event) => {
+              state.form.face_style = event.target.value;
+              render();
+            },
+          },
+          FACE_STYLES.map((s) => h("option", { value: s, selected: s === state.form.face_style }, t(`face_styles.${s || "any"}`))),
+        ),
       ),
     );
   }

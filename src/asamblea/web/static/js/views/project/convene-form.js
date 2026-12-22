@@ -3,7 +3,7 @@
 // ctx (from index.js): { state, form, redraw, changed, convene, choosePeople,
 // setReviewType, chooseSpeakers }. Typing only updates `form`; choices that
 // change the estimate call `changed`, which redraws.
-import { errorBox, linkButton, modelName, person } from "../../components.js";
+import { errorBox, linkButton, person } from "../../components.js";
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 import { accountName } from "../connections.js";
@@ -200,15 +200,10 @@ function speakers({ state, form, choosePeople }) {
       linkButton(t("ui.project.change_speakers"), () => choosePeople()),
     ),
     chosen.length
-      ? h(
-          "ul",
-          { class: "people" },
-          // The model is shown, not changed here: it is changed in Participants.
-          chosen.map((p) => h("li", {}, person(p, { size: 56 }), h("span", { class: "speaker-model" }, modelName(p.model)))),
-        )
+      ? // Pointing at a face shows their card, with their model: it is changed in Participants.
+        h("ul", { class: "people" }, chosen.map((p) => h("li", {}, person(p, { size: 56 }))))
       : h("p", { class: "muted" }, t("ui.project.no_speakers")),
     h("small", { class: "muted" }, t("ui.project.speakers_hint", { min, max, limit })),
-    h("p", { class: "small muted models-hint" }, t("ui.project.models_hint")),
   );
 }
 

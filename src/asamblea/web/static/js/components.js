@@ -9,7 +9,7 @@ export function avatar(speaker, { size = 64, mood = null } = {}) {
   return h(
     "span",
     { class: `avatar${mood ? ` mood-${mood}` : ""}`, style: `--size:${size}px`, "aria-hidden": "true" },
-    faceSvg(speaker.face_seed ?? speaker.id, mood),
+    faceSvg(speaker.face_seed ?? speaker.id, mood, speaker.face_style ?? ""),
   );
 }
 

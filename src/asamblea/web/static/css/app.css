@@ -299,10 +299,6 @@ textarea { resize: vertical; }
 .agenda .number { font-weight: 800; padding-top: 10px; min-width: 1.4em; }
 .people { list-style: none; padding: 0; margin: 10px 0 6px; display: flex; gap: 12px; flex-wrap: wrap; }
 .people li { display: grid; justify-items: center; gap: 4px; width: 88px; text-align: center; font-size: .85rem; font-weight: 400; }
-/* The model goes at the foot of each speaker, level for all, whatever their title. */
-.speakers .people li { display: flex; flex-direction: column; align-items: center; }
-.speakers .people .speaker-model { margin-top: auto; font-size: .78rem; font-weight: 600; color: var(--blue); }
-.models-hint { margin: 4px 0 0; }
 .options summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
 .options-body { display: grid; gap: 12px; padding: 8px 0 0; }
 /* What it will cost, beside the button; below it when the card is narrow. */
@@ -853,7 +849,7 @@ table.ballot tbody th { font-weight: 700; }
 .catalogue-card.on { border-color: var(--blue); background: var(--blue-soft); box-shadow: inset 0 0 0 1px var(--blue); }
 .profile-panel { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 10px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; font-size: .93rem; }
 .profile-panel h2 { margin: 0; font-size: 1.2rem; }
-.panel-face { display: flex; align-items: center; gap: 12px; }
+.panel-face { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .panel-face p { margin: 2px 0 0; }
 .panel-model { display: flex; align-items: center; gap: 10px; }
 .panel-model select { flex: 1; }

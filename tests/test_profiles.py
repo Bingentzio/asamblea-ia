@@ -152,3 +152,10 @@ def test_a_profile_file_goes_out_and_comes_back_the_same(db):
 def test_a_file_that_is_not_a_profile_is_refused(db, text):
     with pytest.raises(profiles.InvalidProfileFile):
         profiles.import_yaml(db, text)
+
+
+def test_every_builtin_profile_says_how_its_face_is_drawn(db):
+    assert all(p.face_style in ("feminine", "masculine") for p in load_builtin_profiles())
+    assert profiles.get_profile(db, "qa").face_style == "feminine"
+    copy = profiles.duplicate_profile(db, "qa")
+    assert copy.face_style == "feminine"  # A copy keeps the same face.

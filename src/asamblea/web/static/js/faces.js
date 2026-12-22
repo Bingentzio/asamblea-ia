@@ -65,16 +65,25 @@ const MOODS = {
   },
 };
 
-/** The same seed always gives the same face. */
-export function faceSvg(seed, mood = null) {
+// Which hair and facial hair each style of face can get. Everything else (colours,
+// glasses, the exact haircut) still comes from the seed. "" leaves it all to chance.
+const STYLES = {
+  "": { front: Object.keys(FRONT), back: Object.keys(BACK), facial: [null, null, null, BEARD, MOUSTACHE] },
+  feminine: { front: ["short", "curly", "parted"], back: ["long", "bob"], facial: [null] },
+  masculine: { front: Object.keys(FRONT), back: ["none"], facial: [null, null, BEARD, MOUSTACHE] },
+};
+
+/** The same seed (and style) always gives the same face. */
+export function faceSvg(seed, mood = null, style = "") {
   const pick = picker(seed);
+  const allowed = STYLES[style] ?? STYLES[""];
   const background = pick(BACKGROUNDS);
   const skin = pick(SKINS);
   const hair = pick(HAIR);
   const clothes = pick(CLOTHES);
-  const front = FRONT[pick(Object.keys(FRONT))];
-  const back = BACK[pick(Object.keys(BACK))];
-  const facialHair = pick([null, null, null, BEARD, MOUSTACHE]);
+  const front = FRONT[pick(allowed.front)];
+  const back = BACK[pick(allowed.back)];
+  const facialHair = pick(allowed.facial);
   const glasses = pick([false, false, true]);
   const m = MOODS[mood] ?? MOODS.neutral;
 
