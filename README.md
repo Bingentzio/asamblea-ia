@@ -89,6 +89,15 @@ pip install -e ".[dev,browser]"
 python -m playwright install chromium
 ```
 
+## Comprobar si merece la pena
+
+Antes de seguir construyendo, conviene pasarle 3 o 4 decisiones antiguas de
+resultado conocido, sin contarle el final, y comparar con un solo modelo y un
+buen prompt. En [`docs/evaluation/`](docs/evaluation/) están la
+[plantilla](docs/evaluation/template.md) para anotar cada caso y el
+[prompt de referencia](docs/evaluation/baseline-prompt.md). Las fichas
+rellenas van en `private/`, que no se sube al repositorio.
+
 ## Cómo está organizado el código
 
 El motor (`src/asamblea/engine/`) no depende de la web: se puede usar desde la terminal o desde otro programa. `engine/demo_review.py` es un ejemplo corto de cómo hacerlo.
