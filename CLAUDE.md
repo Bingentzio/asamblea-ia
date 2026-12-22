@@ -130,18 +130,25 @@ Los paquetes se añaden por proyecto. Un perfil de almacén no aparece en un pro
 
 Los participantes se apoyan en documentos y código, no solo en lo que sabe el modelo.
 
-- **Bibliotecas:** cada espacio tiene las que haga falta, por ejemplo Android, Seguridad o Diseño de juegos. Cada una reúne documentos Markdown de un tema. Un documento está en una sola biblioteca y las etiquetas sirven para cruzarlos.
-- **Uso en un proyecto:** se elige una biblioteca entera o solo algunos documentos. Se enlazan, no se copian. Si se elige entera, los documentos que se añadan después entran solos.
+- **Bibliotecas:** cada espacio tiene las que haga falta, por ejemplo Android, Seguridad o Diseño de juegos. Cada una reúne documentos Markdown de un tema. Una carpeta está en una sola biblioteca y las etiquetas sirven para cruzar documentos.
+- **Origen:** se enlazan carpetas del equipo, por ejemplo una bóveda de Obsidian o la carpeta `docs/` de un repositorio clonado. La app solo las lee y no copia los documentos: la carpeta es la fuente y se edita fuera de la app. No se suben ficheros a la app, para que sea ligera.
+- **Uso en un proyecto:** se elige una biblioteca entera o solo algunos documentos. Se enlazan, no se copian. Si se elige entera, los documentos que se añadan después a sus carpetas entran solos.
 - **Al lanzar una revisión** se puede desmarcar lo que no venga a cuento.
-- **Origen:** subir ficheros o enlazar una carpeta de Markdown, por ejemplo una bóveda de Obsidian. La carpeta enlazada solo se lee, y sus cambios se detectan al abrir la app o al pulsar "Actualizar".
-- **Documentos del proyecto:** solo sirven para ese proyecto y se pueden pasar a una biblioteca.
-- **Adjuntos** de una sola revisión.
-- En la primera versión solo se acepta Markdown y texto. PDF y Word se convierten fuera de la app: explicarlo en el README con MarkItDown y Docling. Separar la importación del indexado para poder añadir un conversor más adelante.
-- No reescribir ni resumir documentos con IA al guardarlos.
-- Indexado en SQLite FTS5, por fragmentos, sin IA ni embeddings por ahora. Búsqueda en español y en inglés.
+- **Documentos del proyecto:** carpetas enlazadas solo a ese proyecto. Se pueden pasar a una biblioteca enlazando la misma carpeta.
+- **Adjuntos** de una sola revisión: un fichero o carpeta que se elige al convocar. Se lee en ese momento y no queda enlazado.
+- En la primera versión solo se acepta Markdown y texto. PDF y Word se convierten fuera de la app: explicarlo en el README con MarkItDown y Docling. Separar la lectura del indexado para poder añadir un conversor más adelante.
+- No reescribir ni resumir documentos con IA.
+- **Índice sin texto:** SQLite FTS5 por fragmentos, sin IA ni embeddings por ahora, con búsqueda en español y en inglés. El índice no guarda el texto (FTS5 `content=''`): solo las palabras y dónde está cada fragmento (fichero, líneas y suma de comprobación). El texto se lee del fichero al usarlo.
 - Cada participante recibe solo los fragmentos que busca. A cada ficha se le pueden asignar bibliotecas o documentos.
-- Al actualizar un documento se guarda una versión nueva. Cada revisión conserva la que usó.
-- Cada documento tiene fecha y se puede marcar como obsoleto.
+- **Cambios en las carpetas enlazadas:**
+  - La app las revisa sola al abrirse, al entrar en la biblioteca y antes de convocar. No hay botón "Actualizar".
+  - Por cada fichero guarda fecha, tamaño y suma de comprobación. Si fecha y tamaño coinciden, no lo abre; si no, compara la suma y reindexa solo ese fichero.
+  - Un fichero borrado sale del índice. Uno movido o renombrado se reconoce por su suma y no se reindexa.
+  - Antes de enviar un fragmento se comprueba que su fichero no ha cambiado; si cambió, se reindexa primero. Nunca se envía un fragmento desfasado.
+  - Se saltan las carpetas de herramientas, como `.obsidian/`, `.trash/` y `.git/`, y los ficheros temporales.
+- **Lo que guarda cada revisión:** solo los fragmentos que envió, la primera vez que los envía. Con ellos se comprueban las citas y el acta sabe qué decía el documento ese día, aunque después se edite o se borre. Una revisión en marcha no se ve afectada por los cambios en la carpeta.
+- **Quitar, no eliminar:** quitar una carpeta de una biblioteca o una biblioteca de un proyecto solo deshace el enlace y su índice. Nunca toca los ficheros, y la interfaz lo dice: "Tus ficheros no se tocan".
+- Cada documento tiene fecha y se puede marcar como obsoleto. La marca se guarda en la app, no en el fichero.
 - Si un documento contradice al código o a otro documento, se señala como hallazgo.
 - Los documentos nunca se suben al repositorio.
 

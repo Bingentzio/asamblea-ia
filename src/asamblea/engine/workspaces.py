@@ -6,8 +6,10 @@ libraries, projects and history. A project belongs to one workspace.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Iterable
+from pathlib import Path
 
 from pydantic import BaseModel
 
@@ -27,6 +29,10 @@ class Project(BaseModel):
     context: str = ""
     default_connection_id: int | None = None
     packs: list[str] = []
+    # Folders the app reads. It never writes to them or runs anything in them.
+    folders: list[str] = []
+    ignore_patterns: list[str] = []
+    priorities: str = ""
 
 
 def ensure_workspace(conn: sqlite3.Connection, name: str) -> Workspace:
@@ -51,6 +57,16 @@ def _check_packs(packs: Iterable[str]) -> list[str]:
     return packs
 
 
+def _check_folders(folders: Iterable[str | Path]) -> list[str]:
+    checked: list[str] = []
+    for folder in folders:
+        path = Path(folder).expanduser().resolve()
+        if not path.is_dir():
+            raise NotADirectoryError(str(folder))
+        checked.append(str(path))
+    return checked
+
+
 def create_project(
     conn: sqlite3.Connection,
     workspace_id: int,
@@ -58,19 +74,36 @@ def create_project(
     context: str = "",
     packs: Iterable[str] = (),
     default_connection_id: int | None = None,
+    folders: Iterable[str | Path] = (),
+    ignore_patterns: Iterable[str] = (),
+    priorities: str = "",
 ) -> Project:
     packs = _check_packs(packs)
+    folders = _check_folders(folders)
     with transaction(conn):
         cursor = conn.execute(
-            "INSERT INTO project (workspace_id, name, context, default_connection_id, created_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (workspace_id, name, context, default_connection_id, utc_now()),
+            "INSERT INTO project (workspace_id, name, context, default_connection_id,"
+            " ignore_patterns, priorities, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                workspace_id,
+                name,
+                context,
+                default_connection_id,
+                json.dumps(list(ignore_patterns)),
+                priorities,
+                utc_now(),
+            ),
         )
+        project_id = cursor.lastrowid
         conn.executemany(
             "INSERT INTO project_pack (project_id, pack) VALUES (?, ?)",
-            [(cursor.lastrowid, p) for p in packs],
+            [(project_id, p) for p in packs],
         )
-    return get_project(conn, cursor.lastrowid)
+        conn.executemany(
+            "INSERT INTO project_folder (project_id, path) VALUES (?, ?)",
+            [(project_id, f) for f in folders],
+        )
+    return get_project(conn, project_id)
 
 
 def get_project(conn: sqlite3.Connection, project_id: int) -> Project:
@@ -83,6 +116,12 @@ def get_project(conn: sqlite3.Connection, project_id: int) -> Project:
             "SELECT pack FROM project_pack WHERE project_id = ? ORDER BY pack", (project_id,)
         )
     ]
+    folders = [
+        r["path"]
+        for r in conn.execute(
+            "SELECT path FROM project_folder WHERE project_id = ? ORDER BY id", (project_id,)
+        )
+    ]
     return Project(
         id=row["id"],
         workspace_id=row["workspace_id"],
@@ -90,6 +129,9 @@ def get_project(conn: sqlite3.Connection, project_id: int) -> Project:
         context=row["context"],
         default_connection_id=row["default_connection_id"],
         packs=packs,
+        folders=folders,
+        ignore_patterns=json.loads(row["ignore_patterns"]),
+        priorities=row["priorities"],
     )
 
 
@@ -100,5 +142,18 @@ def set_project_packs(conn: sqlite3.Connection, project_id: int, packs: Iterable
         conn.executemany(
             "INSERT INTO project_pack (project_id, pack) VALUES (?, ?)",
             [(project_id, p) for p in packs],
+        )
+    return get_project(conn, project_id)
+
+
+def set_project_folders(
+    conn: sqlite3.Connection, project_id: int, folders: Iterable[str | Path]
+) -> Project:
+    folders = _check_folders(folders)
+    with transaction(conn):
+        conn.execute("DELETE FROM project_folder WHERE project_id = ?", (project_id,))
+        conn.executemany(
+            "INSERT INTO project_folder (project_id, path) VALUES (?, ?)",
+            [(project_id, f) for f in folders],
         )
     return get_project(conn, project_id)

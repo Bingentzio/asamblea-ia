@@ -21,3 +21,8 @@ def test_ensure_tag_creates_tag_on_the_fly(db):
     assert slug == "facturacion"
     tag = next(t for t in list_tags(db) if t.slug == slug)
     assert not tag.is_fixed and tag.label == "Facturación"
+
+
+def test_ensure_tag_matches_labels_with_accents_in_any_case(db):
+    assert ensure_tag(db, "ALMACÉN") == "warehouse"
+    assert ensure_tag(db, "diseño de juegos") == "game_design"

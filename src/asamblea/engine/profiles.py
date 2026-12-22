@@ -166,13 +166,20 @@ def sync_builtin_profiles(conn: sqlite3.Connection, profiles: list[Profile]) -> 
         )
 
 
-def _from_row(conn: sqlite3.Connection, row: sqlite3.Row) -> Profile:
-    tags = [
-        r["tag_slug"]
-        for r in conn.execute(
-            "SELECT tag_slug FROM profile_tag WHERE profile_id = ? ORDER BY tag_slug", (row["id"],)
-        )
-    ]
+def _tags_by_profile(conn: sqlite3.Connection, profile_ids: list[str]) -> dict[str, list[str]]:
+    """Tags of many profiles in a single query."""
+    tags: dict[str, list[str]] = {pid: [] for pid in profile_ids}
+    marks = ",".join("?" * len(profile_ids))
+    for r in conn.execute(
+        f"SELECT profile_id, tag_slug FROM profile_tag WHERE profile_id IN ({marks})"
+        " ORDER BY tag_slug",
+        profile_ids,
+    ):
+        tags[r["profile_id"]].append(r["tag_slug"])
+    return tags
+
+
+def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
     return Profile(
         id=row["id"],
         name=row["name"],
@@ -197,7 +204,7 @@ def get_profile(conn: sqlite3.Connection, profile_id: str) -> Profile:
     row = conn.execute("SELECT * FROM profile WHERE id = ?", (profile_id,)).fetchone()
     if row is None:
         raise ProfileNotFound(profile_id)
-    return _from_row(conn, row)
+    return _from_row(row, _tags_by_profile(conn, [profile_id])[profile_id])
 
 
 def list_profiles(
@@ -221,7 +228,9 @@ def list_profiles(
             params.extend(packs)
         sql += ")"
     sql += " ORDER BY is_builtin DESC, category, name"
-    return [_from_row(conn, row) for row in conn.execute(sql, params)]
+    rows = conn.execute(sql, params).fetchall()
+    tags = _tags_by_profile(conn, [row["id"] for row in rows])
+    return [_from_row(row, tags[row["id"]]) for row in rows]
 
 
 def _new_id() -> str:

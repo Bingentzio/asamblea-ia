@@ -10,6 +10,10 @@ cli:
   starting: "Asamblea arrancando en http://{host}:{port}"
   data_dir: "Datos en {path}"
   migrations_applied: "Base de datos actualizada: {names}"
+  serve_help: Arranca la app en este equipo (opción por defecto).
+  demo_help: Lanza una revisión completa con la conexión demo y muestra el acta. No guarda nada.
+  demo_folder_help: Carpeta que se analiza. Por defecto, un proyecto de ejemplo inventado.
+  demo_question: ¿Está bien resuelto el envío de recordatorios?
   network_refused: >-
     Por seguridad, la app solo escucha en esta máquina. Para abrirla desde otro
     equipo, usa un túnel SSH: ssh -L {port}:localhost:{port} usuario@servidor
@@ -46,3 +50,100 @@ errors:
   profile_not_found: No existe esa ficha.
   connection_not_found: No existe esa conexión.
   connection_not_available: Este tipo de conexión todavía no está disponible.
+
+review_types:
+  validate_decision: Validar una decisión
+  code_review: Revisar código
+  propose_changes: Proponer cambios
+  assess_idea: Valorar una idea
+
+stances:
+  support: Apoya
+  qualify: Matiza
+  rebut: Rebate
+
+votes:
+  for: A favor
+  against: En contra
+  abstain: Abstención
+
+outcomes:
+  agreement: Acuerdo
+  rejected: Rechazada
+  no_majority: Sin mayoría
+  disagreement: Desacuerdo
+  no_vote: Sin votación
+
+decisions:
+  accepted: Aceptada
+  rejected: Rechazada
+  pending: Pendiente
+
+confidence:
+  low: Baja
+  medium: Media
+  high: Alta
+
+evidence_basis:
+  code: Código
+  document: Documento
+  person: Dato aportado por la persona
+  general_knowledge: Conocimiento general del modelo
+  assumption: Suposición
+
+citation_status:
+  verified: Comprobada
+  found_elsewhere: Encontrada en otro lugar
+  not_found: No encontrada
+  assumption: Suposición
+
+amendment_resolution:
+  objected: Alguien se opuso
+  text_not_found: El texto que cambiaba ya no está en la propuesta
+  not_debated: No llegó a debatirse
+
+minutes:
+  title: "Acta: {question}"
+  status_draft: Borrador
+  status_approved: Aprobada
+  status_line: "Estado: {status} · Decisión: {decision} · Fecha: {date}"
+  demo_warning: "Hecha con la conexión demo: las respuestas son de ejemplo, no de un modelo."
+  result: Resultado
+  confidence: "Confianza: {level}. {reason}"
+  context: Contexto
+  idea: Valoración de la idea
+  idea_must_be_true: "Qué tendría que ser cierto:"
+  idea_most_doubtful: "Lo más dudoso:"
+  idea_cheapest_test: "La prueba más barata para comprobarlo:"
+  question: "Pregunta: {question}"
+  review_type: "Tipo: {review_type}"
+  speakers: "Ponentes: {names}"
+  files: "Ficheros enviados: {count}"
+  commit: "Código en el commit {commit}"
+  agreements: Acuerdos por punto
+  item_heading: "Punto {position}. {title}"
+  outcome: "Resultado: {outcome}"
+  final_proposal: "Propuesta final: {text}"
+  incorporated: "Enmiendas incorporadas: {count}"
+  tasks: Tareas
+  task_owner: "responsable: {owner}"
+  task_due: "fecha: {date}"
+  ballot: Votación
+  ballot_note: "La votación es consultiva. Los votos de ponentes y los tuyos se muestran por separado y nunca se suman."
+  speaker_votes: "Ponentes: {for_} a favor, {against} en contra, {abstain} abstenciones"
+  person_vote: "Tu voto: {vote}"
+  person_vote_missing: "Tu voto: todavía no has votado"
+  disagreements: Desacuerdos y opiniones particulares
+  objection: "{name} se opone con una cita comprobada que nadie ha respondido: {reason}"
+  dissent: "Opinión particular de {name}: {text}"
+  change_minds: Qué haría cambiar de opinión
+  assumptions: Suposiciones por comprobar
+  alternatives: Alternativas (enmiendas no incorporadas)
+  alternative: "{name} propuso cambiar «{old}» por «{new}». {why}."
+  evidence: Respaldo
+  evidence_line: "{label}: {count}"
+  citations_line: "Citas: {details}"
+  agents_note: "El acuerdo es entre agentes que pueden compartir el mismo modelo: no mide quién tiene razón."
+  decision: Decisión
+  decision_line: "{decision}. {reason}"
+  none: Nada.

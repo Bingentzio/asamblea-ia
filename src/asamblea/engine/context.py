@@ -1,0 +1,171 @@
+"""Read-only access to the project folders.
+
+Rules, in every connector:
+
+* Never leave the project folders. Symbolic links are skipped altogether, so
+  they cannot point outside.
+* Never read files that usually hold secrets (``.env``, keys, certificates...).
+* Only text files are read; binaries and very large files are skipped.
+* Nothing here writes to the folders or runs anything in them.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import hashlib
+import os
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+MAX_FILE_BYTES = 200_000
+# Characters of code and documents sent with each call. What does not fit is
+# left out when convening, and the person sees which files before launching.
+MAX_CONTEXT_CHARS = 120_000
+
+SKIPPED_DIRS = frozenset({
+    ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__",
+    ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", "dist", "build",
+    ".idea", ".vscode", ".gradle", "target",
+})
+
+# Matched against the file name, case-insensitively.
+SECRET_FILE_PATTERNS = (
+    ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore",
+    "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*.crt", "*.cer",
+    ".netrc", ".npmrc", ".pypirc", "credentials*", "*secret*", "*.kdbx",
+    "*.sqlite", "*.sqlite3", "*.db",
+)
+
+
+def is_secret_file(name: str) -> bool:
+    lowered = name.lower()
+    if lowered == ".env.example":
+        return False
+    return any(fnmatch.fnmatch(lowered, pattern) for pattern in SECRET_FILE_PATTERNS)
+
+
+def is_ignored(relative: str, patterns: Sequence[str]) -> bool:
+    """``patterns`` are glob patterns such as ``docs/old/*`` or ``*.lock``."""
+    name = PurePosixPath(relative).name
+    return any(fnmatch.fnmatch(relative, p) or fnmatch.fnmatch(name, p) for p in patterns)
+
+
+@dataclass(frozen=True)
+class SourceFile:
+    """A text file read from a project folder. ``path`` is what prompts and citations use."""
+
+    path: str
+    content: str
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.content.encode("utf-8")).hexdigest()
+
+    @property
+    def is_document(self) -> bool:
+        return self.path.lower().endswith((".md", ".markdown", ".txt"))
+
+
+def _read_text(path: Path) -> str | None:
+    try:
+        if path.stat().st_size > MAX_FILE_BYTES:
+            return None
+        data = path.read_bytes()
+    except OSError:
+        return None
+    if b"\x00" in data[:8192]:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def scan_folder(
+    folder: Path | str, ignore_patterns: Sequence[str] = (), prefix: str = ""
+) -> list[SourceFile]:
+    """All readable text files under ``folder``, sorted by path.
+
+    ``prefix`` is put in front of every path, to tell apart files of several folders.
+    """
+    root = Path(folder).resolve()
+    if not root.is_dir():
+        raise NotADirectoryError(str(folder))
+    found: list[SourceFile] = []
+    for current, dirs, files in os.walk(root, followlinks=False):
+        current_path = Path(current)
+        dirs[:] = sorted(
+            d for d in dirs if d not in SKIPPED_DIRS and not (current_path / d).is_symlink()
+        )
+        for name in sorted(files):
+            path = current_path / name
+            if path.is_symlink() or is_secret_file(name):
+                continue
+            relative = path.relative_to(root).as_posix()
+            if is_ignored(relative, ignore_patterns):
+                continue
+            # Defence in depth: the resolved file must still be inside the folder.
+            if not path.resolve().is_relative_to(root):
+                continue
+            content = _read_text(path)
+            if content is not None:
+                found.append(SourceFile(f"{prefix}{relative}", content))
+    return found
+
+
+def scan_folders(folders: list[Path | str], ignore_patterns: Sequence[str] = ()) -> list[SourceFile]:
+    """Like ``scan_folder``; with several folders each path starts with the folder name.
+
+    Two folders with the same name (``front/app`` and ``back/app``) get ``app/``
+    and ``app-2/``, so paths never collide.
+    """
+    if len(folders) == 1:
+        return scan_folder(folders[0], ignore_patterns)
+    files: list[SourceFile] = []
+    used: dict[str, int] = {}
+    for folder in folders:
+        name = Path(folder).resolve().name
+        used[name] = used.get(name, 0) + 1
+        label = name if used[name] == 1 else f"{name}-{used[name]}"
+        files.extend(scan_folder(folder, ignore_patterns, prefix=f"{label}/"))
+    return files
+
+
+@dataclass(frozen=True)
+class ContextSelection:
+    included: list[SourceFile]
+    left_out: list[str]
+
+
+def fit_to_budget(files: list[SourceFile], budget: int = MAX_CONTEXT_CHARS) -> ContextSelection:
+    """Keep files in order while they fit; a file too big for what is left is skipped."""
+    included, left_out, used = [], [], 0
+    for source in files:
+        if used + len(source.content) > budget:
+            left_out.append(source.path)
+            continue
+        included.append(source)
+        used += len(source.content)
+    return ContextSelection(included, left_out)
+
+
+def git_commit(folder: Path | str) -> str | None:
+    """Commit checked out in ``folder``, read from ``.git`` without running git."""
+    git_dir = Path(folder) / ".git"
+    try:
+        head = (git_dir / "HEAD").read_text(encoding="utf-8").strip()
+        if not head.startswith("ref: "):
+            return head or None
+        ref = head.removeprefix("ref: ")
+        ref_file = git_dir / ref
+        if ref_file.is_file():
+            return ref_file.read_text(encoding="utf-8").strip()
+        packed = git_dir / "packed-refs"
+        for line in packed.read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[1] == ref:
+                return parts[0]
+    except OSError:
+        return None
+    return None

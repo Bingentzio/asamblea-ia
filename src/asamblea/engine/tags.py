@@ -56,13 +56,14 @@ def ensure_tag(conn: sqlite3.Connection, label: str) -> str:
     tag typed in the interface reuses the fixed one instead of duplicating it.
     """
     value = label.strip()
-    row = conn.execute(
-        "SELECT slug FROM tag WHERE slug = ? OR lower(label) = lower(?) "
-        "ORDER BY slug = ? DESC, is_fixed DESC LIMIT 1",
-        (value, value, value),
-    ).fetchone()
-    if row:
-        return row["slug"]
+    if conn.execute("SELECT 1 FROM tag WHERE slug = ?", (value,)).fetchone():
+        return value
+    # SQLite's lower() only knows ASCII ("ALMACÉN" would not match "Almacén"),
+    # so labels are compared here. There are few tags.
+    wanted = value.casefold()
+    for row in conn.execute("SELECT slug, label FROM tag ORDER BY is_fixed DESC, slug"):
+        if row["label"].casefold() == wanted:
+            return row["slug"]
     slug = slugify(value)
     if not slug:
         raise ValueError("A tag needs at least one letter or digit")

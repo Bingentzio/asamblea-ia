@@ -2,7 +2,15 @@ import sqlite3
 
 import pytest
 
-from asamblea.engine.db import available_migrations, connect, migrate, transaction
+from asamblea.engine import db as db_module
+from asamblea.engine.db import (
+    Migration,
+    MigrationEdited,
+    available_migrations,
+    connect,
+    migrate,
+    transaction,
+)
 
 
 def test_migrations_apply_once(tmp_path):
@@ -30,3 +38,13 @@ def test_transaction_rolls_back_on_error(db):
 def test_foreign_keys_are_enforced(db):
     with pytest.raises(sqlite3.IntegrityError):
         db.execute("INSERT INTO project (workspace_id, name, created_at) VALUES (999, 'x', 'x')")
+
+
+def test_editing_an_applied_migration_is_refused(tmp_path, monkeypatch):
+    conn = connect(tmp_path / "a.db")
+    migrate(conn)
+    original = available_migrations()
+    edited = [Migration(m.version, m.name, m.sql + "\n-- changed") for m in original]
+    monkeypatch.setattr(db_module, "available_migrations", lambda: edited)
+    with pytest.raises(MigrationEdited):
+        migrate(conn)
