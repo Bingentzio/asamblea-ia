@@ -181,10 +181,23 @@ function archiveOrDelete(project, close, errorSlot, onSaved) {
     "details",
     { class: "more-options" },
     h("summary", {}, t("ui.edit_project.archive_or_delete")),
-    h("p", { class: "small muted" }, t("ui.edit_project.archive_hint")),
-    archive,
-    h("p", { class: "small notice warning" }, t("ui.edit_project.delete_hint")),
-    h("label", { class: "field" }, h("span", {}, t("ui.edit_project.delete_type", { name: project.name })), typed),
-    remove,
+    h(
+      "div",
+      { class: "archive-block" },
+      h("p", { class: "small muted" }, t("ui.edit_project.archive_hint")),
+      archive,
+    ),
+    h(
+      "div",
+      { class: "delete-block" },
+      h("strong", {}, t("ui.edit_project.delete")),
+      h("p", { class: "small" }, t("ui.edit_project.delete_hint")),
+      h(
+        "label",
+        { class: "field" },
+        h("span", { class: "small" }, t("ui.edit_project.delete_type", { name: project.name })),
+        h("span", { class: "delete-row" }, typed, remove),
+      ),
+    ),
   );
 }

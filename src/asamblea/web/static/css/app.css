@@ -868,3 +868,15 @@ table.ballot tbody th { font-weight: 700; }
   .participants-layout { grid-template-columns: 1fr; }
   .profile-panel { position: static; max-height: none; order: -1; scroll-margin-top: 130px; }
 }
+
+/* Archive or delete a project: two separate blocks, the dangerous one framed in red. */
+.archive-block { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 12px 0 16px; }
+.archive-block p { margin: 0; flex: 1 1 240px; }
+.archive-block button { flex: none; }
+.delete-block { display: grid; gap: 8px; padding: 14px 16px; border: 1.5px solid var(--rebut); border-radius: 12px; background: var(--rebut-soft); }
+.delete-block strong { color: var(--rebut); }
+.delete-block p { margin: 0; }
+.delete-block .field { display: grid; gap: 6px; margin: 0; }
+.delete-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.delete-row input { flex: 1 1 200px; min-width: 0; }
+.delete-row button { flex: none; }
