@@ -12,11 +12,14 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **El motor completo de una revisión, con la conexión demo o con Claude Code:**
   - Convocatoria con orden del día (de uno a tres puntos), ponentes (de 2 a 8), estimación de llamadas y tokens, y aviso de quórum si falta un punto de vista.
   - Informes previos a ciegas, primera propuesta, rondas con turnos y enmiendas, votación consultiva y acta en borrador con formato de ADR.
+  - Enmiendas: cada ponente puede apoyar u oponerse a las pendientes. Una enmienda se incorpora si nadie se opone en la ronda siguiente; si no, queda como alternativa en el acta, con quién la apoyaba y quién se opuso. En la última ronda se vota el texto que queda, y el acta indica quién prefería una enmienda que quedó fuera.
+  - Los ponentes no repiten lo ya dicho, y la secretaria dice cada cosa una sola vez en el acta.
   - Comprobación de citas sin IA: comprobada, encontrada en otro lugar, no encontrada o suposición.
   - Una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación.
   - Pausa entre rondas para pedir la palabra, seguir o levantar la sesión, y tope de llamadas por revisión. Con Claude Code, si no pones tope, se para un poco por encima de lo previsto.
-  - El código va entero solo en los informes previos. En las rondas, cada ponente recibe la lista de ficheros y los fragmentos citados en el debate, y puede abrir los ficheros si los necesita. Lo que es igual para todos va al principio de cada prompt, para que el proveedor pueda reutilizarlo de su caché.
+  - El código va entero solo en los informes previos, hasta 120 KB por defecto (se cambia en las opciones avanzadas). Con Claude Code, lo marcado que no cabe entero va a la carpeta de trabajo y los ponentes lo abren si lo necesitan. En las rondas, cada ponente recibe la lista de ficheros y los fragmentos citados en el debate, y puede abrir los ficheros si los necesita. Lo que es igual para todos va al principio de cada prompt, para que el proveedor pueda reutilizarlo de su caché.
   - Si una revisión se corta, se reanuda sin repetir lo hecho.
+  - El gasto de cada revisión (llamadas, tokens leídos y escritos, tiempo y modelo) se ve en la sala y en el acta.
   - Tu voto se muestra aparte y nunca se suma al de los ponentes. Un acta aprobada ya no cambia.
   - Exportación del registro completo en JSONL.
 - La app solo lee las carpetas del proyecto: no sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos (`.env`, claves, certificados).
@@ -24,11 +27,11 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - La conexión con Claude Code, con tu propia sesión. Ver [Conectar la IA](#conectar-la-ia).
 - **La interfaz web, en el navegador:**
   - La primera vez se abre un proyecto de ejemplo inventado. Puedes crear proyectos y editar su contexto, prioridades, carpetas, ficheros que no se envían y paquetes de fichas.
-  - En el proyecto, «¿Qué llevas a la asamblea?»: tipo de revisión, pregunta, orden del día, ponentes elegidos del catálogo, aviso de quórum, ficheros que se van a enviar, en árbol de carpetas (una carpeta marca o desmarca todo lo que tiene dentro), con búsqueda, «Todo» y «Nada»; si las carpetas no caben enteras, se empieza sin nada marcado para que elijas, conexión con la cuenta que se va a usar, estimación de llamadas y tokens, y opciones plegadas (rondas, pausa, tope y modo rápido).
+  - En el proyecto, «¿Qué llevas a la asamblea?»: tipo de revisión, pregunta, orden del día (al validar, cada decisión se escribe como afirmación y se avisa si parece una pregunta), ponentes elegidos del catálogo, aviso de quórum, ficheros que se van a enviar, en árbol de carpetas (una carpeta marca o desmarca todo lo que tiene dentro), con búsqueda, «Todo» y «Nada»; si las carpetas no caben enteras, se empieza sin nada marcado para que elijas, conexión con la cuenta que se va a usar, estimación de llamadas y tokens, y opciones plegadas (rondas, pausa, tope, código enviado entero y modo rápido).
   - Conexiones: añadir Claude Code con su modelo y, si quieres, la carpeta de su sesión; ver con qué cuenta está iniciada, el comando para iniciar sesión y un botón «Probar».
   - La sala, en directo: fases, orden del día y propuesta, con las enmiendas incorporadas subrayadas y las pendientes en su sitio (tachado el texto que cambian). Asientos en semicírculo y atril, donde quien acaba de hablar se queda mientras el siguiente prepara su turno; una flecha señala a quién apoya, matiza o rebate. La secretaria se ilumina en la mesa al redactar, tu asiento cuando tienes la palabra, y al votar cada ponente levanta la mano y el centro muestra el resultado. Las intervenciones, plegadas por ronda, con su postura y sus citas comprobadas.
   - Entre rondas tienes la palabra: añadir un dato o una corrección, seguir o levantar la sesión. Si la revisión se detiene, se reanuda con un botón.
-  - El acta: resultado primero, tu voto aparte, tu decisión con su motivo, corrección del borrador y aprobación. Se descarga en Markdown, y el registro completo en JSONL.
+  - El acta: resultado primero, con la propuesta final de cada punto y el gasto; después acuerdos, tareas, votación, desacuerdos y las enmiendas que quedaron fuera, plegadas. Tu voto aparte, tu decisión con su motivo, corrección del borrador y aprobación. Se descarga en Markdown, y el registro completo en JSONL.
   - Modo claro y oscuro según el sistema, y versión para pantallas estrechas.
   - Cada participante tiene una cara de estilo cómic, dibujada en el navegador a partir de su semilla, sin IA ni conexión. Su expresión cambia según apoye, matice o rebata. La cara no se envía al modelo.
 
@@ -96,6 +99,7 @@ El motor (`src/asamblea/engine/`) no depende de la web: se puede usar desde la t
 | `citations.py` | Comprobación de citas sin IA |
 | `prompts.py` y `schemas.py` | Qué se pide al modelo y qué forma tiene la respuesta |
 | `minutes.py` | Acta: borrador, decisión y aprobación |
+| `spending.py` | Lo que gastó una revisión, leído del registro de llamadas |
 | `context.py` | Lectura segura de las carpetas del proyecto |
 | `state.py` | Todo lo que se sabe de una revisión, leído de la base de datos |
 | `connections/` | Conexiones con la IA: la demo y Claude Code |
@@ -153,7 +157,7 @@ Cada llamada ejecuta el programa oficial, `claude -p`, en solo lectura:
 - Se quitan del entorno `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` y `CLAUDE_CODE_OAUTH_TOKEN`, para que se use tu suscripción.
 - Los errores (límite de uso, sesión caducada, política de la organización) se muestran tal cual. La revisión se detiene y se puede reanudar después.
 
-Con suscripción no se paga por llamada, pero se gasta el límite de uso. Como orientación, medida con Haiku sobre el proyecto de ejemplo: 3 ponentes y 1 ronda son 8 llamadas y unos 90.000 tokens. Cada llamada de Claude Code añade por su cuenta unos 3.500 tokens (sus herramientas e instrucciones), que suelen salir de su caché. Para gastar menos: el modo rápido, un modelo económico y desmarcar los ficheros que no vengan a cuento.
+Con suscripción no se paga por llamada, pero se gasta el límite de uso. Como orientación, medida con Haiku sobre el proyecto de ejemplo: 3 ponentes y 1 ronda son 8 llamadas y unos 90.000 tokens. Cada llamada de Claude Code añade por su cuenta unos 3.500 tokens (sus herramientas e instrucciones), que suelen salir de su caché. Una revisión real con Opus, 7 ponentes y 2 rondas fueron 23 llamadas y unos 530.000 tokens leídos: lo que más gasta son las intervenciones, porque cada una lee todo el debate. Para gastar menos: menos ponentes, el modo rápido, un modelo económico y desmarcar los ficheros que no vengan a cuento.
 
 ### Claude Code con varias cuentas
 

@@ -32,7 +32,8 @@ export function showProject(main, projectId) {
     account: null, // Who is signed in on the chosen connection: { loading | data | error }.
     files: [], // Every file that could be sent: { path, size }.
     tree: buildTree([]),
-    budget: 0, // Characters that fit.
+    budget: 0, // Characters sent whole by default.
+    budgetBounds: { min: 0, max: 0 }, // What the person may choose between.
     filesError: null,
     folderOpen: new Map(), // Folders the person opened or closed.
     fileQuery: "",
@@ -54,6 +55,7 @@ export function showProject(main, projectId) {
     max_calls: "",
     connection_id: null,
     selected: new Set(), // Paths of the files ticked.
+    budget: 0, // Characters sent whole in each initial report (advanced option).
   };
 
   // What the pieces of the screen may read and do.
@@ -64,6 +66,8 @@ export function showProject(main, projectId) {
     changed,
     convene,
     choosePeople,
+    /** Speakers can open files (Claude Code): what does not fit whole is not left out. */
+    readsFiles: () => Boolean(chosenConnection()?.reads_files),
     setReviewType(type) {
       form.review_type = type;
       if (!state.speakersTouched) pickDefaultSpeakers();
@@ -115,9 +119,11 @@ export function showProject(main, projectId) {
 
   async function loadFiles() {
     try {
-      const { files, budget } = await api.get(`/api/projects/${projectId}/files`);
+      const { files, budget, min_budget, max_budget } = await api.get(`/api/projects/${projectId}/files`);
       Object.assign(state, { files, budget, tree: buildTree(files), filesError: null });
-      form.selected = firstChoice(files, budget);
+      state.budgetBounds = { min: min_budget, max: max_budget };
+      if (!form.budget) form.budget = budget;
+      form.selected = firstChoice(files, form.budget);
     } catch (error) {
       Object.assign(state, { files: [], tree: buildTree([]), filesError: error });
     }
@@ -128,7 +134,7 @@ export function showProject(main, projectId) {
       review_type: form.review_type,
       speaker_ids: form.speaker_ids,
       rounds: form.rounds,
-      context_chars: fitting(state.files, form.selected, state.budget).used,
+      context_chars: fitting(state.files, form.selected, form.budget).used,
       connection_id: form.connection_id,
     });
   }
@@ -203,6 +209,7 @@ export function showProject(main, projectId) {
       rounds: form.rounds,
       pause_between_rounds: form.pause_between_rounds,
       max_calls: maxCalls > 0 ? maxCalls : null,
+      context_budget: form.budget,
       // In the order they are listed, which is the order they are sent in.
       included_paths: state.files.filter((f) => form.selected.has(f.path)).map((f) => f.path),
     };

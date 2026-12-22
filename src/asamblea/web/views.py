@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from asamblea.engine import moderator
 from asamblea.engine.connections import get_connection
 from asamblea.engine.reviews import estimate_calls
+from asamblea.engine.spending import Spending, review_spending
 from asamblea.engine.state import (
     AgendaItem,
     AmendmentRecord,
@@ -73,7 +74,10 @@ class ReviewView(BaseModel):
     votes: list[VoteRecord]
     notes: list[PersonNote]
     files: list[str]
+    # Of ``files``, those speakers could open but that did not go whole.
+    files_on_request: list[str]
     context_left_out: list[str]
+    spending: Spending | None = None
 
 
 def phase_of(state: ReviewState) -> tuple[Phase, int | None]:
@@ -100,7 +104,9 @@ def load_view(conn: sqlite3.Connection, review_id: int, is_running: bool) -> Rev
             kind = get_connection(conn, state.connection_id).kind
         except LookupError:
             pass  # Removed connection: the page just does not mark it as demo.
-    return review_view(state, is_running, kind)
+    view = review_view(state, is_running, kind)
+    view.spending = review_spending(conn, review_id)
+    return view
 
 
 def review_view(state: ReviewState, is_running: bool, connection_kind: str | None = None) -> ReviewView:
@@ -147,5 +153,6 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         votes=state.votes,
         notes=state.notes,
         files=list(state.files),
+        files_on_request=state.files_on_request,
         context_left_out=state.context_left_out,
     )

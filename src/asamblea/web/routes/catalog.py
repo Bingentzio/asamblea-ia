@@ -76,6 +76,8 @@ class ConnectionView(BaseModel):
     config_dir: str | None = None
     # What to type in a terminal to sign in, for connections that use a session.
     login_command: str | None = None
+    # Speakers can open files themselves: what does not fit whole is not left out.
+    reads_files: bool = False
 
 
 class ClaudeCodeInput(BaseModel):
@@ -92,6 +94,7 @@ def _connection_view(connection: connections.Connection) -> ConnectionView:
         model=connection.model,
         config_dir=connection.config.get("config_dir"),
         login_command=connections.login_command_for(connection),
+        reads_files=connections.reads_files(connection.kind),
     )
 
 

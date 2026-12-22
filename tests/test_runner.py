@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from asamblea.engine import moderator, reviews
@@ -134,7 +136,7 @@ def test_opposed_amendment_stays_as_alternative(db, convene, scripted):
 
     def objecting(request):
         if request.round == 2:
-            pending = [a.id for a in request.review.amendments if a.status == "pending"]
+            pending = [a.number for a in request.review.amendments if a.status == "pending"]
             provider.overrides[("statement", request.speaker_id, 2)] = {"objects_to_amendments": pending}
         return original(request)
 
@@ -196,7 +198,7 @@ def test_unknown_ids_in_answers_are_dropped(db, convene, scripted):
 
 
 def test_unusable_answer_interrupts_but_the_call_still_counts(db, convene, scripted):
-    provider = scripted({("initial_report", "qa", 0): {"agenda_item_id": 999}})
+    provider = scripted({("initial_report", "qa", 0): {"item": 999}})
     review_id = convene()
     state = ReviewRunner(db, provider).run(review_id)
     assert state.status == "interrupted" and "ModelOutputError" in state.stop_reason
@@ -206,7 +208,7 @@ def test_unusable_answer_interrupts_but_the_call_still_counts(db, convene, scrip
 
 
 def test_unusable_answers_cannot_get_past_the_call_cap(db, convene, scripted):
-    provider = scripted({("initial_report", "senior-developer", 0): {"agenda_item_id": 999}})
+    provider = scripted({("initial_report", "senior-developer", 0): {"item": 999}})
     review_id = convene(max_calls=3)
     runner = ReviewRunner(db, provider)
     for _ in range(5):  # Retrying keeps failing, but never beyond the cap.
@@ -242,3 +244,56 @@ def test_left_out_files_are_named_in_the_prompt(db, convene, scripted, project_f
     ReviewRunner(db, provider).run(convene())
     assert all("Not sent, they did not fit: big.py" in r.prompt for r in provider.requests
                if r.task == "initial_report")
+
+
+def test_models_see_numbers_not_database_ids(db, convene, scripted):
+    """In a second review items and amendments have higher ids; prompts still say 1."""
+    ReviewRunner(db).run(convene())
+    amendment = {"old_text": "con espera", "new_text": "sin espera"}
+    provider = scripted({("statement", "qa", 1): {"amendment": amendment}})
+    agenda = [AgendaItemInput(title="Reintentos"), AgendaItemInput(title="Registros")]
+    state = ReviewRunner(db, provider).run(convene(agenda=agenda))
+    assert [i.position for i in state.items] == [1, 2] and state.items[0].id > 1
+    assert state.amendments[0].id > 1 and state.amendments[0].number == 1
+    round_two = next(r for r in provider.requests if r.task == "statement" and r.round == 2)
+    assert "- Item 1: Reintentos" in round_two.prompt and "- Item 2: Registros" in round_two.prompt
+    assert "Amendment 1 on item 1 by" in round_two.prompt
+    # Answers about item 1 are stored on the first item, whatever its id.
+    assert {st.agenda_item_id for s in state.statements for st in s.stances} == {i.id for i in state.items}
+
+
+def test_supports_are_recorded_and_an_objection_wins(db, convene, scripted):
+    amendment = {"old_text": "con espera", "new_text": "sin espera"}
+    provider = scripted({
+        ("statement", "qa", 1): {"amendment": amendment},
+        ("statement", "security", 2): {"supports_amendments": ["Amendment 1 on item 1"]},
+        ("statement", "senior-developer", 2): {"supports_amendments": [1], "objects_to_amendments": [1]},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    [record] = state.amendments
+    assert record.supported_by == ["security"] and record.objected_by == ["senior-developer"]
+    assert record.status == "alternative"
+    minutes = db.execute("SELECT payload, markdown FROM minutes").fetchone()
+    assert "La apoyaban: Edurne (Seguridad)." in minutes["markdown"]
+    # Security voted for the final text but wanted amendment 1: the minutes say so.
+    assert "Prefería la enmienda 1, que quedó fuera." in minutes["markdown"]
+
+
+def test_no_one_supports_or_objects_to_their_own_amendment(db, convene, scripted):
+    amendment = {"old_text": "con espera", "new_text": "sin espera"}
+    provider = scripted({
+        ("statement", "qa", 1): {"amendment": amendment},
+        ("statement", "qa", 2): {"objects_to_amendments": [1], "supports_amendments": [1]},
+    })
+    [record] = ReviewRunner(db, provider).run(convene()).amendments
+    assert record.objected_by == [] and record.supported_by == []
+    assert record.status == "incorporated"
+
+
+def test_the_minutes_say_what_the_review_spent(db, convene):
+    review_id = convene()
+    ReviewRunner(db).run(review_id)
+    payload = db.execute("SELECT payload FROM minutes WHERE review_id = ?", (review_id,)).fetchone()[0]
+    spending = json.loads(payload)["spending"]
+    assert spending["calls"] == estimate_calls(3, 2) and spending["input_tokens"] > 0
+    assert spending["models"] == []  # The demo is not a model.

@@ -3,6 +3,10 @@
 Every step asks for JSON. Unknown fields are ignored (models add them), but the
 fields the engine relies on are validated. Ids are checked later by the engine,
 because only it knows which agenda items and speakers exist.
+
+Models never see database ids: an agenda item is its number on the agenda
+(``item``: 1, 2, 3) and an amendment its number within the review. The runner
+translates them.
 """
 
 from __future__ import annotations
@@ -23,7 +27,7 @@ class _Answer(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
-def _amendment_ids(value: object) -> object:
+def _amendment_numbers(value: object) -> object:
     """Keep only the amendment numbers.
 
     Models sometimes copy the whole line from the prompt, such as
@@ -44,7 +48,7 @@ def _amendment_ids(value: object) -> object:
     return ids
 
 
-AmendmentIds = Annotated[list[int], BeforeValidator(_amendment_ids)]
+AmendmentNumbers = Annotated[list[int], BeforeValidator(_amendment_numbers)]
 
 
 class Evidence(_Answer):
@@ -58,7 +62,7 @@ class Evidence(_Answer):
 
 
 class ReportItem(_Answer):
-    agenda_item_id: int
+    item: int
     stance: Stance
     reason: str
     evidence: list[Evidence] = []
@@ -70,7 +74,7 @@ class InitialReport(_Answer):
 
 
 class ProposalText(_Answer):
-    agenda_item_id: int
+    item: int
     text: str = Field(min_length=1)
 
 
@@ -92,14 +96,15 @@ class VoteInput(_Answer):
 
 
 class StatementItem(_Answer):
-    agenda_item_id: int
+    item: int
     stance: Stance
     # Profile id answered, or null when speaking about the proposal itself.
     target: str | None = None
     reason: str
     evidence: list[Evidence] = []
     amendment: AmendmentInput | None = None
-    objects_to_amendments: AmendmentIds = []
+    objects_to_amendments: AmendmentNumbers = []
+    supports_amendments: AmendmentNumbers = []
     changed_position: bool = False
     convinced_by: str | None = None
     vote: VoteInput | None = None
@@ -110,7 +115,7 @@ class StatementAnswer(_Answer):
 
 
 class MinutesItem(_Answer):
-    agenda_item_id: int
+    item: int
     agreement: str
     what_would_change_minds: list[str] = []
 
@@ -124,7 +129,7 @@ class TaskInput(_Answer):
     description: str
     owner: str = ""
     due_date: str | None = None
-    agenda_item_id: int | None = None
+    item: int | None = None
 
 
 class IdeaAssessment(_Answer):

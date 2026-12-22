@@ -118,18 +118,18 @@ class ScriptedProvider:
         review = request.review
         key = (request.task, request.speaker_id, request.round)
         extra = self.overrides.get(key, {})
-        items = [item.id for item in review.items]
+        items = [item.position for item in review.items]
         if request.task == "initial_report":
-            body = {"items": [{"agenda_item_id": i, "stance": "support", "reason": "ok",
+            body = {"items": [{"item": i, "stance": "support", "reason": "ok",
                                "evidence": [{"basis": "assumption"}], **extra} for i in items]}
         elif request.task == "proposal":
-            body = {"items": [{"agenda_item_id": i, "text": "Reintentar cinco veces con espera",
+            body = {"items": [{"item": i, "text": "Reintentar cinco veces con espera",
                                **extra} for i in items]}
         elif request.task == "statement":
-            item = {"agenda_item_id": None, "stance": "support", "reason": "de acuerdo"}
+            item = {"item": None, "stance": "support", "reason": "de acuerdo"}
             if request.round == review.final_round:
                 item["vote"] = {"vote": "for", "reason": "bien"}
-            body = {"items": [{**item, "agenda_item_id": i, **extra} for i in items]}
+            body = {"items": [{**item, "item": i, **extra} for i in items]}
         else:
             body = {"summary": "Resumen", "items": [], **extra}
         return CompletionResult(text=json.dumps(body), model="scripted")

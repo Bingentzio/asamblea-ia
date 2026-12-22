@@ -12,13 +12,14 @@ const BASIS_ORDER = ["code", "document", "person", "general_knowledge", "assumpt
 export function minutesSummary(view, minutes) {
   const { secretary, items } = minutes.payload;
   return [
-    resultCard(view, secretary),
+    resultCard(view, secretary, items),
     secretary.idea ? ideaBlock(secretary.idea) : null,
     agreements(items),
-    tasks(secretary.tasks),
+    tasks(view, secretary.tasks),
     ballot(view, items),
     disagreements(view, minutes.payload),
     assumptions(secretary.assumptions_to_check),
+    alternatives(view, items),
     backing(minutes.payload.evidence_basis),
   ];
 }
@@ -29,27 +30,46 @@ export function splitHeadline(text) {
   return match ? [match[1], match[2]] : [text.trim(), ""];
 }
 
-function resultCard(view, secretary) {
+function resultCard(view, secretary, items) {
   const colour = CONFIDENCE_COLOUR[secretary.confidence] ?? "qualify";
   const [headline, rest] = splitHeadline(secretary.summary ?? "");
   return h(
     "section",
     { class: "result-card" },
-    h(
-      "div",
-      {},
-      view.connection_kind === "demo" ? h("p", { class: "small muted" }, t("minutes.demo_warning")) : null,
-      h("h1", {}, headline),
-      rest ? h("p", { class: "lead" }, rest) : null,
-      secretary.final_proposal
-        ? h("div", { class: "final-proposal" }, h("div", { class: "label" }, t("ui.minutes.final_proposal")), h("p", {}, secretary.final_proposal))
-        : null,
-    ),
+    view.connection_kind === "demo" ? h("p", { class: "small muted" }, t("minutes.demo_warning")) : null,
+    h("h1", {}, headline),
+    rest ? h("p", { class: "lead" }, rest) : null,
+    finalProposals(items),
     h(
       "div",
       { class: `confidence tone-${colour}` },
       h("strong", {}, t("ui.minutes.confidence", { level: t(`confidence.${secretary.confidence}`) })),
-      secretary.confidence_reason ? h("p", {}, secretary.confidence_reason) : null,
+      secretary.confidence_reason ? h("span", {}, " ", secretary.confidence_reason) : null,
+    ),
+    view.spending?.calls ? spendingLine(view.spending) : null,
+  );
+}
+
+/**
+ * The text each item ends with, as the rules left it: the proposal plus the amendments
+ * nobody objected to. Said plainly when none prospered.
+ */
+function finalProposals(items) {
+  const several = items.length > 1;
+  return h(
+    "div",
+    { class: "final-proposal" },
+    h("div", { class: "label" }, t("ui.minutes.final_proposal")),
+    items.map((item) =>
+      h(
+        "p",
+        {},
+        several ? h("strong", {}, t("ui.room.item_number", { n: item.position }), " ") : null,
+        item.final_proposal,
+        item.incorporated.length
+          ? h("span", { class: "small muted" }, " ", t("ui.minutes.amended", { count: item.incorporated.length }))
+          : h("span", { class: "small muted" }, " ", t("ui.minutes.unchanged")),
+      ),
     ),
   );
 }
@@ -78,19 +98,21 @@ function agreements(items) {
           h("span", { class: "muted small" }, t("minutes.item_heading", { position: item.position, title: item.title })),
           h("span", { class: `badge outcome-${item.outcome}` }, t(`outcomes.${item.outcome}`)),
         ),
-        h("p", { class: "strong" }, item.agreement || item.final_proposal),
-        item.agreement && item.final_proposal
-          ? h("p", { class: "small" }, t("minutes.final_proposal", { text: item.final_proposal }))
-          : null,
+        h("p", {}, item.agreement || item.final_proposal),
         item.what_would_change_minds.length
-          ? h("p", { class: "small muted" }, t("ui.minutes.would_change", { text: item.what_would_change_minds.join(" ") }))
+          ? h(
+              "details",
+              { class: "small" },
+              h("summary", {}, t("ui.minutes.would_change", { count: item.what_would_change_minds.length })),
+              list(item.what_would_change_minds),
+            )
           : null,
       ),
     ),
   );
 }
 
-function tasks(taskList) {
+function tasks(view, taskList) {
   if (!taskList.length) return null;
   return section("tasks",
     t("minutes.tasks"),
@@ -105,7 +127,8 @@ function tasks(taskList) {
             "tr",
             {},
             h("td", { class: "strong" }, task.description),
-            h("td", {}, task.owner || "—"),
+            // Older minutes name the owner by id.
+            h("td", {}, task.owner ? speakerOf(view, task.owner).name : "—"),
             h("td", { class: "muted" }, task.due_date || ""),
           ),
         ),
@@ -140,7 +163,15 @@ function ballot(view, items) {
             h("th", { scope: "row" }, speaker.name, speaker.title ? h("span", { class: "muted small" }, ` · ${speaker.title}`) : null),
             items.map((item) => {
               const vote = voteOf("speaker", speaker.id, item.id);
-              return h("td", {}, vote ? voteLabel(vote.vote) : "—");
+              const wanted = item.votes.find((v) => v.voter_id === speaker.id)?.preferred ?? [];
+              return h(
+                "td",
+                {},
+                vote ? voteLabel(vote.vote) : "—",
+                wanted.length
+                  ? h("span", { class: "small muted preferred" }, t("ui.minutes.preferred", { numbers: wanted.join(", ") }))
+                  : null,
+              );
             }),
           ),
         ),
@@ -199,6 +230,44 @@ function assumptions(lines) {
   return section("assumptions", t("minutes.assumptions"), list(lines));
 }
 
+/** Amendments that stayed out of the final text, folded: who wanted them and who did not. */
+function alternatives(view, items) {
+  const left = items.flatMap((item) => item.alternatives.map((a) => ({ item, a })));
+  if (!left.length) return null;
+  const names = (ids) => ids.map((id) => speakerOf(view, id).name).join(", ");
+  return section("alternatives",
+    t("minutes.alternatives"),
+    h(
+      "details",
+      {},
+      h("summary", {}, t("ui.minutes.alternatives_count", { count: left.length })),
+      h(
+        "ol",
+        { class: "alternatives" },
+        left.map(({ item, a }) =>
+          h(
+            "li",
+            {},
+            h(
+              "div",
+              { class: "small muted" },
+              t("ui.minutes.alternative_head", {
+                number: a.number ?? a.id,
+                item: item.position,
+                name: speakerOf(view, a.proposer_id).name,
+                why: t(`amendment_resolution.${a.resolution ?? "not_debated"}`),
+              }),
+            ),
+            h("p", {}, a.new_text),
+            a.supported_by?.length ? h("div", { class: "small" }, t("minutes.supported_by", { names: names(a.supported_by) })) : null,
+            a.objected_by?.length ? h("div", { class: "small" }, t("minutes.objected_by", { names: names(a.objected_by) })) : null,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /** How much of the debate rests on code, documents, the person's data or assumptions. */
 function backing(counts) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
@@ -220,6 +289,22 @@ function backing(counts) {
     ),
     h("p", { class: "small muted" }, t("minutes.agents_note")),
   );
+}
+
+/** Calls, tokens, time and model, from the call log. */
+export function spendingLine(spending) {
+  const thousands = (n) => (n >= 1000 ? Math.round(n / 1000) : (n / 1000).toFixed(1));
+  const parts = [
+    t("ui.minutes.spending", {
+      calls: spending.calls,
+      read: thousands(spending.input_tokens),
+      written: thousands(spending.output_tokens),
+      minutes: spending.minutes,
+    }),
+    ...spending.models,
+  ];
+  if (spending.cost !== null && spending.cost !== undefined) parts.push(t("minutes.spending_cost", { cost: spending.cost.toFixed(2) }));
+  return h("p", { class: "spending small" }, h("strong", {}, t("ui.minutes.spending_title")), " ", parts.join(" · "));
 }
 
 /** `kind` places the section in the two-column layout of wide screens. */

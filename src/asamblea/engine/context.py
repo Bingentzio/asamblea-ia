@@ -19,9 +19,16 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 MAX_FILE_BYTES = 200_000
-# Characters of code and documents sent with each call. What does not fit is
-# left out when convening, and the person sees which files before launching.
+# Characters of code and documents sent whole in each initial report, by
+# default. Our own limit, not the model's: more text costs more, takes longer
+# and the model attends worse to each part. The person can change it when
+# convening, between the two bounds below.
 MAX_CONTEXT_CHARS = 120_000
+MIN_CONTEXT_BUDGET = 20_000
+MAX_CONTEXT_BUDGET = 800_000
+# With a connection that can open files (Claude Code), the ticked files that do
+# not fit whole are still copied to the working folder, up to this much.
+MAX_ON_REQUEST_CHARS = 4_000_000
 
 SKIPPED_DIRS = frozenset({
     ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__",
@@ -134,20 +141,35 @@ def scan_folders(folders: list[Path | str], ignore_patterns: Sequence[str] = ())
 
 @dataclass(frozen=True)
 class ContextSelection:
+    # Sent whole in the initial reports.
     included: list[SourceFile]
+    # Paths not sent at all.
     left_out: list[str]
+    # Not sent whole, but in the working folder for speakers who can open files.
+    on_request: list[SourceFile] = ()
 
 
-def fit_to_budget(files: list[SourceFile], budget: int = MAX_CONTEXT_CHARS) -> ContextSelection:
-    """Keep files in order while they fit; a file too big for what is left is skipped."""
-    included, left_out, used = [], [], 0
+def fit_to_budget(
+    files: list[SourceFile], budget: int = MAX_CONTEXT_CHARS, on_request_budget: int = 0
+) -> ContextSelection:
+    """Keep files in order while they fit; a file too big for what is left is skipped.
+
+    With ``on_request_budget``, a skipped file goes to ``on_request`` while that
+    budget lasts, instead of being left out.
+    """
+    included, on_request, left_out = [], [], []
+    used = extra = 0
     for source in files:
-        if used + len(source.content) > budget:
+        size = len(source.content)
+        if used + size <= budget:
+            included.append(source)
+            used += size
+        elif extra + size <= on_request_budget:
+            on_request.append(source)
+            extra += size
+        else:
             left_out.append(source.path)
-            continue
-        included.append(source)
-        used += len(source.content)
-    return ContextSelection(included, left_out)
+    return ContextSelection(included, left_out, on_request)
 
 
 def git_commit(folder: Path | str) -> str | None:

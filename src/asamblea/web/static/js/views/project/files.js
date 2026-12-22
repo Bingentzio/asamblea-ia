@@ -60,16 +60,21 @@ export function firstChoice(files, budget) {
 // --- drawing ----------------------------------------------------------------------------------
 
 /**
- * ctx: { state, form, changed, redraw }. Reads state.files, state.tree, state.budget,
+ * ctx: { state, form, changed, redraw, readsFiles }. Reads state.files, state.tree,
  * state.folderOpen (only the folders the person opened or closed) and state.fileQuery;
- * changes form.selected.
+ * changes form.selected. form.budget is what goes whole.
+ *
+ * With a connection whose speakers open files (Claude Code), the ticked files that
+ * do not fit whole are not left out: speakers open them if they need them.
  */
 export function filesBlock(ctx) {
   const { state, form } = ctx;
-  const { files, budget, filesError } = state;
+  const { files, filesError } = state;
+  const budget = form.budget;
   const { used, leftOut } = fitting(files, form.selected, budget);
   const total = files.reduce((sum, f) => sum + f.size, 0);
-  const over = leftOut.length > 0;
+  const onRequest = ctx.readsFiles() && leftOut.length > 0;
+  const over = leftOut.length > 0 && !onRequest;
 
   return h(
     "section",
@@ -102,6 +107,9 @@ export function filesBlock(ctx) {
       : null,
     over
       ? h("p", { class: "small notice warning" }, t("ui.project.left_out", { count: leftOut.length, files: someNames(leftOut) }))
+      : null,
+    onRequest
+      ? h("p", { class: "small notice" }, t("ui.project.on_request", { count: leftOut.length, files: someNames(leftOut) }))
       : null,
     h("p", { class: "small muted" }, t("ui.project.read_only")),
   );

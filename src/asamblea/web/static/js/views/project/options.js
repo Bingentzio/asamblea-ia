@@ -43,6 +43,21 @@ export function options({ state, form, redraw, changed }) {
       redraw();
     },
   });
+  // Shown and typed in KB; kept in characters, as the server counts.
+  const { min, max } = state.budgetBounds;
+  const budget = h("input", {
+    type: "number",
+    min: Math.round(min / 1000),
+    max: Math.round(max / 1000),
+    step: 10,
+    value: Math.round(form.budget / 1000),
+    inputmode: "numeric",
+    onChange: (event) => {
+      const kb = Number.parseInt(event.target.value, 10);
+      if (kb > 0) form.budget = Math.min(max, Math.max(min, kb * 1000));
+      changed();
+    },
+  });
   const quickMode = h(
     "button",
     {
@@ -83,6 +98,13 @@ export function options({ state, form, redraw, changed }) {
           { class: "muted" },
           fallback ? t("ui.project.max_calls_default_hint", { count: fallback }) : t("ui.project.max_calls_hint"),
         ),
+      ),
+      h(
+        "label",
+        { class: "field inline" },
+        h("span", {}, t("ui.project.budget_option")),
+        budget,
+        h("small", { class: "muted" }, t("ui.project.budget_hint", { kb: Math.round(state.budget / 1000) })),
       ),
       quickMode,
     ),

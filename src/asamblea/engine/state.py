@@ -35,6 +35,9 @@ class EvidenceRecord(BaseModel):
 
 class AmendmentRecord(BaseModel):
     id: int
+    # 1, 2, 3... within the review, in the order they were presented. Prompts
+    # and the interface use it; ``id`` is only for the database.
+    number: int
     agenda_item_id: int
     round: int
     proposer_id: str
@@ -44,6 +47,7 @@ class AmendmentRecord(BaseModel):
     status: str = "pending"
     resolution: str | None = None
     objected_by: list[str] = []
+    supported_by: list[str] = []
 
 
 class StanceRecord(BaseModel):
@@ -107,6 +111,9 @@ class ReviewState(BaseModel):
     items: list[AgendaItem]
     speakers: list[Profile]
     files: dict[str, str]
+    # Stored files that did not fit whole in the initial reports: speakers open
+    # them with their tools (Claude Code). Empty for connections without tools.
+    files_on_request: list[str]
     statements: list[StatementRecord]
     proposals: dict[int, str]
     proposal_versions: dict[int, int]
@@ -118,6 +125,21 @@ class ReviewState(BaseModel):
 
     def speaker(self, profile_id: str) -> Profile | None:
         return next((p for p in self.speakers if p.id == profile_id), None)
+
+    def item_at(self, position: int) -> AgendaItem | None:
+        """The agenda item with this number (1, 2, 3), as prompts and the person see it."""
+        return next((i for i in self.items if i.position == position), None)
+
+    def position_of(self, agenda_item_id: int) -> int:
+        return next(i.position for i in self.items if i.id == agenda_item_id)
+
+    def amendment_numbered(self, number: int) -> AmendmentRecord | None:
+        return next((a for a in self.amendments if a.number == number), None)
+
+    @property
+    def files_sent_whole(self) -> dict[str, str]:
+        on_request = set(self.files_on_request)
+        return {path: text for path, text in self.files.items() if path not in on_request}
 
     def statements_in(self, round_number: int) -> list[StatementRecord]:
         return sorted((s for s in self.statements if s.round == round_number), key=lambda s: s.turn)
@@ -175,20 +197,29 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
             (review_id,),
         )
     ]
-    files = {
-        r["path"]: r["content"]
-        for r in conn.execute(
-            "SELECT path, content FROM review_file WHERE review_id = ? ORDER BY path", (review_id,)
-        )
-    }
-
-    objections: dict[int, list[str]] = {}
+    files: dict[str, str] = {}
+    files_on_request: list[str] = []
     for r in conn.execute(
-        "SELECT o.amendment_id, s.profile_id FROM amendment_objection o"
-        " JOIN statement s ON s.id = o.statement_id WHERE s.review_id = ?",
+        "SELECT path, content, sent_whole FROM review_file WHERE review_id = ? ORDER BY path",
         (review_id,),
     ):
-        objections.setdefault(r["amendment_id"], []).append(r["profile_id"])
+        files[r["path"]] = r["content"]
+        if not r["sent_whole"]:
+            files_on_request.append(r["path"])
+
+    def who(table: str) -> dict[int, list[str]]:
+        """Speakers who objected to (or supported) each amendment."""
+        found: dict[int, list[str]] = {}
+        for r in conn.execute(
+            f"SELECT x.amendment_id, s.profile_id FROM {table} x"
+            " JOIN statement s ON s.id = x.statement_id WHERE s.review_id = ? ORDER BY s.id",
+            (review_id,),
+        ):
+            found.setdefault(r["amendment_id"], []).append(r["profile_id"])
+        return found
+
+    objections = who("amendment_objection")
+    supports = who("amendment_support")
 
     amendments_by_stance: dict[int, AmendmentRecord] = {}
     for r in conn.execute(
@@ -199,6 +230,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
     ):
         amendments_by_stance[r["stance_id"]] = AmendmentRecord(
             id=r["id"],
+            number=len(amendments_by_stance) + 1,
             agenda_item_id=r["agenda_item_id"],
             round=r["round"],
             proposer_id=r["profile_id"],
@@ -208,6 +240,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
             status=r["status"],
             resolution=r["resolution"],
             objected_by=objections.get(r["id"], []),
+            supported_by=supports.get(r["id"], []),
         )
 
     evidence_by_stance: dict[int, list[EvidenceRecord]] = {}
@@ -308,6 +341,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
         items=items,
         speakers=speakers,
         files=files,
+        files_on_request=files_on_request,
         statements=statements,
         proposals=proposals,
         proposal_versions=versions,

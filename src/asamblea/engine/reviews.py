@@ -17,8 +17,18 @@ from typing import Literal, get_args
 import yaml
 from pydantic import BaseModel, Field
 
-from asamblea.engine.connections import get_connection
-from asamblea.engine.context import ContextSelection, SourceFile, fit_to_budget, git_commit, scan_folders
+from asamblea.engine.connections import get_connection, reads_files
+from asamblea.engine.context import (
+    MAX_CONTEXT_BUDGET,
+    MAX_CONTEXT_CHARS,
+    MAX_ON_REQUEST_CHARS,
+    MIN_CONTEXT_BUDGET,
+    ContextSelection,
+    SourceFile,
+    fit_to_budget,
+    git_commit,
+    scan_folders,
+)
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.minutes import refresh_markdown
 from asamblea.engine.profiles import Profile, ProfileNotFound, get_profile
@@ -70,6 +80,8 @@ class ConveneRequest(BaseModel):
     max_calls: int | None = None
     # Files the person ticked before launching; None sends every file (as many as fit).
     included_paths: list[str] | None = None
+    # Characters sent whole in each initial report (an advanced option).
+    context_budget: int = Field(MAX_CONTEXT_CHARS, ge=MIN_CONTEXT_BUDGET, le=MAX_CONTEXT_BUDGET)
     language: str = "es"
 
 
@@ -85,18 +97,23 @@ def context_files(conn: sqlite3.Connection, project_id: int) -> list[SourceFile]
 
 
 def context_preview(
-    conn: sqlite3.Connection, project_id: int, included_paths: Iterable[str] | None = None
+    conn: sqlite3.Connection,
+    project_id: int,
+    included_paths: Iterable[str] | None = None,
+    budget: int = MAX_CONTEXT_CHARS,
+    can_open_files: bool = False,
 ) -> ContextSelection:
     """What will be sent and what does not fit, of the files ticked (all, with None).
 
     Only the ticked paths travel: in a large repository the person may tick a few
-    out of thousands.
+    out of thousands. If the connection can open files, what does not fit whole
+    is kept for speakers to open instead of being left out.
     """
     files = context_files(conn, project_id)
     if included_paths is not None:
         wanted = set(included_paths)
         files = [f for f in files if f.path in wanted]
-    return fit_to_budget(files)
+    return fit_to_budget(files, budget, MAX_ON_REQUEST_CHARS if can_open_files else 0)
 
 
 def needs_proposal_call(review_type: str) -> bool:
@@ -205,7 +222,9 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
         raise ConveneError("profile_missing", str(error)) from None
     try:
         # Only what is sent is stored: prompts and citation checks use exactly this.
-        context = context_preview(conn, project.id, request.included_paths)
+        context = context_preview(
+            conn, project.id, request.included_paths, request.context_budget, reads_files(connection.kind)
+        )
     except NotADirectoryError as error:
         raise ConveneError("folder_missing", str(error)) from None
     commits = {
@@ -251,8 +270,10 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
             [(review_id, p.id, n, p.model_dump_json()) for n, p in enumerate(speakers, start=1)],
         )
         conn.executemany(
-            "INSERT INTO review_file (review_id, path, content, sha256) VALUES (?, ?, ?, ?)",
-            [(review_id, f.path, f.content, f.sha256) for f in context.included],
+            "INSERT INTO review_file (review_id, path, content, sha256, sent_whole)"
+            " VALUES (?, ?, ?, ?, ?)",
+            [(review_id, f.path, f.content, f.sha256, 1) for f in context.included]
+            + [(review_id, f.path, f.content, f.sha256, 0) for f in context.on_request],
         )
     return review_id
 

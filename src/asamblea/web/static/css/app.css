@@ -425,8 +425,9 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed #161
 /* The result first. Two columns when their column is wide enough: agreements beside
    tasks, assumptions beside what the debate rests on; the rest goes across. */
 .minutes-doc { padding: 0; container-type: inline-size; }
-.minutes-grid { display: grid; gap: 26px; }
-@container (min-width: 700px) {
+.minutes-grid { display: grid; gap: 22px; }
+/* Two columns only when each still holds a comfortable line. */
+@container (min-width: 900px) {
   .minutes-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
   .minutes-grid > * { grid-column: 1 / -1; }
   .minutes-grid > .section-agreements, .minutes-grid > .section-assumptions { grid-column: 1; }
@@ -435,26 +436,35 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed #161
   .section-agreements, .section-tasks { order: 1; }
   .section-ballot { order: 2; } .section-disagreements { order: 3; }
   .section-assumptions, .section-backing { order: 4; }
+  .section-alternatives { order: 5; }
   .full-minutes { order: 10; }
   .section-backing .backing li { grid-template-columns: minmax(90px, 140px) minmax(60px, 1fr) 26px; }
 }
 
-.result-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 300px); gap: 24px; align-items: center;
-  background: var(--surface); border: var(--border); border-radius: var(--radius); padding: 28px 30px; box-shadow: var(--shadow); }
-.result-card h1 { font-size: clamp(1.4rem, 2.6vw, 2rem); margin: 0 0 10px; }
-.lead { font-size: 1.08rem; margin: 0; }
-.final-proposal { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--soft-line); }
+/* The result: headline, what it rests on and the final text, in one column. */
+.result-card { display: grid; gap: 14px;
+  background: var(--surface); border: var(--border); border-radius: var(--radius); padding: 24px 28px; box-shadow: var(--shadow); }
+.result-card h1 { font-size: clamp(1.3rem, 2.2vw, 1.75rem); margin: 0; }
+.result-card > * { margin: 0; }
+.lead { font-size: 1.05rem; margin: 0; }
+.final-proposal { padding-top: 12px; border-top: 1px solid var(--soft-line); }
 .final-proposal p { margin: 4px 0 0; white-space: pre-wrap; }
-.confidence { border-radius: 14px; padding: 14px 18px; }
-.confidence p { margin: 4px 0 0; }
+.confidence { border-radius: 14px; padding: 12px 16px; }
+.spending { color: var(--muted); }
 .tone-support { background: var(--support-soft); }
 .tone-qualify { background: var(--qualify-soft); }
 .tone-rebut { background: var(--rebut-soft); }
 
 .minutes-section h2 { font-size: 1.35rem; padding-bottom: 8px; border-bottom: 1px solid var(--soft-line); }
 .minutes-section ul { padding-left: 20px; margin: 0; }
-.row-item { padding: 12px 0; border-bottom: 1px solid var(--soft-line); }
-.row-item p { margin: 4px 0 0; }
+.row-item { padding: 10px 0; border-bottom: 1px solid var(--soft-line); }
+.row-item p { margin: 4px 0 0; white-space: pre-line; }
+.row-item details { margin-top: 6px; }
+.minutes-section details > summary { cursor: pointer; color: var(--muted); }
+.minutes-section details[open] > summary { margin-bottom: 6px; }
+.alternatives { display: grid; gap: 12px; padding-left: 20px; }
+.alternatives p { margin: 2px 0; }
+.preferred { display: block; margin-top: 2px; }
 table.tasks { width: 100%; border-collapse: collapse; }
 table.tasks td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--soft-line); vertical-align: top; }
 

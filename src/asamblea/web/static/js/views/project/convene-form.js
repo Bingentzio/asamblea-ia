@@ -143,7 +143,12 @@ function agendaEditor({ form, redraw }) {
               onInput: (event) => {
                 item.description = event.target.value;
               },
+              // Checked when leaving the box, so typing is never interrupted.
+              onChange: redraw,
             })
+          : null,
+        validating && looksLikeAQuestion(item.description)
+          ? h("p", { class: "small notice warning" }, t("ui.project.decision_is_a_question"))
           : null,
       ),
       canRemove
@@ -168,8 +173,18 @@ function agendaEditor({ form, redraw }) {
           })
         : null,
     ),
+    validating ? h("p", { class: "small muted" }, t("ui.project.decision_hint")) : null,
     h("ol", {}, form.agenda.map(itemRow)),
   );
+}
+
+/**
+ * A decision to validate is a statement ("El precio será 4,99 €"). A question
+ * ("¿Es correcto el precio?", "tendrá público o no") leaves nothing to amend.
+ */
+export function looksLikeAQuestion(text) {
+  const clean = text.trim();
+  return clean.includes("?") || /\bo no\.?$/i.test(clean);
 }
 
 function speakers({ state, form, choosePeople }) {

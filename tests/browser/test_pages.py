@@ -330,3 +330,55 @@ def test_choosing_files_in_a_folder_that_does_not_fit(app_page, server, tmp_path
     with server.db() as conn:
         paths = [r[0] for r in conn.execute("SELECT path FROM review_file WHERE review_id = ?", (review_id,))]
     assert paths == ["docs/guide.md"]
+
+
+def test_a_decision_written_as_a_question_is_pointed_out(app_page):
+    page = app_page
+    page.get_by_role("button", name="Validar una decisión").click()
+    expect(page.get_by_text(re.compile(r"Escribe cada decisión como una afirmación"))).to_be_visible()
+    decision = page.get_by_label("La decisión que quieres validar")
+    decision.fill("Es un juego que tendrá público o no")
+    decision.blur()
+    expect(page.get_by_text(re.compile(r"^Parece una pregunta"))).to_be_visible()
+    decision.fill("El precio será 4,99 €")
+    decision.blur()
+    expect(page.get_by_text(re.compile(r"^Parece una pregunta"))).to_have_count(0)
+
+
+def test_the_minutes_show_the_final_text_and_what_it_cost(app_page, server):
+    page = app_page
+    review_id = convene_by_api(page, server)
+    calls = wait_until_stopped(page, server, review_id)["calls_made"]
+    page.goto(f"{server.url}/#/revision/{review_id}/acta")
+    card = page.locator(".result-card")
+    expect(card.locator(".final-proposal")).to_contain_text("Propuesta final")
+    expect(card.locator(".spending")).to_contain_text(f"Gasto {calls} llamadas")
+
+
+def test_with_claude_code_what_does_not_fit_is_opened_on_request(app_page, server, tmp_path, fake_claude):
+    page = app_page
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for name in ("a.py", "b.py", "c.py"):
+        (repo / name).write_text("x = 1\n" * 8_000, encoding="utf-8")  # 48 KB each
+    created = page.request.post(
+        f"{server.url}/api/workspaces/1/projects",
+        data={"name": "Grande", "folders": [str(repo)]},
+        headers=WRITE,
+    ).json()
+    page.request.post(
+        f"{server.url}/api/workspaces/1/connections", data={"name": "Claude", "model": "haiku"}, headers=WRITE
+    )
+    page.goto(f"{server.url}/#/proyecto/{created['id']}")
+    page.get_by_role("button", name="Todo", exact=True).click()
+    expect(page.get_by_text(re.compile(r"No caben y no se envían 1"))).to_be_visible()
+
+    page.locator(".connection-picker select").select_option(label="Claude (Claude Code)")
+    expect(page.get_by_text(re.compile(r"No caben enteros 1: c.py"))).to_be_visible()
+    expect(page.get_by_text(re.compile(r"No caben y no se envían"))).to_have_count(0)
+
+    # A larger budget sends them all whole.
+    page.locator(".options summary").click()
+    page.get_by_label("Código enviado entero (KB)").fill("200")
+    page.get_by_label("Código enviado entero (KB)").blur()
+    expect(page.get_by_text(re.compile(r"No caben enteros"))).to_have_count(0)

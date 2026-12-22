@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from asamblea.engine import connections
+from asamblea.engine import connections, prompts
 from asamblea.engine.connections.base import CompletionRequest, ProviderError
 from asamblea.engine.connections.claude_code import (
     ClaudeCodeMissing,
@@ -172,3 +172,22 @@ def test_real_connections_get_a_call_cap_by_default(db, project, convene):
     assert load_review(db, review_id).max_calls == 11
     assert load_review(db, convene()).max_calls is None, "The demo has no cap"
     assert load_review(db, convene(connection_id=created.id, max_calls=4)).max_calls == 4
+
+
+def test_what_does_not_fit_whole_is_left_for_speakers_to_open(db, convene, project_folder, scripted):
+    """With Claude Code the budget limits what goes whole, not what speakers can read."""
+    (project_folder / "big.py").write_text("x = 1\n" * 5_000, encoding="utf-8")  # 30,000 chars
+    created = connections.create_claude_code_connection(db, 1, "Claude")
+    state = load_review(db, convene(connection_id=created.id, context_budget=20_000))
+    assert state.files_on_request == ["big.py"] and state.context_left_out == []
+    assert "big.py" in state.files, "Stored, so citations to it are checked"
+    report = prompts.initial_report(state, state.speakers[0]).prompt
+    assert '<file path="app.py">' in report and '<file path="big.py">' not in report
+    assert "Also in your working folder" in report and "- big.py (5000 lines)" in report
+
+
+def test_without_tools_what_does_not_fit_is_left_out(db, convene, project_folder):
+    (project_folder / "big.py").write_text("x = 1\n" * 5_000, encoding="utf-8")
+    state = load_review(db, convene(context_budget=20_000))
+    assert state.files_on_request == [] and state.context_left_out == ["big.py"]
+    assert "big.py" not in state.files

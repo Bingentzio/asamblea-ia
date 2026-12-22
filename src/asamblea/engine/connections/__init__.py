@@ -32,6 +32,13 @@ from asamblea.engine.db import transaction, utc_now
 
 ConnectionKind = Literal["demo", "claude_api", "openai_api", "claude_code"]
 
+# Connections whose speakers can open the review's files themselves (Read, Grep).
+FILE_READING_KINDS = frozenset({"claude_code"})
+
+
+def reads_files(kind: str) -> bool:
+    return kind in FILE_READING_KINDS
+
 __all__ = [
     "AccountStatus",
     "ClaudeCodeMissing",
@@ -50,6 +57,7 @@ __all__ = [
     "get_connection",
     "list_connections",
     "provider_for",
+    "reads_files",
     "check_connection",
 ]
 

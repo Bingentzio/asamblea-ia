@@ -6,10 +6,13 @@ and every step asks for JSON with the shape defined in ``schemas.py``.
 
 What is sent, and in which order:
 
-* The code and documents go whole only in the initial reports. In the rounds
-  each speaker gets the list of files, the fragments that were cited (and
-  verified) in the debate, and can open files with their own tools if the
-  connection has any (Claude Code does).
+* The code and documents go whole only in the initial reports, as much as
+  fits. With a connection that can read files (Claude Code), the rest of the
+  ticked files are listed and speakers open them if they need them. In the
+  rounds each speaker gets the list of files and the fragments that were cited
+  (and verified) in the debate.
+* Agenda items and amendments are numbered as the person sees them (item 1,
+  amendment 3), never by database id. Participants are named by their name.
 * What is the same for everyone goes first and what changes goes last: the
   rules in the system prompt, the same for every speaker; then the
   convocation, the files, the debate in the order it happened, and at the end
@@ -23,7 +26,7 @@ import json
 
 from asamblea.engine.connections.base import DATA_NOT_INSTRUCTIONS, CompletionRequest
 from asamblea.engine.profiles import Profile
-from asamblea.engine.state import ReviewState, StatementRecord
+from asamblea.engine.state import AmendmentRecord, ReviewState, StatementRecord
 
 LANGUAGES = {"es": "Spanish", "en": "English"}
 
@@ -119,7 +122,7 @@ def _summons(state: ReviewState) -> str:
         "Agenda:",
     ]
     for item in state.items:
-        lines.append(f"- Item {item.id}: {item.title}")
+        lines.append(f"- Item {item.position}: {item.title}")
         if item.description:
             lines.append(f"  {item.description}")
     return "\n".join(lines)
@@ -143,17 +146,29 @@ def _left_out(state: ReviewState) -> list[str]:
     return ["Not sent, they did not fit: " + ", ".join(state.context_left_out)]
 
 
+def _on_request(state: ReviewState) -> list[str]:
+    if not state.files_on_request:
+        return []
+    listed = "\n".join(
+        f"- {path} ({len(state.files[path].splitlines())} lines)" for path in state.files_on_request
+    )
+    return [
+        "Also in your working folder, read only, but not shown here because they do not fit. "
+        "Open the ones you need for what you must review, and cite them as usual:\n" + listed
+    ]
+
+
 def _context(state: ReviewState) -> str:
-    """Every file, whole. Only for the initial reports."""
+    """The files that fit, whole. Only for the initial reports."""
     if not state.files:
         return "No code or documents were sent."
     parts = [
         f'<file path="{path}">\n{_numbered(content.splitlines(), 1)}\n</file>'
-        for path, content in state.files.items()
+        for path, content in state.files_sent_whole.items()
     ]
     return (
         "Code and documents (line numbers on the left are not part of the file):\n"
-        + "\n".join(parts + _left_out(state))
+        + "\n".join(parts + _on_request(state) + _left_out(state))
     )
 
 
@@ -162,9 +177,8 @@ def _file_list(state: ReviewState) -> str:
     if not state.files:
         return "No code or documents were sent."
     lines = [
-        "Files sent with this review. You read them whole in your initial report. If you can "
-        "read files, they are in your working folder, read only; otherwise rely on the "
-        "fragments below."
+        "Files of this review. If you can read files, they are all in your working folder, "
+        "read only; otherwise rely on the fragments below."
     ]
     lines += [f"- {path} ({len(content.splitlines())} lines)" for path, content in state.files.items()]
     return "\n".join(lines + _left_out(state))
@@ -217,21 +231,45 @@ def _cited_fragments(state: ReviewState) -> str:
     return "Fragments cited in the debate (line numbers are not part of the file):\n" + "\n".join(parts)
 
 
+def _names(state: ReviewState, profile_ids: list[str]) -> str:
+    return ", ".join(p.label if (p := state.speaker(pid)) else pid for pid in profile_ids)
+
+
+def _amendment_line(state: ReviewState, a: AmendmentRecord) -> str:
+    line = (
+        f"- Amendment {a.number} on item {state.position_of(a.agenda_item_id)} by "
+        f'{_names(state, [a.proposer_id])}: "{a.old_text}" -> "{a.new_text}"'
+    )
+    if a.reason:
+        line += f" ({a.reason})"
+    if a.supported_by:
+        line += f". Supported by: {_names(state, a.supported_by)}"
+    if a.objected_by:
+        line += f". Objected to by: {_names(state, a.objected_by)}"
+    return line
+
+
 def _proposals(state: ReviewState) -> str:
     lines = ["Proposal on the table:"]
     for item in state.items:
-        lines.append(f"- Item {item.id}: {state.proposals.get(item.id, '(none yet)')}")
+        lines.append(f"- Item {item.position}: {state.proposals.get(item.id, '(none yet)')}")
     pending = [a for a in state.amendments if a.status == "pending"]
     if pending:
         lines.append(
-            "Pending amendments (if you disagree with one, put its number in objects_to_amendments, "
-            "for example [12]):"
+            "Pending amendments (use their number in supports_amendments or "
+            "objects_to_amendments, for example [3]):"
         )
-        for a in pending:
-            lines.append(
-                f'- Amendment {a.id} on item {a.agenda_item_id} by {a.proposer_id}: '
-                f'"{a.old_text}" -> "{a.new_text}" ({a.reason})'
-            )
+        lines += [_amendment_line(state, a) for a in pending]
+    return "\n".join(lines)
+
+
+def _amendment_outcomes(state: ReviewState) -> str:
+    """Every amendment and what became of it. For the minutes."""
+    if not state.amendments:
+        return "No amendments were presented."
+    lines = ["Amendments and what became of them (decided by fixed rules):"]
+    for a in state.amendments:
+        lines.append(f"{_amendment_line(state, a)}. Result: {a.resolution or a.status}")
     return "\n".join(lines)
 
 
@@ -245,7 +283,8 @@ def render_statement(state: ReviewState, statement: StatementRecord) -> str:
     lines = [f"[{title}] {_name(state, statement.profile_id)}:"]
     for stance in statement.stances:
         target = f" to {_name(state, stance.target)}" if stance.target else ""
-        lines.append(f"  Item {stance.agenda_item_id}: {stance.stance}{target}. {stance.reason}")
+        item = state.position_of(stance.agenda_item_id)
+        lines.append(f"  Item {item}: {stance.stance}{target}. {stance.reason}")
         for e in stance.evidence:
             where = ":".join(str(x) for x in (e.path, e.line or e.section) if x)
             status = f" [{e.check_status}]" if e.check_status else ""
@@ -272,7 +311,7 @@ def initial_report(state: ReviewState, profile: Profile) -> CompletionRequest:
     example = {
         "items": [
             {
-                "agenda_item_id": state.items[0].id,
+                "item": 1,
                 "stance": "support | qualify | rebut",
                 "reason": "...",
                 "evidence": [{"basis": "code", "path": "...", "line": 1, "quote": "..."}],
@@ -288,8 +327,8 @@ def initial_report(state: ReviewState, profile: Profile) -> CompletionRequest:
 {_role(profile)}
 
 Write your initial report. You work alone: you have not seen what the others think.
-For each agenda item give your stance on the question (support, qualify or rebut), your \
-reason, its evidence and the risks you see.
+For each agenda item (by its number in "item") give your stance on the question (support, \
+qualify or rebut), your reason, its evidence and the risks you see.
 JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     return CompletionRequest(
         task="initial_report",
@@ -303,14 +342,14 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
 
 
 def proposal(state: ReviewState) -> CompletionRequest:
-    example = {"items": [{"agenda_item_id": state.items[0].id, "text": "..."}]}
+    example = {"items": [{"item": 1, "text": "..."}]}
     prompt = f"""\
 {_summons(state)}
 
 {_debate(state)}
 
 Draft the first proposal for each agenda item from the initial reports: one short, concrete \
-text that the assembly can amend. Do not add your own opinion.
+statement, not a question, that the assembly can amend. Do not add your own opinion.
 JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     return CompletionRequest(
         task="proposal",
@@ -321,27 +360,51 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     )
 
 
+NO_REPETITION = (
+    "Do not repeat what has already been said, by you or by others: add only what is new "
+    "(an argument, evidence, a correction, an answer to someone). If you simply agree with "
+    "someone, say so in one sentence. Keep each reason to at most three sentences."
+)
+
+AMENDMENT_RULES = (
+    "Amendments. If a pending amendment already says what you want, support it "
+    "(supports_amendments) instead of writing your own. Object to one (objects_to_amendments) "
+    "only if you disagree with what it says, not with its wording: a single objection keeps it "
+    "out of the proposal. Present at most one amendment per item, only for something no pending "
+    "amendment covers: change the shortest exact text of the proposal you can (\"amendment\", "
+    "otherwise null), and write a text that stands on its own, without mentioning other "
+    "amendments by number."
+)
+
+FINAL_ROUND_RULES = (
+    "This is the last round. Do not present new amendments: they would not be debated and "
+    "would only be recorded as alternatives. Support or object to the pending ones. Vote on "
+    "every item. Your vote is on the text that will remain: the proposal on the table plus the "
+    "pending amendments nobody objects to. Do not make your vote depend on an amendment; use "
+    "supports_amendments and objects_to_amendments for that. The vote reason is one sentence."
+)
+
+
 def statement(state: ReviewState, profile: Profile, round_number: int) -> CompletionRequest:
     is_final = round_number == state.final_round
     example: dict = {
-        "agenda_item_id": state.items[0].id,
+        "item": 1,
         "stance": "support | qualify | rebut",
         "target": "profile id you answer, or null for the proposal",
         "reason": "...",
         "evidence": [],
-        "amendment": {"old_text": "exact text of the proposal", "new_text": "...", "reason": "..."},
+        "amendment": None
+        if is_final
+        else {"old_text": "exact text of the proposal", "new_text": "...", "reason": "..."},
+        "supports_amendments": [],
         "objects_to_amendments": [],
         "changed_position": False,
         "convinced_by": None,
     }
     if is_final:
         example["vote"] = {"vote": "for | against | abstain", "reason": "one sentence"}
-    vote_rule = (
-        "This is the last round: vote on every item, on the proposal including the pending "
-        "amendments from earlier rounds that you do not object to. Amendments presented in "
-        "this round will not be debated: they are recorded as alternatives."
-        if is_final
-        else "Do not vote yet."
+    rules = (
+        FINAL_ROUND_RULES if is_final else AMENDMENT_RULES + " Do not vote yet."
     )
     prompt = f"""\
 {_summons(state)}
@@ -358,11 +421,12 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
 
 {_role(profile)}
 
-Round {round_number} of {state.rounds_planned}. Treat every agenda item in this answer.
+Round {round_number} of {state.rounds_planned}. Treat every agenda item in this answer, by its \
+number in "item".
 For each item: support, qualify or rebut, always with a reason, and say whose argument you \
-answer in "target". You may present one amendment per item, quoting the exact proposal text \
-it changes ("amendment", otherwise null). If you changed your position, set \
-"changed_position" and say what convinced you. {vote_rule}
+answer in "target". {NO_REPETITION}
+If you changed your position, set "changed_position" and say what convinced you.
+{rules}
 JSON shape: {json.dumps({"items": [example]}, ensure_ascii=False)}"""
     return CompletionRequest(
         task="statement",
@@ -375,19 +439,33 @@ JSON shape: {json.dumps({"items": [example]}, ensure_ascii=False)}"""
     )
 
 
+MINUTES_RULES = """\
+Write the minutes. Do not give your own opinion. Say each thing once, in the section where it \
+belongs, and be brief:
+- summary: a first sentence of at most 15 words that works as a headline, then two or three \
+more. No lists of conditions.
+- confidence_reason: two or three sentences.
+- agreement, per item: what was agreed, in at most three sentences. Do not copy the proposal \
+text and do not list the tasks again.
+- what_would_change_minds, per item: one short line per participant who said it.
+- disagreements: only those still open at the end, each once. dissents: whoever disagrees with \
+the outcome.
+- tasks: concrete actions. "owner" is the name of a participant, or empty.
+- assumptions_to_check: what nobody verified.
+Refer to participants by their name (for example "Ane"), never by their id; to agenda items \
+by their number; to amendments by their number."""
+
+
 def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
     example = {
-        "summary": "A first sentence of at most 15 words that works as a headline. Then two or three more.",
+        "summary": "...",
         "confidence": "low | medium | high",
-        "confidence_reason": "what it rests on",
-        "items": [
-            {"agenda_item_id": state.items[0].id, "agreement": "...", "what_would_change_minds": ["..."]}
-        ],
+        "confidence_reason": "...",
+        "items": [{"item": 1, "agreement": "...", "what_would_change_minds": ["..."]}],
         "disagreements": ["..."],
         "dissents": [{"profile_id": "...", "text": "..."}],
-        "tasks": [{"description": "...", "owner": "...", "due_date": None, "agenda_item_id": None}],
+        "tasks": [{"description": "...", "owner": "...", "due_date": None, "item": None}],
         "assumptions_to_check": ["..."],
-        "final_proposal": "...",
     }
     idea_rule = ""
     if state.review_type == "assess_idea":
@@ -397,15 +475,18 @@ def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
             "to be true, what is most doubtful and the cheapest test that would check it."
         )
     votes = "\n".join(
-        f"- Item {v.agenda_item_id}: {v.voter_id} votes {v.vote}. {v.reason}"
+        f"- Item {state.position_of(v.agenda_item_id)}: {_names(state, [v.voter_id])} votes "
+        f"{v.vote}. {v.reason}"
         for v in state.votes
         if v.voter_kind == "speaker"
     )
-    computed = "\n".join(f"- Item {k}: {v}" for k, v in outcomes.items())
+    computed = "\n".join(f"- Item {state.position_of(k)}: {v}" for k, v in outcomes.items())
     prompt = f"""\
 {_summons(state)}
 
 {_proposals(state)}
+
+{_amendment_outcomes(state)}
 
 {_debate(state)}
 
@@ -414,12 +495,10 @@ def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
 Votes of the speakers:
 {votes or '(no votes)'}
 
-Outcome per item, computed by fixed rules (do not change it): {computed}
+Outcome per item, computed by fixed rules (do not change it):
+{computed}
 
-Write the minutes. Do not give your own opinion. Include a summary, how confident the \
-assembly can be and what that rests on, the agreement on each item, what would make each \
-participant change their mind, disagreements, dissenting opinions of whoever disagrees, \
-tasks, assumptions still to check and the final proposal.{idea_rule}
+{MINUTES_RULES}{idea_rule}
 JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     return CompletionRequest(
         task="minutes",

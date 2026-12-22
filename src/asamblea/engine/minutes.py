@@ -18,6 +18,7 @@ from typing import Literal
 from asamblea.engine import moderator
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.schemas import MinutesDraft
+from asamblea.engine.spending import Spending, review_spending
 from asamblea.engine.state import ReviewState, load_review
 from asamblea.texts import text
 
@@ -32,7 +33,8 @@ class MinutesStateError(RuntimeError):
 
 
 def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, str]) -> dict:
-    by_item = {i.agenda_item_id: i for i in draft.items}
+    # The secretary names items by their number on the agenda.
+    by_item = {agenda.id: i for i in draft.items if (agenda := state.item_at(i.item))}
     items = []
     for item in state.items:
         objections = moderator.unanswered_objections(state, item.id)
@@ -48,7 +50,8 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
                 "what_would_change_minds": secretary.what_would_change_minds if secretary else [],
                 "speaker_votes": moderator.tally(state, item.id, "speaker"),
                 "votes": [
-                    v.model_dump() for v in state.votes
+                    {**v.model_dump(), "preferred": _preferred_alternatives(state, item.id, v.voter_id)}
+                    for v in state.votes
                     if v.agenda_item_id == item.id and v.voter_kind == "speaker"
                 ],
                 "objections": [
@@ -73,8 +76,21 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
         "citation_status": dict(Counter(e.check_status for e in evidence if e.check_status)),
         "speakers": {p.id: p.label for p in state.speakers},
         "files_sent": len(state.files),
+        "files_on_request": len(state.files_on_request),
         "code_commits": state.code_commits,
     }
+
+
+def _preferred_alternatives(state: ReviewState, agenda_item_id: int, voter_id: str) -> list[int]:
+    """Amendments the voter presented or supported that stayed out of the final text.
+
+    A vote is on the final text; this shows when the voter wanted another one.
+    """
+    return [
+        a.number for a in state.amendments
+        if a.agenda_item_id == agenda_item_id and a.status == "alternative"
+        and (a.proposer_id == voter_id or voter_id in a.supported_by)
+    ]
 
 
 def save_draft(
@@ -84,19 +100,21 @@ def save_draft(
     payload = build_payload(state, draft, outcomes)
     is_demo = _is_demo(conn, state.id)
     payload["is_demo"] = is_demo
+    # Every call is logged before the minutes are saved, the secretary's included.
+    payload["spending"] = review_spending(conn, state.id).model_dump()
     markdown = render_markdown(state, payload, decision="pending", decision_reason="")
     conn.execute(
         "INSERT INTO minutes (review_id, payload, markdown, created_at) VALUES (?, ?, ?, ?)",
         (state.id, json.dumps(payload, ensure_ascii=False), markdown, utc_now()),
     )
-    item_ids = {i.id for i in state.items}
     for task in draft.tasks:
+        agenda = state.item_at(task.item) if task.item is not None else None
         conn.execute(
             "INSERT INTO task (review_id, agenda_item_id, description, owner, due_date, created_at)"
             " VALUES (?, ?, ?, ?, ?, ?)",
             (
                 state.id,
-                task.agenda_item_id if task.agenda_item_id in item_ids else None,
+                agenda.id if agenda else None,
                 task.description,
                 task.owner,
                 task.due_date,
@@ -118,6 +136,35 @@ def _is_demo(conn: sqlite3.Connection, review_id: int) -> bool:
 
 def _bullets(lines: list[str]) -> list[str]:
     return [f"- {line}" for line in lines] if lines else [text("minutes.none")]
+
+
+def _thousands(tokens: int) -> str:
+    return f"{tokens / 1000:.0f}" if tokens >= 1000 else f"{tokens / 1000:.1f}"
+
+
+def spending_line(spending: Spending) -> str:
+    line = text(
+        "minutes.spending",
+        calls=spending.calls,
+        read=_thousands(spending.input_tokens),
+        written=_thousands(spending.output_tokens),
+        minutes=spending.minutes,
+    )
+    if spending.models:
+        line += " · " + ", ".join(spending.models)
+    if spending.cost is not None:
+        line += " · " + text("minutes.spending_cost", cost=f"{spending.cost:.2f}")
+    return line
+
+
+def owner_name(owner: str, names: dict[str, str]) -> str:
+    """Older minutes may name a task's owner by profile id."""
+    return names.get(owner, owner)
+
+
+def _final_proposal(item: dict) -> str:
+    key = "minutes.final_proposal" if item["incorporated"] else "minutes.final_proposal_unchanged"
+    return text(key, text=item["final_proposal"])
 
 
 def render_markdown(
@@ -173,7 +220,7 @@ def render_markdown(
             "",
             text("minutes.outcome", outcome=text("outcomes." + item["outcome"])),
             "",
-            text("minutes.final_proposal", text=item["final_proposal"]),
+            _final_proposal(item),
         ]
         if item["agreement"]:
             out += ["", item["agreement"]]
@@ -185,7 +232,7 @@ def render_markdown(
     for task in secretary["tasks"]:
         extra = []
         if task.get("owner"):
-            extra.append(text("minutes.task_owner", owner=task["owner"]))
+            extra.append(text("minutes.task_owner", owner=owner_name(task["owner"], names)))
         if task.get("due_date"):
             extra.append(text("minutes.task_due", date=task["due_date"]))
         task_lines.append(task["description"] + (f" ({', '.join(extra)})" if extra else ""))
@@ -204,10 +251,15 @@ def render_markdown(
             ),
         ]
         for vote in item["votes"]:
-            out.append(
+            line = (
                 f"  - {names.get(vote['voter_id'], vote['voter_id'])}: "
                 f"{text('votes.' + vote['vote'])}. {vote['reason']}".rstrip()
             )
+            if vote.get("preferred"):
+                line += " " + text(
+                    "minutes.preferred", numbers=", ".join(str(n) for n in vote["preferred"])
+                )
+            out.append(line)
         person = next(
             (v for v in state.votes if v.agenda_item_id == item["id"] and v.voter_kind == "person"),
             None,
@@ -244,17 +296,7 @@ def render_markdown(
 
     out += ["", f"## {text('minutes.alternatives')}", ""]
     out += _bullets(
-        [
-            text(
-                "minutes.alternative",
-                name=names.get(a["proposer_id"], a["proposer_id"]),
-                old=a["old_text"],
-                new=a["new_text"],
-                why=text("amendment_resolution." + (a["resolution"] or "not_debated")),
-            )
-            for item in payload["items"]
-            for a in item["alternatives"]
-        ]
+        [alternative_line(a, names) for item in payload["items"] for a in item["alternatives"]]
     )
 
     out += ["", f"## {text('minutes.evidence')}", ""]
@@ -275,10 +317,11 @@ def render_markdown(
     out.append(f"- {text('minutes.question', question=state.question)}")
     out.append(f"- {text('minutes.review_type', review_type=text('review_types.' + state.review_type))}")
     out.append(f"- {text('minutes.speakers', names=', '.join(names.values()))}")
-    out.append(f"- {text('minutes.files', count=payload['files_sent'])}")
+    out.append(f"- {files_line(payload)}")
     for commit in payload["code_commits"].values():
         out.append(f"- {text('minutes.commit', commit=commit[:12])}")
-
+    if payload.get("spending"):
+        out.append(f"- {spending_line(Spending(**payload['spending']))}")
 
     out += [
         "",
@@ -288,6 +331,33 @@ def render_markdown(
         "",
     ]
     return "\n".join(out)
+
+
+def alternative_line(amendment: dict, names: dict[str, str]) -> str:
+    """An amendment left out of the final text: who wanted it and who did not."""
+    def who(ids: list[str]) -> str:
+        return ", ".join(names.get(i, i) for i in ids)
+
+    line = text(
+        "minutes.alternative",
+        number=amendment.get("number", amendment["id"]),
+        name=names.get(amendment["proposer_id"], amendment["proposer_id"]),
+        old=amendment["old_text"],
+        new=amendment["new_text"],
+        why=text("amendment_resolution." + (amendment["resolution"] or "not_debated")),
+    )
+    if amendment.get("supported_by"):
+        line += " " + text("minutes.supported_by", names=who(amendment["supported_by"]))
+    if amendment.get("objected_by"):
+        line += " " + text("minutes.objected_by", names=who(amendment["objected_by"]))
+    return line
+
+
+def files_line(payload: dict) -> str:
+    on_request = payload.get("files_on_request", 0)
+    if not on_request:
+        return text("minutes.files", count=payload["files_sent"])
+    return text("minutes.files_on_request", count=payload["files_sent"], on_request=on_request)
 
 
 # --- what the person does with the draft ------------------------------------------------------

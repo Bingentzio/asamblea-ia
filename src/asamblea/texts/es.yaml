@@ -149,11 +149,15 @@ minutes:
   review_type: "Tipo: {review_type}"
   speakers: "Ponentes: {names}"
   files: "Ficheros enviados: {count}"
+  files_on_request: "Ficheros: {count}. {on_request} no cabían enteros y los ponentes podían abrirlos si hacía falta."
+  spending: "Gasto: {calls} llamadas, {read} mil tokens leídos y {written} mil escritos, en {minutes} min"
+  spending_cost: "coste {cost}"
   commit: "Código en el commit {commit}"
   agreements: Acuerdos por punto
   item_heading: "Punto {position}. {title}"
   outcome: "Resultado: {outcome}"
   final_proposal: "Propuesta final: {text}"
+  final_proposal_unchanged: "Propuesta final, sin cambios (ninguna enmienda prosperó): {text}"
   incorporated: "Enmiendas incorporadas: {count}"
   tasks: Tareas
   task_owner: "responsable: {owner}"
@@ -169,7 +173,10 @@ minutes:
   change_minds: Qué haría cambiar de opinión
   assumptions: Suposiciones por comprobar
   alternatives: Alternativas (enmiendas no incorporadas)
-  alternative: "{name} propuso cambiar «{old}» por «{new}». {why}."
+  alternative: "Enmienda {number}, de {name}: cambiar «{old}» por «{new}». {why}."
+  supported_by: "La apoyaban: {names}."
+  objected_by: "Se opusieron: {names}."
+  preferred: "Prefería la enmienda {numbers}, que quedó fuera."
   evidence: Respaldo
   evidence_line: "{label}: {count}"
   citations_line: "Citas: {details}"
@@ -219,6 +226,8 @@ ui:
     remove_item: Quitar
     item_placeholder: Punto que se trata
     decision_placeholder: La decisión que quieres validar
+    decision_hint: "Escribe cada decisión como una afirmación, por ejemplo «El precio será 4,99 €». Es el texto que los ponentes enmiendan y votan."
+    decision_is_a_question: "Parece una pregunta. Escríbela como la decisión que has tomado, para que haya un texto que enmendar y votar."
     speakers: "Ponentes: debaten"
     change_speakers: Cambiar
     no_speakers: Todavía no has elegido ponentes.
@@ -237,10 +246,13 @@ ui:
     unselect_found: Desmarcarlos
     no_files_found: Ningún fichero tiene ese nombre.
     more_found: "Y {count} más: afina la búsqueda."
-    budget: "{used} de unos {budget} que caben"
+    budget: "Enteros: {used} de {budget}"
     read_only: Solo se leen. Tus ficheros no se tocan.
     no_folders: El proyecto no tiene carpetas. Añádelas en «Editar proyecto».
-    left_out: "No caben y no se envían {count}: {files}. Desmarca alguno."
+    left_out: "No caben y no se envían {count}: {files}. Desmarca alguno o sube el límite en las opciones avanzadas."
+    on_request: "No caben enteros {count}: {files}. Irán a la carpeta de trabajo de cada ponente, que los abrirá si los necesita."
+    budget_option: "Código enviado entero (KB)"
+    budget_hint: "Por defecto, {kb}. Más texto cuesta más y el modelo atiende peor a cada parte."
     options: Opciones
     options_summary: "Opciones: {rounds} rondas, {limit}"
     no_limit_summary: sin tope de llamadas
@@ -401,6 +413,7 @@ ui:
     see_minutes: Ver el acta
     live: En directo
     calls: "{made} de unas {estimated} llamadas"
+    tokens: "{read} mil tokens leídos"
   minutes:
     title: Acta
     back_to_room: Ver la asamblea
@@ -418,10 +431,17 @@ ui:
     edit: Corregir el borrador
     edited_note: "Has corregido el acta a mano: este texto es la versión válida y ya no se regenera."
     final_proposal: Propuesta final
+    amended: "(enmendada)"
+    unchanged: "(sin cambios: ninguna enmienda prosperó)"
+    preferred: "prefería la {numbers}"
+    alternatives_count: "Ver las {count} enmiendas, con quién las apoyaba y quién se opuso"
+    alternative_head: "Enmienda {number} · punto {item} · de {name} · {why}"
+    spending_title: Gasto
+    spending: "{calls} llamadas · {read} mil tokens leídos · {written} mil escritos · {minutes} min"
     full_minutes: El acta completa
     confidence: "Confianza {level}"
     agreements: Acuerdos
-    would_change: "Cambiaría si: {text}"
+    would_change: "Qué les haría cambiar de opinión ({count})"
     vote: Voto
     ballot_note: Es consultiva. La decisión es tuya.
     group_speakers: Ponentes

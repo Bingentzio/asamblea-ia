@@ -9,7 +9,7 @@ from pydantic import BaseModel, StringConstraints
 
 from asamblea.engine import reviews, workspaces
 from asamblea.engine.connections import list_connections
-from asamblea.engine.context import MAX_CONTEXT_CHARS
+from asamblea.engine.context import MAX_CONTEXT_BUDGET, MAX_CONTEXT_CHARS, MIN_CONTEXT_BUDGET
 from asamblea.texts import text
 from asamblea.web.deps import Db, not_found
 
@@ -80,8 +80,10 @@ class ContextFile(BaseModel):
 class ProjectFiles(BaseModel):
     # Every readable file of the project's folders, in the order they are sent.
     files: list[ContextFile]
-    # How much text the participants can read; the ticked files that do not fit are left out.
+    # Characters sent whole by default, and the bounds the person can choose between.
     budget: int = MAX_CONTEXT_CHARS
+    min_budget: int = MIN_CONTEXT_BUDGET
+    max_budget: int = MAX_CONTEXT_BUDGET
 
 
 @router.get("/projects/{project_id}/files")
