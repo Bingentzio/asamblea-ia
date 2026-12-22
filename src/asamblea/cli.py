@@ -59,12 +59,18 @@ def serve(settings: Settings) -> int:
 
     import uvicorn
 
-    from asamblea.web.app import create_app
+    from asamblea.web.app import SHUTDOWN_GRACE_SECONDS, create_app
 
     print(text("cli.starting", host=settings.host, port=settings.port), flush=True)
     print(text("cli.data_dir", path=settings.data_dir), flush=True)
     try:
-        uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="warning")
+        uvicorn.run(
+            create_app(settings),
+            host=settings.host,
+            port=settings.port,
+            log_level="warning",
+            timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,
+        )
     finally:
         lock.close()
     return 0

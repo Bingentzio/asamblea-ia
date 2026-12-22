@@ -10,6 +10,14 @@ from asamblea.web.routes.reviews import _sse
 WRITE = {"X-Asamblea": "1"}
 
 
+def run_async(coroutine):
+    """asyncio.run in a thread of its own: the browser tests leave a loop in this one."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(asyncio.run, coroutine).result()
+
+
 @pytest.fixture
 def sample(client):
     """The sample project created on first start, with its workspace."""
@@ -259,7 +267,7 @@ def test_broker_delivers_events_from_another_thread():
         broker.publish({"type": "stopped", "review_id": 7})  # Nobody listening: no error.
         return event, other.empty()
 
-    event, other_is_empty = asyncio.run(scenario())
+    event, other_is_empty = run_async(scenario())
     assert event["type"] == "statement_added" and other_is_empty
 
 
@@ -382,7 +390,7 @@ def test_publishing_after_the_loop_closed_never_raises():
     async def subscribe():
         return broker.subscribe(1)
 
-    asyncio.run(subscribe())  # The loop is closed when this returns.
+    run_async(subscribe())  # The loop is closed when this returns.
     broker.publish({"type": "statement_added", "review_id": 1})
 
 

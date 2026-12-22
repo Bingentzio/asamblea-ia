@@ -21,6 +21,10 @@ from asamblea.web.security import local_only_middleware
 
 STATIC_DIR = Path(str(resources.files("asamblea.web") / "static"))
 
+# On closing, how long open pages get before their connections are cut. The live
+# view never ends by itself, so without a limit the server would never stop.
+SHUTDOWN_GRACE_SECONDS = 2
+
 
 class RevalidatedStaticFiles(StaticFiles):
     """Static files the browser checks again on every load, so an update is never stale."""

@@ -53,6 +53,13 @@ asamblea demo --folder ruta/a/tu/código --question "¿Está bien resuelto el lo
 
 Para pasar las pruebas: `pytest`. Para revisar el estilo: `ruff check src tests`.
 
+Las pruebas en el navegador (`tests/browser/`) abren la app de verdad en un Chromium sin ventana: convocan, siguen el debate, piden la palabra y aprueban el acta. Se saltan si no está instalado Playwright. Para activarlas:
+
+```bash
+pip install -e ".[dev,browser]"
+python -m playwright install chromium
+```
+
 En Debian y Ubuntu, si `python3 -m venv` falla, instala antes el paquete `python3-venv`.
 
 ## Cómo está organizado el código
