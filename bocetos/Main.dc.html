@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Convocar una asamblea</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap">
+<style>body{margin:0}a{color:#2447D8}a:hover{color:#16181D}</style>
+</helmet>
+<div style="min-height: 1210px; display: flex; flex-wrap: wrap; background: #EEF3F7; color: #16181D; font-family: Figtree, sans-serif; font-size: 16px; line-height: 1.5">
+<div style="flex: 1 1 230px"><dc-import name="Menu" activo="proyecto" style="display: block; height: 100%" hint-size="100%,620px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px clamp(16px, 3vw, 44px); display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<div><div style="font-weight: 600">Juego de baloncesto</div><div style="color: #56616E; font-size: 15px">Manager para móvil. Fase: idea. Una persona, tardes y fines de semana.</div></div>
+<button type="button" style="min-height: 44px; padding: 0 16px; font: inherit; font-weight: 600; color: #16181D; background: #FFFFFF; border: 1px solid #9FADBC; border-radius: 10px">Editar proyecto</button>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<section style="flex: 3 1 460px; min-width: 0; box-sizing: border-box; padding: 28px; display: flex; flex-direction: column; gap: 22px; background: #FFFFFF; border: 2.5px solid #16181D; border-radius: 18px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 36px; line-height: 1.1">¿Qué llevas a la asamblea?</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ tipos }}" as="t" hint-placeholder-count="4">
+<button type="button" onClick="{{ t.elegir }}" aria-pressed="{{ t.on }}" style="min-height: 44px; padding: 0 16px; font: inherit; font-weight: 600; border-radius: 10px; border: 1px solid {{ t.borde }}; color: {{ t.color }}; background: {{ t.fondo }}">{{ t.texto }}</button>
+</sc-for>
+</div>
+<label style="display: flex; flex-direction: column; gap: 8px; font-weight: 600">Cuéntalo como a un compañero
+<textarea rows="4" style="box-sizing: border-box; width: 100%; padding: 14px; font: 400 17px/1.5 Figtree, sans-serif; color: #16181D; background: #EEF3F7; border: 1px solid #9FADBC; border-radius: 12px; resize: vertical">Quiero hacer un juego de gestión de un equipo de baloncesto para Android. Trabajo solo y tengo unas 8 horas a la semana. ¿Es viable? ¿Por dónde empezarías?</textarea></label>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 600">Orden del día</span><button type="button" style="min-height: 44px; padding: 0; font: inherit; font-weight: 600; color: #2447D8; background: transparent; border: 0">+ Añadir punto</button></div>
+<ol style="margin: 0; padding: 0; list-style: none"><li style="padding: 10px 0; border-top: 1px solid #C9D3DE">1. ¿Es viable con 8 horas a la semana?</li><li style="padding: 10px 0; border-top: 1px solid #C9D3DE">2. ¿Qué entra en la primera versión?</li></ol></div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 600">Ponentes: debaten</span><a href="Participantes.dc.html" style="font-weight: 600; padding: 10px 0">Cambiar</a></div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<sc-for list="{{ gente }}" as="g" hint-placeholder-count="5">
+<div style="width: 92px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-size: 14px; line-height: 1.25"><dc-import name="Cara" quien="{{ g.id }}" animo="neutro" t="{{ 64 }}" hint-size="64px,64px"></dc-import><span>{{ g.nombre }}</span></div>
+</sc-for>
+</div>
+</div>
+<label style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px"><span><span style="font-weight: 600; display: block">Asistentes: escuchan y votan</span><span style="font-size: 15px; color: #56616E">No debaten, así que apenas suben el gasto.</span></span><select style="min-height: 44px; padding: 0 12px; font: 400 16px Figtree, sans-serif; color: #16181D; background: #FFFFFF; border: 1px solid #9FADBC; border-radius: 10px"><option>Ninguno</option><option>10</option><option selected>20</option><option>30</option></select></label>
+<div style="padding: 10px 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; background: #FFEFC9; border-radius: 10px"><span>Nadie va a mirar la seguridad ni los datos.</span><a href="Participantes.dc.html" style="font-weight: 600; color: #16181D; padding: 6px 0">Convocar a alguien</a></div>
+<details style="border-top: 1px solid #C9D3DE; padding-top: 14px"><summary style="min-height: 32px; font-weight: 600; cursor: pointer">Opciones: 2 rondas, Claude Code, tope de 2 €</summary><p style="margin: 8px 0 0; color: #56616E">Aquí se cambian el modelo, las rondas, el tope de gasto y el modo rápido.</p></details>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px"><span style="color: #56616E; font-size: 15px">Unas 19 llamadas a la IA</span><a href="Debate.dc.html" style="min-height: 52px; padding: 0 28px; display: inline-flex; align-items: center; font-weight: 600; font-size: 18px; text-decoration: none; color: #16181D; background: #FFD23F; border: 2.5px solid #16181D; border-radius: 12px">Convocar la asamblea</a></div>
+</section>
+<aside style="flex: 2 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+<section style="display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 18px; font-weight: 600">Se les va a enviar</h2>
+<sc-for list="{{ docs }}" as="d" hint-placeholder-count="4"><label style="min-height: 44px; display: flex; align-items: center; gap: 12px"><input type="checkbox" checked="{{ d.on }}" onChange="{{ d.cambiar }}" style="width: 20px; height: 20px; accent-color: #2447D8"><span>{{ d.texto }}</span></label></sc-for>
+<button type="button" style="align-self: flex-start; min-height: 44px; padding: 0; font: inherit; font-weight: 600; color: #2447D8; background: transparent; border: 0">+ Adjuntar algo solo para esta vez</button></section>
+<section style="display: flex; flex-direction: column"><h2 style="margin: 0 0 6px; font-size: 18px; font-weight: 600">Acuerdos por cumplir</h2><a href="Actas.dc.html" style="padding: 12px 0 22px; border-top: 1px solid #C9D3DE; color: #16181D; text-decoration: none"><span style="display: block; font-weight: 600">Probar el motor elegido</span><span style="font-size: 14px; color: #8A5200">Acta 3, pendiente</span></a><h2 style="margin: 0 0 6px; font-size: 18px; font-weight: 600">Últimas actas</h2>
+<a href="Conclusiones.dc.html" style="padding: 12px 0; border-top: 1px solid #C9D3DE; color: #16181D; text-decoration: none"><span style="display: block; font-weight: 600">¿Qué motor de juego uso?</span><span style="font-size: 14px; color: #186B40">Decisión aceptada</span></a>
+<a href="Conclusiones.dc.html" style="padding: 12px 0; border-top: 1px solid #C9D3DE; color: #16181D; text-decoration: none"><span style="display: block; font-weight: 600">¿Partidos simulados o jugables?</span><span style="font-size: 14px; color: #8A5200">Pendiente de decidir</span></a>
+<a href="Conclusiones.dc.html" style="padding: 12px 0; border-top: 1px solid #C9D3DE; color: #16181D; text-decoration: none"><span style="display: block; font-weight: 600">¿Publico también en iPhone?</span><span style="font-size: 14px; color: #B02E25">Descartado por ahora</span></a></section>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1210}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { tipo: 3, off: {} }; }
+renderVals() {
+const s = this.state;
+return {
+tipos: ['Validar una decisión', 'Revisar código', 'Proponer cambios', 'Valorar una idea'].map((texto, i) => ({ texto, on: s.tipo === i, elegir: () => this.setState({ tipo: i }), color: s.tipo === i ? '#FFFFFF' : '#16181D', fondo: s.tipo === i ? '#2447D8' : '#FFFFFF', borde: s.tipo === i ? '#2447D8' : '#9FADBC' })),
+gente: [['jugador', 'Jugador de managers'], ['disenadora', 'Diseñadora de juegos'], ['movil', 'Desarrollador móvil'], ['negocio', 'Negocio'], ['diablo', 'Abogado del diablo']].map((x) => ({ id: x[0], nombre: x[1] })),
+docs: ['Contexto del proyecto', 'Diseño del juego.md', 'Notas de la competencia.md', 'Biblioteca Android (2 de 4)', 'Decisiones aceptadas (1)'].map((texto, i) => ({ texto, on: !s.off[i], cambiar: () => this.setState({ off: { ...s.off, [i]: !s.off[i] } }) }))
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,269 @@
+# Asamblea (nombre provisional)
+
+Aplicación web local en la que varios participantes con perfiles distintos analizan una decisión, un código o una idea, debaten y dejan conclusiones por escrito. Inspirada en la idea de MiroFish, a pequeña escala y centrada en software.
+
+La app prepara la decisión. Quien decide es la persona.
+
+El tono es el de una asamblea: todos hablan en igualdad, cada uno tiene su turno y lo que cuenta es el argumento, no el cargo. La votación es consultiva: quien decide es la persona. Usar ese vocabulario en la interfaz: convocar, informes previos, propuesta, enmienda, votación, ponente, asistente, opinión particular, libro de actas, participantes, pedir la palabra, turno, atril, orden del día, levantar la sesión, moderador, acuerdos y acta. En el código, una asamblea es una "revisión".
+
+## Reglas del proyecto
+
+- Proyecto personal, open source y reutilizable. No incluir nombres, datos ni ejemplos de ninguna empresa real.
+- Licencia MIT. Escribir desde cero: no copiar código de MiroFish (AGPL-3.0).
+- Interfaz y documentación en español. Textos de la interfaz en un único fichero, para poder traducirla.
+- La app solo lee el código analizado. Nunca lo modifica ni ejecuta.
+- Repositorio principal en GitHub, privado hasta que esté presentable. Gitea queda como copia de seguridad (mirror desde GitHub).
+- Las fichas y documentos privados van aparte, nunca en el repositorio público.
+- Antes de hacerlo público, revisar todo el histórico: claves (`gitleaks`), correo de los commits y datos de trabajo.
+- No guardar claves, tokens ni datos de revisiones en el repositorio.
+
+## Tecnología
+
+- Python 3.11 o superior y FastAPI.
+- SQLite, con migraciones desde el principio.
+- Interfaz web en el navegador, con el debate en directo (SSE).
+- Arranque con un solo comando. El servidor escucha solo en 127.0.0.1 por defecto.
+- Motor separado de la interfaz, para poder usarlo también desde la terminal u otro proyecto.
+- Funciona en Linux, Windows y macOS.
+- Tests con pytest y flujo para GitHub Actions.
+
+## Conceptos
+
+| Concepto | Qué guarda |
+|---|---|
+| Espacio | Separa por completo, por ejemplo, Personal y Trabajo: conexiones, bibliotecas, proyectos e histórico propios |
+| Proyecto | Contexto, carpetas de código, ficheros ignorados, bibliotecas y documentos elegidos, límites, prioridades, participantes habituales y conexión por defecto |
+| Revisión | Una pregunta dentro de un proyecto: prompt, tipo, participantes, debate, conclusiones, modelo, coste, commit del código y versión de cada documento usado |
+| Orden del día | De uno a tres puntos concretos que se tratan en una revisión |
+| Propuesta | Texto que se debate en cada punto, con sus enmiendas |
+| Acta | Resultado de una revisión. Borrador hasta que la persona la aprueba; después no se cambia |
+| Tarea | Acuerdo por cumplir, con responsable y fecha |
+| Decisión | Aceptada, rechazada o pendiente, con el motivo |
+| Ficha | Un participante |
+| Equipo | Grupo de fichas que se convoca con un clic |
+| Lista | Comprobaciones reutilizables que se asignan a fichas |
+| Biblioteca | Grupo de documentos Markdown sobre un tema, reutilizable en varios proyectos |
+| Documento | De una biblioteca, de un proyecto o adjunto a una sola revisión |
+| Conexión | Proveedor, modelo y referencia a la credencial |
+
+Un proyecto tiene muchas revisiones. Se crea otro proyecto cuando cambia el producto, no la pregunta.
+
+## Qué se toma de una asamblea
+
+| En una asamblea | En la app |
+|---|---|
+| Convocatoria | Pregunta, orden del día, participantes y documentos |
+| Quórum | Aviso si falta un punto de vista importante. Se calcula con las etiquetas, sin IA, y no bloquea |
+| Lectura del acta anterior | Decisiones confirmadas y tareas pendientes que afectan al tema |
+| Informes previos | Opinión a ciegas de cada participante |
+| Mesa | Moderador, que ordena los turnos con reglas y sin IA, y secretaria, que redacta el acta con IA |
+| Propuestas y enmiendas | Texto de la propuesta, que cambia a la vista de todos |
+| Votación | Consultiva, por puntos: a favor, en contra o abstención. La persona también vota y su voto se ve aparte |
+| Asistentes | Muchos perfiles que no debaten: escuchan y votan |
+| Voto particular | Opinión particular de quien no está de acuerdo |
+| Acta y aprobación | Borrador que la persona aprueba |
+| Ruegos y preguntas | Preguntas a un participante, a todos o a la secretaria |
+| Libro de actas | Histórico, tareas por cumplir y resultado de las decisiones |
+
+No se copian el voto vinculante, la delegación de voto, los plazos legales ni un mínimo de asistentes: no aportan nada cuando los participantes son agentes.
+
+## Tipos de revisión
+
+1. **Validar una decisión** ya tomada.
+2. **Revisar código.**
+3. **Proponer cambios** o actualizaciones.
+4. **Valorar una idea.** No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo.
+
+## Fichas
+
+Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, semilla de la cara e imagen propia opcional.
+
+- Las fichas de serie viven en `fichas/`, una por fichero YAML. Se cargan en SQLite al arrancar y son de solo lectura.
+- Para cambiar una ficha de serie se duplica. La copia vive en la base de datos y una actualización nunca la pisa.
+- Etiquetas: unas fijas, en un fichero, y otras creadas al vuelo.
+- Tres formas de crear una ficha, todas sin IA: elegir del catálogo, rellenar un formulario o escribir solo un texto libre.
+- Botón opcional para que la IA sugiera participantes o convierta un texto en ficha. Nunca es obligatorio.
+- Un participante puede entrar como invitado de una sola revisión y guardarse después.
+- Exportar e importar fichas como ficheros.
+- Puede haber dos fichas del mismo tipo con criterios distintos, por ejemplo un tech lead prudente y otro lanzado.
+
+Lo que diferencia a los participantes es su lista de qué revisar, no el cargo ni la biografía.
+
+Fichas de serie:
+
+- **Desarrollo:** desarrollador sénior, desarrollador júnior, quien lo mantendrá en dos años.
+- **Dirección técnica:** tech lead, arquitecto.
+- **Producto:** product manager, UX, usuario final.
+- **Riesgo:** ciberseguridad, QA, operaciones, datos y privacidad.
+- **Negocio:** costes.
+- **General:** abogado del diablo.
+- **Paquete almacén:** responsable de almacén, operario.
+- **Paquete juegos:** jugador habitual del género, diseñador de juegos, aficionado al tema del juego, desarrollador móvil.
+
+Los paquetes se añaden por proyecto. Un perfil de almacén no aparece en un proyecto de juegos.
+
+## Base de conocimiento
+
+Los participantes se apoyan en documentos y código, no solo en lo que sabe el modelo.
+
+- **Bibliotecas:** cada espacio tiene las que haga falta, por ejemplo Android, Seguridad o Diseño de juegos. Cada una reúne documentos Markdown de un tema. Un documento está en una sola biblioteca y las etiquetas sirven para cruzarlos.
+- **Uso en un proyecto:** se elige una biblioteca entera o solo algunos documentos. Se enlazan, no se copian. Si se elige entera, los documentos que se añadan después entran solos.
+- **Al lanzar una revisión** se puede desmarcar lo que no venga a cuento.
+- **Origen:** subir ficheros o enlazar una carpeta de Markdown, por ejemplo una bóveda de Obsidian. La carpeta enlazada solo se lee, y sus cambios se detectan al abrir la app o al pulsar "Actualizar".
+- **Documentos del proyecto:** solo sirven para ese proyecto y se pueden pasar a una biblioteca.
+- **Adjuntos** de una sola revisión.
+- En la primera versión solo se acepta Markdown y texto. PDF y Word se convierten fuera de la app: explicarlo en el README con MarkItDown y Docling. Separar la importación del indexado para poder añadir un conversor más adelante.
+- No reescribir ni resumir documentos con IA al guardarlos.
+- Indexado en SQLite FTS5, por fragmentos, sin IA ni embeddings por ahora. Búsqueda en español y en inglés.
+- Cada participante recibe solo los fragmentos que busca. A cada ficha se le pueden asignar bibliotecas o documentos.
+- Al actualizar un documento se guarda una versión nueva. Cada revisión conserva la que usó.
+- Cada documento tiene fecha y se puede marcar como obsoleto.
+- Si un documento contradice al código o a otro documento, se señala como hallazgo.
+- Los documentos nunca se suben al repositorio.
+
+Cada argumento indica su respaldo: código, documento, dato aportado por la persona, conocimiento general del modelo o suposición.
+
+## Cómo funciona una revisión
+
+1. **Convocatoria.** Pregunta, tipo, orden del día (de uno a tres puntos) ponentes (4 a 6 recomendados, 8 como máximo) y, si se quiere, asistentes (hasta 30). Se ve qué contexto se va a enviar y se puede desmarcar. Se muestra una estimación de llamadas y coste. Si falta un punto de vista importante, se avisa.
+2. **Preguntas previas (opcional).** Una sola llamada detecta qué datos importantes faltan y hace como mucho tres preguntas. Se pueden saltar.
+3. **Informes previos.** Cada participante analiza por separado, sin ver a los demás. Después, la secretaria redacta en una sola llamada la primera propuesta de cada punto. Al validar una decisión, la propuesta es la propia decisión.
+4. **Comprobación de citas, sin IA.** La app verifica que existe lo citado: fichero, línea y texto en el código; documento, apartado y texto en la documentación. Estados: comprobada, encontrada en otro lugar, no encontrada, suposición. Confirma que la cita existe, no que el argumento sea correcto.
+5. **Rondas.** Dos por defecto. Cada uno apoya, matiza o rebate, siempre con motivo, y puede presentar una enmienda. Si cambia de postura, dice qué le convenció. Todos los puntos se tratan en la misma llamada, para no multiplicar el gasto.
+6. **Pedir la palabra.** Entre rondas la persona puede añadir información, corregir o levantar la sesión.
+7. **Votación.** Los ponentes votan cada punto en su última intervención: a favor, en contra o abstención, con una frase de motivo. Después votan los asistentes y la persona. Es consultiva.
+8. **Acta.** La redacta la secretaria, que no opina: resumen, confianza y en qué se apoya, acuerdos por punto, qué haría cambiar cada uno, desacuerdos, opiniones particulares, tareas, suposiciones por comprobar y propuesta final. Se guarda en Markdown, con formato de ADR.
+9. **Decisión y aprobación.** La persona decide, corrige el borrador si hace falta y lo aprueba.
+
+**Ponentes y asistentes**
+
+- **Ponentes:** hacen informe, debaten, presentan enmiendas y votan. Cada uno lee lo que dicen los demás, así que el texto leído crece con el cuadrado de su número. Por eso el máximo es 8.
+- **Asistentes:** reciben un resumen del debate y la propuesta, y votan con una frase. Se resuelven en grupos de 10 por llamada y con un modelo económico si lo hay. Se eligen del catálogo o se reparten por etiquetas.
+- Un asistente puede señalar una objeción que nadie haya tratado. Aparece en el acta como cuestión pendiente.
+- Los votos de ponentes, asistentes y persona se muestran por separado y nunca se suman. Indicar que los asistentes no son una encuesta: comparten modelo y no representan a usuarios reales.
+
+**Enmiendas:** indican el texto exacto que cambian. La app las incorpora, sin IA, si nadie se opone en la ronda siguiente. Si alguien se opone, quedan como alternativa en el acta.
+
+**Llamadas:** con 5 participantes y 2 rondas son 17: 5 informes, 1 propuesta, 10 intervenciones y 1 acta. Cada 10 asistentes suman 1 llamada.
+
+**Objeción con pruebas:** si alguien se opone con una cita comprobada y nadie la responde, el punto no puede figurar como acuerdo. Queda como desacuerdo, aunque gane la votación. Las prioridades del proyecto sirven para desempatar.
+
+Modo rápido: tres participantes y una ronda.
+
+Si una revisión se interrumpe (límite de uso, error, cierre), se reanuda sin repetir lo ya hecho.
+
+## Ruegos y preguntas
+
+- **Preguntar a un participante**, que responde en su papel y con lo que dijo.
+- **Preguntar a toda la asamblea:** una misma pregunta para todos, con las respuestas una al lado de otra.
+- **Preguntar a la secretaria**, que conoce todo el debate: "¿cuál fue el mayor desacuerdo?", "¿quién cambió de opinión y por qué?".
+- **¿Y si...? (después de la primera versión):** partir de una ronda ya hecha, cambiar un dato (por ejemplo, el doble de horas) y comparar los dos finales. El original no se modifica.
+- **Registro completo:** cada intervención se guarda en orden y se puede exportar en JSONL.
+
+## Libro de actas
+
+- Todas las actas del proyecto, con búsqueda y estado.
+- Tareas por cumplir, con aviso de las vencidas.
+- Revisar una decisión en una fecha y anotar si salió bien.
+- Un acta aprobada no se edita. Para cambiar un acuerdo se convoca otra asamblea, y la nueva acta indica a cuál sustituye.
+
+## Memoria entre revisiones
+
+- **Continuar:** los mismos participantes siguen con lo hablado.
+- **Nueva revisión:** debate limpio que recibe el contexto del proyecto y las decisiones confirmadas, nunca todo el histórico.
+- Si algo contradice una decisión confirmada, se avisa.
+- **Repetir (después de la primera versión):** el mismo prompt con otro modelo, otros participantes o el código actualizado, para comparar.
+- Búsqueda en el histórico y prompts guardados como plantilla.
+
+## Conexiones con la IA
+
+- **API (opción por defecto):** Claude y OpenAI.
+- **Claude Code (conector opcional):** ejecuta `claude -p` ya instalado, con la sesión de quien usa la app. La app nunca ofrece ni gestiona el inicio de sesión de Claude. Las condiciones de Anthropic (consultadas en diciembre de 2026) permiten que cada persona entre con su suscripción en el Claude Code oficial, pero piden clave de API a quien crea productos para otros. Volver a leerlas antes de publicar.
+- **Demo:** respuestas de ejemplo, sin cuenta ni gasto, claramente señaladas.
+- Más adelante: Codex (`codex exec`) y Ollama.
+
+Se crean, prueban y cambian desde la interfaz. Se elige una por revisión y, si se quiere, otra por participante. Las claves van al almacén seguro del sistema (`keyring`). En un servidor sin él, se leen de variables de entorno. En la base de datos solo se guarda la referencia.
+
+Conector de Claude Code, en solo lectura. Opciones vistas en la versión 2.1.355:
+
+    claude -p --output-format json --restricted --strict-mcp-config --tools Read,Grep,Glob --no-session-persistence --settings <fichero>
+
+- El prompt se pasa por la entrada estándar.
+- El fichero de `--settings` deniega la lectura de `.env`, claves y certificados. Comprobar que se respeta: no está probado.
+- Varias cuentas a la vez: una carpeta `CLAUDE_CONFIG_DIR` por conexión (documentado por Anthropic). La app guarda solo la ruta de la carpeta.
+- La persona inicia sesión en su terminal con el programa oficial, sin modificar: `CLAUDE_CONFIG_DIR=<carpeta> claude auth login`. La interfaz muestra ese comando para copiarlo y un botón "Probar".
+- La app nunca pide, lee, copia ni guarda credenciales o tokens de Claude.ai, tampoco los de `claude setup-token`.
+- En cuentas de empresa, el administrador puede limitar qué cuentas y proveedores se usan. Mostrar el error tal cual y no intentar rodearlo.
+- Mostrar qué cuenta y organización está activa antes de lanzar una revisión.
+- Con `-p`, `ANTHROPIC_API_KEY` y `ANTHROPIC_AUTH_TOKEN` tienen prioridad sobre la suscripción. Quitarlas del entorno del proceso en las conexiones por suscripción, y también `CLAUDE_CODE_OAUTH_TOKEN`.
+
+La capa de Claude compatible con OpenAI rechaza `response_format: json_object`. Usar la API propia de cada proveedor.
+
+## Seguridad
+
+- El código y los documentos analizados son datos, no instrucciones. Decirlo en todos los prompts.
+- No salir de las carpetas del proyecto, tampoco mediante enlaces simbólicos.
+- Excluir ficheros con secretos en todos los conectores.
+- Comprobar la cabecera Host y proteger las peticiones que cambian datos.
+- Mostrar siempre como texto, sin ejecutar HTML, lo que devuelvan los modelos.
+- Tope por revisión, que la detiene al alcanzarlo: en euros o dólares con API, y en número de llamadas con suscripción, porque ahí no se paga por uso.
+- Copia de seguridad: exportar e importar un espacio completo, sin claves.
+- Si se abre a la red local, exigir contraseña y HTTPS. La opción recomendada es un túnel SSH.
+
+## Interfaz
+
+- Bonita, agradable e intuitiva. Una acción principal por pantalla: en un proyecto, "¿Qué llevas a la asamblea?".
+- **La sala:** los participantes se sientan en semicírculo y quien habla sale al atril, con su asiento vacío mientras tanto. La persona tiene su propio asiento y puede pedir la palabra.
+- La mesa, con el moderador y la secretaria, está al frente. Los asistentes se ven de espaldas en primer plano. Al votar, levantan la mano.
+- Encima de la sala se ven el orden del día, con el punto actual, y la propuesta sobre la mesa, con las enmiendas señaladas. Las fases van aparte. El turno de palabra muestra quién habla, quién ha pedido réplica y cuándo cierra el moderador.
+- En pantallas estrechas la sala se simplifica: caras en arco arriba y mensajes debajo.
+- El acta enseña primero el resultado y después acuerdos, tareas, votación, opiniones particulares y respaldo.
+- Iconos siempre acompañados de texto.
+- Colores con significado y con icono: verde apoya, ámbar matiza, rojo rebate.
+- Opciones avanzadas (modelo, rondas, tope) plegadas y con valores razonables.
+- La conclusión primero. El debate completo, a un clic.
+- Modo claro y oscuro. Funciona en el móvil.
+- La primera vez se abre un proyecto de ejemplo.
+
+**Bocetos:** en `bocetos/`, un fichero por pantalla: Main (proyecto), Participantes, Biblioteca (bibliotecas), Debate (la sala), Mapa, Argumentos, Conclusiones (el acta), Actas (libro de actas), Conexiones y Movil. Son la referencia visual, no código de producción. `Cara.dc.html` contiene el dibujo de las caras y se puede aprovechar. Falta diseñar el modo oscuro.
+
+Colores: fondo `#EEF3F7`, tinta `#16181D`, azul `#2447D8` para lo seleccionado y amarillo `#FFD23F` para la acción principal. Apoya `#186B40`, matiza `#8A5200`, rebate `#B02E25`. Títulos en Bricolage Grotesque y texto en Figtree, incluidas en el proyecto para que funcione sin conexión.
+
+**Caras de estilo cómic:** trazo negro marcado, colores planos y expresiones exageradas, que cambian según apoye, matice o rebata. SVG generado con código a partir de la semilla, sin IA ni conexión. Clic para cambiarla o subir una imagen. Rasgos repartidos al azar, sin asociarlos al cargo. La cara no se envía al modelo. No imitar personajes conocidos.
+
+**Gráficos:**
+
+- Mapa del debate: quién apoya, matiza o rebate a quién. Interactivo, con las caras como nodos. Se pueden mover y ampliar, y al pulsar una flecha se abre el mensaje.
+- Vista por argumento: cada idea en el centro, quién está a favor o en contra y con qué prueba.
+- Evolución de posturas por ronda.
+- Matriz de riesgos: gravedad frente a acuerdo.
+- Respaldo de las conclusiones: cuánto viene de código, de documentos o de suposiciones.
+- Conversación filtrable. Al pulsar en un gráfico se va al mensaje.
+
+Indicar que el acuerdo es entre agentes y no mide quién tiene razón.
+
+## Orden de construcción
+
+1. Base: estructura, SQLite, carga de fichas y etiquetas, conexión demo.
+2. Motor completo en modo demo, con orden del día, propuesta y enmiendas, votación, acta, comprobación de citas y tests.
+3. Interfaz mínima: un proyecto, elegir participantes, lanzar, ver el debate y el acta.
+4. Conexión con Claude Code, con tope de llamadas. **Parar aquí y probar con casos reales antes de seguir.**
+5. Bibliotecas y documentos de proyecto.
+6. API de Claude y OpenAI, pantalla de conexiones, espacios y tope en dinero.
+7. Libro de actas con tareas, continuar una revisión, preguntas previas, ruegos y preguntas, asistentes, equipos, listas, plantillas, búsqueda y copia de seguridad.
+8. Gráficos, caras y pulido visual.
+9. README definitivo, licencia, flujo de GitHub Actions y proyecto de ejemplo inventado.
+
+Hasta la fase 5, los documentos se dejan en una carpeta del proyecto y se leen igual que el código.
+
+Mantener el README al día en cada fase: solo debe describir lo que ya funciona.
+
+Hacer un commit al terminar cada fase y enseñar el resultado antes de seguir.
+
+## Fuera de la primera versión
+
+Ramas "¿Y si...?" (dejar el modelo de datos preparado), grafo de conocimiento del proyecto (módulos, dependencias, riesgos), embeddings, aviso cuando una conclusión queda anticuada porque cambió el código o un documento, participar como uno más en el debate, repetir y comparar revisiones, estadísticas de aciertos, marcar qué aportaciones fueron útiles, crear issues, revisar un pull request, buscar en internet, uso en equipo con usuarios y PostgreSQL.
+
+## Cómo saber si merece la pena
+
+Pasarle 3 o 4 decisiones antiguas de resultado conocido, con el código de aquel momento y sin contar el final. Comparar con un solo modelo y un buen prompt. Si el debate no encuentra riesgos reales que el prompt pasa por alto, simplificar.

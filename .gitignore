@@ -1,0 +1,42 @@
+# Entrega original
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Datos locales: revisiones, documentos y fichas privadas
+/datos/
+/privado/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+
+# Secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editor, sistema y ajustes locales
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+.claude/settings.local.json

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cara de participante</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}</style></helmet>
+<div style="width: {{ px }}; height: {{ px }}; box-sizing: border-box; border: 2.5px solid #16181D; border-radius: 50%; overflow: hidden; background: {{ fondo }}; flex: none">
+<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" style="display: block" stroke="#16181D" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<path d="{{ atras }}" fill="{{ pelo }}"></path>
+<path d="M10 104 C12 84 34 82 42 78 L58 78 C66 82 88 84 90 104 Z" fill="{{ ropa }}"></path>
+<path d="M28 42 C28 22 72 22 72 42 L71 60 C70 74 58 82 50 82 C42 82 30 74 29 60 Z" fill="{{ piel }}"></path>
+<path d="{{ barba }}" fill="{{ pelo }}"></path>
+<path d="{{ frente }}" fill="{{ pelo }}"></path>
+<ellipse cx="40" cy="51" rx="6.5" ry="7.5" fill="#FFFFFF" stroke-width="2.4"></ellipse>
+<ellipse cx="60" cy="51" rx="6.5" ry="7.5" fill="#FFFFFF" stroke-width="2.4"></ellipse>
+<circle cx="41.5" cy="52" r="2.6" fill="#16181D" stroke="none"></circle>
+<circle cx="58.5" cy="52" r="2.6" fill="#16181D" stroke="none"></circle>
+<path d="{{ cejas }}" fill="none" stroke-width="3.6"></path>
+<path d="M50 54 L47 62 L51 62" fill="none" stroke-width="2.2"></path>
+<path d="{{ boca }}" fill="{{ dentro }}" stroke-width="2.8"></path>
+<path d="{{ gafas }}" fill="none" stroke-width="2.6"></path>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"quien":{"editor":"enum","options":["jugador","aficionada","disenadora","movil","negocio","diablo","seguridad","techlead","almacen","moderador","secretaria"],"default":"diablo"},"animo":{"editor":"enum","options":["neutro","apoya","matiza","rebate"],"default":"rebate"},"t":{"editor":"int","default":160},"$preview":{"width":160,"height":160}}'>
+class Component extends DCLogic {
+renderVals() {
+const corto = 'M26 47 C20 20 42 10 56 15 C76 14 82 32 74 47 C71 38 66 34 58 35 C46 37 34 34 26 47 Z';
+const rizo = 'M25 47 C14 41 18 28 27 28 C25 16 38 11 44 17 C48 7 62 9 63 17 C74 13 82 24 75 30 C84 36 81 45 74 47 C70 38 60 36 50 37 C40 36 30 38 25 47 Z';
+const melena = 'M27 47 C27 25 47 20 53 27 C61 22 73 29 73 47 C67 41 58 39 53 33 C46 40 35 41 27 47 Z';
+const cresta = 'M26 47 L20 28 L33 30 L35 11 L47 23 L57 7 L62 23 L77 15 L74 31 L82 34 L74 47 C66 36 40 36 26 47 Z';
+const nada = 'M0 0';
+const barba = 'M29 57 C29 80 42 90 50 90 C58 90 71 80 71 57 C66 67 60 64 50 64 C40 64 34 67 29 57 Z';
+const g = 'M31 51 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M51 51 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M49 50 L51 50';
+const P = {
+jugador: ['#8FB8FF', '#F2C39B', '#8A3B12', corto, nada, nada, nada, '#E4572E'],
+aficionada: ['#FFD23F', '#A9693F', '#1F1A1A', rizo, nada, nada, nada, '#2447D8'],
+disenadora: ['#F7A8C4', '#F6D3B5', '#D9582B', melena, 'M20 46 C14 10 86 10 80 46 L84 80 C72 86 28 86 16 80 Z', nada, g, '#FFFFFF'],
+movil: ['#9BE0C4', '#7A4B2C', '#1F1A1A', corto, nada, barba, nada, '#FFD23F'],
+negocio: ['#D5C9FF', '#EBB98E', '#9A9A9A', melena, 'M50 1 C63 1 64 19 50 20 C36 19 37 1 50 1 Z', nada, g, '#2B2F3A'],
+diablo: ['#FF9A7B', '#F0C7A3', '#2B2F3A', cresta, nada, nada, nada, '#16181D'],
+seguridad: ['#BFD9E8', '#C98B5E', '#3A2418', melena, 'M22 46 C16 12 84 12 78 46 L78 70 C70 76 30 76 22 70 Z', nada, nada, '#1B7F4B'],
+techlead: ['#CDE59A', '#F2C39B', '#6B4226', nada, nada, barba, g, '#2447D8'],
+secretaria: ['#BFE3F2', '#8A5A3A', '#16181D', melena, 'M20 46 C14 10 86 10 80 46 L82 74 C72 80 28 80 18 74 Z', nada, nada, '#E4572E'],
+moderador: ['#FFFFFF', '#D9A47C', '#C9CED6', corto, nada, nada, nada, '#7A5BD0'],
+almacen: ['#FFE08A', '#8F5A35', '#1F1A1A', 'M24 42 C24 12 76 12 76 42 L84 42 L84 47 L20 47 L20 42 Z', nada, nada, nada, '#E4572E']
+};
+const M = {
+neutro: ['M33 39 L46 38 M54 38 L67 39', 'M43 71 L58 71', 'none'],
+apoya: ['M33 37 Q40 32 46 37 M54 37 Q60 32 67 37', 'M39 67 Q50 71 61 67 Q59 79 50 79 Q41 79 39 67 Z', '#FFFFFF'],
+matiza: ['M33 40 L46 40 M54 34 Q61 29 68 35', 'M42 73 Q50 73 60 67', 'none'],
+rebate: ['M32 35 L46 42 M54 42 L68 35', 'M41 76 Q50 63 60 76 Z', '#7A1F1F']
+};
+const p = P[this.props.quien] ?? P.diablo, m = M[this.props.animo] ?? M.neutro;
+return { px: (this.props.t ?? 160) + 'px', fondo: p[0], piel: p[1], pelo: p[2], frente: p[3], atras: p[4], barba: p[5], gafas: p[6], ropa: p[7], cejas: m[0], boca: m[1], dentro: m[2] };
+}
+}
+</script>
+</body>
+</html>
