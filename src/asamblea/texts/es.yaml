@@ -7,7 +7,8 @@ app:
   under_construction: En construcción. De momento solo están el catálogo de participantes y la conexión demo.
 
 cli:
-  starting: "Asamblea arrancando en http://{host}:{port}"
+  starting: "Asamblea arrancando en {url} (Ctrl+C para pararla)"
+  no_browser_help: No abrir la app en el navegador al arrancar.
   data_dir: "Datos en {path}"
   data_dir_in_use: >-
     Ya hay una Asamblea abierta con los datos de {path}. Usa esa, o arranca

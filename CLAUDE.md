@@ -283,7 +283,7 @@ Indicar que el acuerdo es entre agentes y no mide quién tiene razón.
 6. API de Claude y OpenAI, pantalla de conexiones, espacios y tope en dinero.
 7. Libro de actas con tareas, continuar una revisión, preguntas previas, ruegos y preguntas, asistentes, equipos, listas, plantillas, búsqueda y copia de seguridad.
 8. Gráficos, caras y pulido visual.
-9. README definitivo, licencia, flujo de GitHub Actions, proyecto de ejemplo inventado y arranque cómodo: instalar con `pipx` (el comando `asamblea` en cualquier terminal, sin activar el entorno), abrir la app en el navegador al arrancar (con opción para no hacerlo) y acceso directo en el escritorio para Linux, Windows y macOS.
+9. README definitivo, licencia, flujo de GitHub Actions, proyecto de ejemplo inventado y acceso directo en el escritorio para Linux, Windows y macOS, probado en los tres. (La instalación con `pipx` y abrir el navegador al arrancar ya están hechos.)
 
 Hasta la fase 5, los documentos se dejan en una carpeta del proyecto y se leen igual que el código.
 

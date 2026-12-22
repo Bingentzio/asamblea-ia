@@ -31,7 +31,28 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 
 ## Instalar y arrancar
 
-Hace falta Python 3.11 o superior. En la carpeta del proyecto:
+Hace falta Python 3.11 o superior.
+
+### Para usarla
+
+Con [pipx](https://pipx.pypa.io/), que instala la app en un entorno propio y deja el comando `asamblea` disponible en cualquier terminal:
+
+```bash
+pipx install ruta/a/asamblea-ia        # la carpeta del proyecto
+asamblea
+```
+
+En Debian y Ubuntu, pipx se instala con `sudo apt install pipx` y, la primera vez, `pipx ensurepath` (después, abre una terminal nueva).
+
+Al arrancar se abre la app en el navegador, en `http://127.0.0.1:8000`. Para que no se abra: `asamblea --no-browser`. Para pararla: Ctrl+C. Las opciones van antes de la orden: `asamblea --port 8001 serve`. Con la conexión demo, cada respuesta tarda un poco a propósito, para que se pueda seguir el debate.
+
+Para actualizarla después de traer cambios del repositorio: `pipx install --force ruta/a/asamblea-ia`.
+
+Los datos se guardan en la carpeta de datos de tu usuario, o en la que indiques con `--data-dir` o con la variable `ASAMBLEA_DATA_DIR`. Solo puede haber una Asamblea abierta por carpeta de datos.
+
+### Para desarrollarla
+
+En la carpeta del proyecto:
 
 ```bash
 python3 -m venv .venv
@@ -40,9 +61,9 @@ pip install -e ".[dev]"
 asamblea
 ```
 
-Abre `http://127.0.0.1:8000` en el navegador. Las opciones van antes de la orden: `asamblea --port 8001 serve`. Con la conexión demo, cada respuesta tarda un poco a propósito, para que se pueda seguir el debate.
+`source .venv/bin/activate` hace que `python`, `pip` y `asamblea` sean los de `.venv` en esa terminal. Sin activarlo también funciona con la ruta completa: `.venv/bin/asamblea`. En Debian y Ubuntu, si `python3 -m venv` falla, instala antes el paquete `python3-venv`.
 
-Los datos se guardan en la carpeta de datos de tu usuario, o en la que indiques con `--data-dir` o con la variable `ASAMBLEA_DATA_DIR`.
+Si prefieres tener el comando `asamblea` en cualquier terminal mientras desarrollas, `pipx install -e .` la instala en modo editable: cada cambio en el código se nota al volver a arrancarla, sin reinstalar.
 
 Para ver una revisión completa con la conexión demo, sin guardar nada:
 
@@ -59,8 +80,6 @@ Las pruebas en el navegador (`tests/browser/`) abren la app de verdad en un Chro
 pip install -e ".[dev,browser]"
 python -m playwright install chromium
 ```
-
-En Debian y Ubuntu, si `python3 -m venv` falla, instala antes el paquete `python3-venv`.
 
 ## Cómo está organizado el código
 
