@@ -46,8 +46,12 @@ class AmendmentRecord(BaseModel):
     reason: str = ""
     status: str = "pending"
     resolution: str | None = None
+    # Each speaker counts once, with the last thing they said about it: who objected in
+    # round 1 and supported in round 2 is a supporter.
     objected_by: list[str] = []
     supported_by: list[str] = []
+    # Since which statement each speaker backs it, the proposer included.
+    backed_since: dict[str, int] = {}
 
 
 class StanceRecord(BaseModel):
@@ -118,6 +122,8 @@ class ReviewState(BaseModel):
     statements: list[StatementRecord]
     proposals: dict[int, str]
     proposal_versions: dict[int, int]
+    # The first text of each item: when validating, the decision as it was taken.
+    original_proposals: dict[int, str] = {}
     amendments: list[AmendmentRecord]
     votes: list[VoteRecord]
     notes: list[PersonNote]
@@ -199,7 +205,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
     files, files_on_request = _load_files(conn, review_id)
     amendments_by_stance = _load_amendments(conn, review_id)
     statements = _load_statements(conn, review_id, amendments_by_stance)
-    proposals, versions = _load_proposals(conn, review_id)
+    proposals, versions, originals = _load_proposals(conn, review_id)
     votes = [
         VoteRecord(
             agenda_item_id=r["agenda_item_id"],
@@ -249,6 +255,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
         statements=statements,
         proposals=proposals,
         proposal_versions=versions,
+        original_proposals=originals,
         amendments=list(amendments_by_stance.values()),
         votes=votes,
         notes=notes,
@@ -272,23 +279,23 @@ def _load_files(conn: sqlite3.Connection, review_id: int) -> tuple[dict[str, str
 def _load_amendments(conn: sqlite3.Connection, review_id: int) -> dict[int, AmendmentRecord]:
     """Amendments by the stance that presented them, numbered in order."""
 
-    def who(table: str) -> dict[int, list[str]]:
-        """Speakers who objected to (or supported) each amendment."""
-        found: dict[int, list[str]] = {}
+    # amendment id -> speaker -> (statement id, "support" or "objection"), the last one said.
+    said: dict[int, dict[str, tuple[int, str]]] = {}
+    for kind, table in (("support", "amendment_support"), ("objection", "amendment_objection")):
         for r in conn.execute(
-            f"SELECT x.amendment_id, s.profile_id FROM {table} x"
-            " JOIN statement s ON s.id = x.statement_id WHERE s.review_id = ? ORDER BY s.id",
+            f"SELECT x.amendment_id, s.profile_id, s.id AS statement_id FROM {table} x"
+            " JOIN statement s ON s.id = x.statement_id WHERE s.review_id = ?",
             (review_id,),
         ):
-            found.setdefault(r["amendment_id"], []).append(r["profile_id"])
-        return found
-
-    objections = who("amendment_objection")
-    supports = who("amendment_support")
+            by_speaker = said.setdefault(r["amendment_id"], {})
+            before = by_speaker.get(r["profile_id"])
+            # Later wins; in the same statement an objection wins over a support.
+            if before is None or r["statement_id"] >= before[0]:
+                by_speaker[r["profile_id"]] = (r["statement_id"], kind)
 
     amendments_by_stance: dict[int, AmendmentRecord] = {}
     for r in conn.execute(
-        "SELECT a.*, s.profile_id FROM amendment a"
+        "SELECT a.*, s.profile_id, s.id AS statement_id FROM amendment a"
         " JOIN stance st ON st.id = a.stance_id JOIN statement s ON s.id = st.statement_id"
         " WHERE s.review_id = ? ORDER BY a.id",
         (review_id,),
@@ -304,10 +311,24 @@ def _load_amendments(conn: sqlite3.Connection, review_id: int) -> dict[int, Amen
             reason=r["reason"],
             status=r["status"],
             resolution=r["resolution"],
-            objected_by=objections.get(r["id"], []),
-            supported_by=supports.get(r["id"], []),
+            **_positions(r["profile_id"], r["statement_id"], said.get(r["id"], {})),
         )
     return amendments_by_stance
+
+
+def _positions(proposer_id: str, proposed_in: int, said: dict[str, tuple[int, str]]) -> dict:
+    """Who supports, objects to and backs an amendment, by the last thing each one said."""
+    # Presenting it is the proposer's first support; anything they say later replaces it.
+    last = {proposer_id: (proposed_in, "support")}
+    for speaker, (statement_id, kind) in said.items():
+        if statement_id >= last.get(speaker, (0, ""))[0]:
+            last[speaker] = (statement_id, kind)
+    order = sorted(last, key=lambda p: last[p][0])
+    return {
+        "supported_by": [p for p in order if last[p][1] == "support" and p != proposer_id],
+        "objected_by": [p for p in order if last[p][1] == "objection"],
+        "backed_since": {p: last[p][0] for p in order if last[p][1] == "support"},
+    }
 
 
 def _load_statements(
@@ -359,10 +380,13 @@ def _load_statements(
     ]
 
 
-def _load_proposals(conn: sqlite3.Connection, review_id: int) -> tuple[dict[int, str], dict[int, int]]:
-    """The current proposal text of each agenda item, and its version."""
+def _load_proposals(
+    conn: sqlite3.Connection, review_id: int
+) -> tuple[dict[int, str], dict[int, int], dict[int, str]]:
+    """The current proposal text of each agenda item, its version and its first text."""
     proposals: dict[int, str] = {}
     versions: dict[int, int] = {}
+    originals: dict[int, str] = {}
     for r in conn.execute(
         "SELECT pv.* FROM proposal_version pv JOIN agenda_item a ON a.id = pv.agenda_item_id"
         " WHERE a.review_id = ? ORDER BY pv.agenda_item_id, pv.version",
@@ -370,4 +394,5 @@ def _load_proposals(conn: sqlite3.Connection, review_id: int) -> tuple[dict[int,
     ):
         proposals[r["agenda_item_id"]] = r["text"]
         versions[r["agenda_item_id"]] = r["version"]
-    return proposals, versions
+        originals.setdefault(r["agenda_item_id"], r["text"])
+    return proposals, versions, originals

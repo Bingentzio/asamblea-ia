@@ -118,6 +118,8 @@ class MinutesItem(_Answer):
     item: int
     agreement: str
     what_would_change_minds: list[str] = []
+    # Only when validating a decision: what would go wrong if it stayed as it was taken.
+    fails_if_unchanged: list[str] = []
 
 
 class Dissent(_Answer):

@@ -39,15 +39,21 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
     for item in state.items:
         objections = moderator.unanswered_objections(state, item.id)
         secretary = by_item.get(item.id)
+        outcome = outcomes.get(item.id, moderator.item_outcome(state, item.id))
+        validating = state.review_type == "validate_decision"
         items.append(
             {
                 "id": item.id,
                 "position": item.position,
                 "title": item.title,
                 "final_proposal": state.proposals.get(item.id, ""),
-                "outcome": outcomes.get(item.id, moderator.item_outcome(state, item.id)),
+                "outcome": outcome,
+                # Only when validating: the decision as it was taken, and whether it holds.
+                "verdict": moderator.decision_verdict(state, item.id, outcome) if validating else None,
+                "original_proposal": state.original_proposals.get(item.id, ""),
                 "agreement": secretary.agreement if secretary else "",
                 "what_would_change_minds": secretary.what_would_change_minds if secretary else [],
+                "fails_if_unchanged": secretary.fails_if_unchanged if secretary and validating else [],
                 "speaker_votes": moderator.tally(state, item.id, "speaker"),
                 "votes": [
                     {**v.model_dump(), "preferred": _preferred_alternatives(state, item.id, v.voter_id)}
@@ -82,14 +88,18 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
 
 
 def _preferred_alternatives(state: ReviewState, agenda_item_id: int, voter_id: str) -> list[int]:
-    """Amendments the voter presented or supported that stayed out of the final text.
+    """Amendments left out of the final text that the voter still backed at the end.
 
-    A vote is on the final text; this shows when the voter wanted another one.
+    A vote is on the final text; this shows when the voter wanted another one. Backing an
+    amendment that went in later, or objecting to this one, means they changed their mind.
     """
+    on_item = [a for a in state.amendments if a.agenda_item_id == agenda_item_id]
+    backed_winner = max(
+        (a.backed_since.get(voter_id, -1) for a in on_item if a.status == "incorporated"), default=-1
+    )
     return [
-        a.number for a in state.amendments
-        if a.agenda_item_id == agenda_item_id and a.status == "alternative"
-        and (a.proposer_id == voter_id or voter_id in a.supported_by)
+        a.number for a in on_item
+        if a.status == "alternative" and a.backed_since.get(voter_id, -1) > backed_winner
     ]
 
 
@@ -180,7 +190,7 @@ def render_markdown(
     out += _section("change_minds", [w for item in payload["items"] for w in item["what_would_change_minds"]])
     out += _section("assumptions", payload["secretary"]["assumptions_to_check"])
     names = payload["speakers"]
-    alternatives = [alternative_line(a, names) for item in payload["items"] for a in item["alternatives"]]
+    alternatives = [amendment_line(a, names) for item in payload["items"] for a in item["alternatives"]]
     out += _section("alternatives", alternatives)
     out += _evidence(payload)
     out += _context(state, payload)
@@ -227,11 +237,25 @@ def _heading(state: ReviewState, payload: dict, decision: str, number: int | Non
     return out
 
 
+def outcome_label(item: dict) -> str:
+    """An agreement on an amended text says so: it is not an agreement on the first one."""
+    if item["outcome"] == "agreement" and item.get("incorporated"):
+        return text("outcomes.agreement_amended")
+    return text("outcomes." + item["outcome"])
+
+
 def _result(payload: dict) -> list[str]:
     secretary = payload["secretary"]
     out = ["", f"## {text('minutes.result')}", "", secretary["summary"], ""]
     for item in payload["items"]:
-        out.append(f"- **{_item_heading(item)}**: {text('outcomes.' + item['outcome'])}")
+        line = f"- **{_item_heading(item)}**: "
+        if item.get("verdict"):
+            line += f"{text('verdicts.' + item['verdict'])} ({outcome_label(item)})"
+        else:
+            line += outcome_label(item)
+        out.append(line)
+    for item in payload["items"]:
+        out += _decision_as_taken(item)
     out += [
         "",
         text(
@@ -240,6 +264,20 @@ def _result(payload: dict) -> list[str]:
             reason=secretary["confidence_reason"],
         ),
     ]
+    return out
+
+
+def _decision_as_taken(item: dict) -> list[str]:
+    """When validating: the decision that was taken, what would fail with it and what was voted."""
+    if not item.get("verdict"):
+        return []
+    out = ["", f"### {text('minutes.decision_as_taken')} ({_item_heading(item)})", "",
+           f"> {item['original_proposal']}"]
+    if item.get("fails_if_unchanged"):
+        out += ["", f"**{text('minutes.fails_if_unchanged')}**", ""]
+        out += [f"- {line}" for line in item["fails_if_unchanged"]]
+    if item["final_proposal"] != item["original_proposal"]:
+        out += ["", text("minutes.voted_final_text", text=item["final_proposal"])]
     return out
 
 
@@ -260,20 +298,22 @@ def _idea(idea: dict) -> list[str]:
 
 
 def _agreements(payload: dict) -> list[str]:
+    names = payload["speakers"]
     out = ["", f"## {text('minutes.agreements')}"]
     for item in payload["items"]:
         out += [
             "",
             f"### {_item_heading(item)}",
             "",
-            text("minutes.outcome", outcome=text("outcomes." + item["outcome"])),
+            text("minutes.outcome", outcome=outcome_label(item)),
             "",
             _final_proposal(item),
         ]
         if item["agreement"]:
             out += ["", item["agreement"]]
         if item["incorporated"]:
-            out += ["", text("minutes.incorporated", count=len(item["incorporated"]))]
+            out += ["", text("minutes.incorporated"), ""]
+            out += [f"- {amendment_line(a, names)}" for a in item["incorporated"]]
     return out
 
 
@@ -378,8 +418,14 @@ def _context(state: ReviewState, payload: dict) -> list[str]:
     return out
 
 
-def alternative_line(amendment: dict, names: dict[str, str]) -> str:
-    """An amendment left out of the final text: who wanted it and who did not."""
+def _resolution(amendment: dict) -> str:
+    if amendment.get("status") == "incorporated":
+        return "incorporated"
+    return amendment.get("resolution") or "not_debated"
+
+
+def amendment_line(amendment: dict, names: dict[str, str]) -> str:
+    """An amendment, what it changed, whether it went in, who wanted it and who did not."""
     def who(ids: list[str]) -> str:
         return ", ".join(names.get(i, i) for i in ids)
 
@@ -389,7 +435,7 @@ def alternative_line(amendment: dict, names: dict[str, str]) -> str:
         name=names.get(amendment["proposer_id"], amendment["proposer_id"]),
         old=amendment["old_text"],
         new=amendment["new_text"],
-        why=text("amendment_resolution." + (amendment["resolution"] or "not_debated")),
+        why=text("amendment_resolution." + _resolution(amendment)),
     )
     if amendment.get("supported_by"):
         line += " " + text("minutes.supported_by", names=who(amendment["supported_by"]))

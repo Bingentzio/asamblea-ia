@@ -6,6 +6,13 @@ import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 
 const CONFIDENCE_COLOUR = { high: "support", medium: "qualify", low: "rebut" };
+const VERDICT_COLOUR = { holds: "support", holds_amended: "qualify", does_not_hold: "rebut", undecided: "qualify" };
+
+/** An agreement on an amended text says so: it is not an agreement on the first one. */
+export function outcomeLabel(item) {
+  if (item.outcome === "agreement" && item.incorporated?.length) return t("outcomes.agreement_amended");
+  return t(`outcomes.${item.outcome}`);
+}
 const VOTE_ORDER = ["for", "abstain", "against"];
 const BASIS_ORDER = ["code", "document", "person", "general_knowledge", "assumption"];
 
@@ -14,7 +21,7 @@ export function minutesSummary(view, minutes) {
   return [
     resultCard(view, minutes.payload),
     secretary.idea ? ideaBlock(secretary.idea) : null,
-    agreements(items),
+    agreements(view, items),
     tasks(view, secretary.tasks),
     ballot(view, items),
     disagreements(view, minutes.payload),
@@ -41,6 +48,7 @@ function resultCard(view, payload) {
     payload.is_demo ? h("p", { class: "small muted" }, t("minutes.demo_warning")) : null,
     h("h1", {}, headline),
     rest ? h("p", { class: "lead" }, rest) : null,
+    items.map(decisionAsTaken),
     finalProposals(items),
     h(
       "div",
@@ -56,13 +64,33 @@ function resultCard(view, payload) {
  * The text each item ends with, as the rules left it: the proposal plus the amendments
  * nobody objected to. Said plainly when none prospered.
  */
+/**
+ * When validating a decision: whether it holds as it was taken, the decision itself and
+ * what would fail if it stayed so. The vote is on the final text, which may differ.
+ */
+function decisionAsTaken(item) {
+  if (!item.verdict) return null;
+  return h(
+    "div",
+    { class: `verdict tone-${VERDICT_COLOUR[item.verdict] ?? "qualify"}` },
+    h("div", { class: "label" }, t("minutes.decision_as_taken"), " · ", t("minutes.item_heading", { position: item.position, title: item.title })),
+    h("strong", {}, t(`verdicts.${item.verdict}`)),
+    h("blockquote", {}, item.original_proposal),
+    item.fails_if_unchanged?.length
+      ? [h("div", { class: "label" }, t("minutes.fails_if_unchanged")), list(item.fails_if_unchanged)]
+      : null,
+  );
+}
+
 function finalProposals(items) {
   if (!items.length) return null;
   const several = items.length > 1;
+  // When a decision was amended, say plainly that the vote was on the new text.
+  const changed = items.some((item) => item.verdict && item.final_proposal !== item.original_proposal);
   return h(
     "div",
     { class: "final-proposal" },
-    h("div", { class: "label" }, t("ui.minutes.final_proposal")),
+    h("div", { class: "label" }, t(changed ? "ui.minutes.voted_text" : "ui.minutes.final_proposal")),
     items.map((item) =>
       h(
         "p",
@@ -88,7 +116,7 @@ function ideaBlock(idea) {
   );
 }
 
-function agreements(items) {
+function agreements(view, items) {
   return section("agreements",
     t("ui.minutes.agreements"),
     items.map((item) =>
@@ -99,9 +127,12 @@ function agreements(items) {
           "div",
           { class: "row-between" },
           h("span", { class: "muted small" }, t("minutes.item_heading", { position: item.position, title: item.title })),
-          h("span", { class: `badge outcome-${item.outcome}` }, t(`outcomes.${item.outcome}`)),
+          h("span", { class: `badge outcome-${item.outcome}` }, outcomeLabel(item)),
         ),
         h("p", {}, item.agreement || item.final_proposal),
+        item.incorporated.length
+          ? h("ol", { class: "alternatives" }, item.incorporated.map((a) => amendmentEntry(view, item, a)))
+          : null,
         item.what_would_change_minds.length
           ? h(
               "details",
@@ -237,7 +268,6 @@ function assumptions(lines) {
 function alternatives(view, items) {
   const left = items.flatMap((item) => item.alternatives.map((a) => ({ item, a })));
   if (!left.length) return null;
-  const names = (ids) => ids.map((id) => speakerOf(view, id).name).join(", ");
   return section("alternatives",
     t("minutes.alternatives"),
     h(
@@ -247,27 +277,29 @@ function alternatives(view, items) {
       h(
         "ol",
         { class: "alternatives" },
-        left.map(({ item, a }) =>
-          h(
-            "li",
-            {},
-            h(
-              "div",
-              { class: "small muted" },
-              t("ui.minutes.alternative_head", {
-                number: a.number ?? a.id,
-                item: item.position,
-                name: speakerOf(view, a.proposer_id).name,
-                why: t(`amendment_resolution.${a.resolution ?? "not_debated"}`),
-              }),
-            ),
-            h("p", {}, a.new_text),
-            a.supported_by?.length ? h("div", { class: "small" }, t("minutes.supported_by", { names: names(a.supported_by) })) : null,
-            a.objected_by?.length ? h("div", { class: "small" }, t("minutes.objected_by", { names: names(a.objected_by) })) : null,
-          ),
-        ),
+        left.map(({ item, a }) => amendmentEntry(view, item, a)),
       ),
     ),
+  );
+}
+
+/** One amendment: whose it is, what it said, what became of it and who backed it. */
+function amendmentEntry(view, item, a) {
+  const names = (ids) => ids.map((id) => speakerOf(view, id).name).join(", ");
+  const head = { number: a.number ?? a.id, item: item.position, name: speakerOf(view, a.proposer_id).name };
+  return h(
+    "li",
+    {},
+    h(
+      "div",
+      { class: "small muted" },
+      a.status === "incorporated"
+        ? t("ui.minutes.incorporated_head", head)
+        : t("ui.minutes.alternative_head", { ...head, why: t(`amendment_resolution.${a.resolution ?? "not_debated"}`) }),
+    ),
+    h("p", {}, a.new_text),
+    a.supported_by?.length ? h("div", { class: "small" }, t("minutes.supported_by", { names: names(a.supported_by) })) : null,
+    a.objected_by?.length ? h("div", { class: "small" }, t("minutes.objected_by", { names: names(a.objected_by) })) : null,
   );
 }
 

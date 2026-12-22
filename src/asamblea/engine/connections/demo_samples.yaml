@@ -70,6 +70,8 @@ minutes:
     - "[Demo] Una estimación de esfuerzo hecha por quien lo va a mantener."
   disagreement:
     - "[Demo] Hay quien considera que el riesgo no está bien acotado."
+  fails_if_unchanged:
+    - "[Demo] Con datos reales, el caso de error aparecería en la primera semana."
   task:
     - "[Demo] Preparar una prueba pequeña que confirme el supuesto principal."
     - "[Demo] Escribir cómo deshacer el cambio si sale mal."

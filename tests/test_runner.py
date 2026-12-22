@@ -297,3 +297,54 @@ def test_the_minutes_say_what_the_review_spent(db, convene):
     spending = json.loads(payload)["spending"]
     assert spending["calls"] == estimate_calls(3, 2) and spending["input_tokens"] > 0
     assert spending["models"] == []  # The demo is not a model.
+
+
+def test_each_speaker_counts_once_with_the_last_thing_they_said(db, convene, scripted):
+    # As in a real review: speaking order in round 1 is senior, security, qa.
+    amendment = {"old_text": "con espera", "new_text": "sin espera"}
+    provider = scripted({
+        ("statement", "senior-developer", 1): {"amendment": amendment},
+        ("statement", "security", 1): {"objects_to_amendments": [1]},
+        ("statement", "security", 2): {"objects_to_amendments": [1]},
+        ("statement", "qa", 1): {"supports_amendments": [1]},
+        ("statement", "qa", 2): {"objects_to_amendments": [1]},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    assert moderator.turn_order(state, 1) == ["senior-developer", "security", "qa"]
+    [record] = state.amendments
+    assert record.status == "alternative"
+    # Security objected twice but is named once; QA changed their mind.
+    assert record.objected_by == ["security", "qa"] and record.supported_by == []
+    # Only the proposer still backs it at the end.
+    payload = json.loads(db.execute("SELECT payload FROM minutes").fetchone()[0])
+    preferred = {v["voter_id"]: v["preferred"] for v in payload["items"][0]["votes"]}
+    assert preferred == {"senior-developer": [1], "security": [], "qa": []}
+
+
+def test_validating_says_whether_the_decision_holds_as_it_was_taken(db, convene, scripted):
+    decision = "Reintentar cinco veces con espera"
+    provider = scripted({
+        ("statement", "qa", 1): {
+            "amendment": {"old_text": "con espera", "new_text": "con espera exponencial"},
+        },
+        ("minutes", None, None): {"items": [
+            {"item": 1, "agreement": "Se acepta con espera exponencial.",
+             "fails_if_unchanged": ["Con espera fija, los reintentos saturan el servidor."]},
+        ]},
+    })
+    review_id = convene(
+        review_type="validate_decision",
+        agenda=[reviews.AgendaItemInput(title="Reintentos", description=decision)],
+    )
+    ReviewRunner(db, provider).run(review_id)
+    minutes_prompt = next(r.prompt for r in provider.requests if r.task == "minutes")
+    assert "does not hold as it was taken" in minutes_prompt
+    item = json.loads(db.execute("SELECT payload FROM minutes").fetchone()[0])["items"][0]
+    assert item["verdict"] == "holds_amended" and item["original_proposal"] == decision
+    markdown = db.execute("SELECT markdown FROM minutes").fetchone()[0]
+    assert "No se sostiene tal como se tomó; solo con cambios (Acuerdo sobre el texto enmendado)" in markdown
+    assert "Con espera fija, los reintentos saturan el servidor." in markdown
+    assert "no votaron la decisión original, sino el texto final" in markdown
+    # The amendment that went in is named, not only counted.
+    assert "Enmienda 1, de Amaia (QA): cambiar «con espera» por «con espera exponencial». " \
+        "Entró en el texto final." in markdown

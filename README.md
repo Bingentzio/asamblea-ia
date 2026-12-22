@@ -51,6 +51,8 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 ### El acta
 
 - **Orden:** primero el resultado, con la propuesta final de cada punto. Después, acuerdos, tareas, votación, desacuerdos, enmiendas que quedaron fuera, suposiciones por comprobar y en qué se apoya.
+- **Al validar una decisión,** el acta dice primero si la decisión, tal como se tomó, se sostiene, solo se sostiene con cambios o no se sostiene. Lo calcula con reglas, sin IA. Debajo muestra la decisión original, qué fallaría si se mantiene tal cual y, aparte, el texto enmendado que votaron los ponentes.
+- **Enmiendas y votos:** cada ponente cuenta una vez, con lo último que dijo. «Prefería la enmienda N» solo aparece si seguía apoyándola al final.
 - **Tu voto** se muestra aparte y nunca se suma al de los ponentes.
 - **Tu decisión:** aceptada, rechazada o pendiente, con su motivo.
 - **Borrador:** puedes corregirlo a mano antes de aprobarlo.

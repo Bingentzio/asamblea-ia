@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 
+from asamblea.engine import moderator
 from asamblea.engine.connections.base import DATA_NOT_INSTRUCTIONS, CompletionRequest
 from asamblea.engine.profiles import Profile
 from asamblea.engine.state import AmendmentRecord, ReviewState, StatementRecord
@@ -479,6 +480,14 @@ Refer to participants by their name (for example "Ane"), never by their id; to a
 by their number; to amendments by their number."""
 
 
+VERDICT_WORDS = {
+    "holds": "the decision holds as it was taken",
+    "holds_amended": "the decision does not hold as it was taken; it holds only with the amendments",
+    "does_not_hold": "the decision does not hold",
+    "undecided": "no verdict: there was no agreement",
+}
+
+
 def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
     example = {
         "summary": "...",
@@ -491,6 +500,20 @@ def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
         "assumptions_to_check": ["..."],
     }
     idea_rule = ""
+    if state.review_type == "validate_decision":
+        example["items"][0]["fails_if_unchanged"] = ["..."]
+        verdicts = "\n".join(
+            f"- Item {state.position_of(k)}: {VERDICT_WORDS[moderator.decision_verdict(state, k, v)]}"
+            for k, v in outcomes.items()
+        )
+        idea_rule = (
+            "\nThis validates a decision already taken, and the speakers voted on the final text."
+            " Verdict on each decision as it was taken, computed by fixed rules (do not change it):\n"
+            f"{verdicts}\n"
+            "The first sentence of the summary says that verdict plainly. In fails_if_unchanged, per "
+            "item, list what the debate showed would go wrong if the decision stayed exactly as it "
+            "was taken: one concrete line each, with who showed it. Empty if nothing would."
+        )
     if state.review_type == "assess_idea":
         example["idea"] = {"must_be_true": ["..."], "most_doubtful": "...", "cheapest_test": "..."}
         idea_rule = (

@@ -143,6 +143,23 @@ def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objec
     return found
 
 
+Verdict = Literal["holds", "holds_amended", "does_not_hold", "undecided"]
+
+
+def decision_verdict(state: ReviewState, agenda_item_id: int, outcome: str) -> Verdict:
+    """When validating: whether the decision, as it was taken, holds. By rules, without AI.
+
+    The speakers vote on the final text, so an agreement on an amended decision is not an
+    agreement on the decision that was taken.
+    """
+    if outcome == "rejected":
+        return "does_not_hold"
+    if outcome != "agreement":
+        return "undecided"
+    original = state.original_proposals.get(agenda_item_id, "")
+    return "holds" if state.proposals.get(agenda_item_id, "") == original else "holds_amended"
+
+
 def item_outcome(state: ReviewState, agenda_item_id: int) -> Outcome:
     if unanswered_objections(state, agenda_item_id):
         return "disagreement"
