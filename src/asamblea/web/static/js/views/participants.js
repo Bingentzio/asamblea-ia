@@ -157,7 +157,7 @@ export function showParticipants(main) {
       ),
       h(
         "div",
-        { class: "chips", role: "group", "aria-label": t("ui.participants.filter") },
+        { class: "chips compact-chips", role: "group", "aria-label": t("ui.participants.filter") },
         ["all", ...present].map((key) =>
           h(
             "button",
@@ -204,10 +204,14 @@ export function showParticipants(main) {
             if (matchMedia("(max-width: 900px)").matches) main.querySelector(".profile-panel")?.scrollIntoView();
           },
         },
-        avatar(p, { size: 72 }),
-        h("strong", {}, p.name),
-        h("span", { class: "small muted" }, p.title || t(`categories.${p.category}`)),
-        h("span", { class: "small muted" }, p.is_builtin ? t("ui.participants.builtin") : t("ui.participants.yours")),
+        avatar(p, { size: 44 }),
+        h(
+          "span",
+          { class: "catalogue-text" },
+          h("strong", {}, p.name, p.is_builtin ? null : h("span", { class: "yours-tag" }, t("ui.participants.yours"))),
+          h("span", { class: "small muted" }, p.title || t(`categories.${p.category}`)),
+          h("span", { class: "small model-tag" }, modelName(p.model)),
+        ),
       ),
     );
   }
@@ -224,21 +228,35 @@ export function showParticipants(main) {
   }
 
   function profileView(p) {
-    const field = (label, value) => (value ? h("div", { class: "profile-field" }, h("b", {}, label), value) : null);
+    const field = (label, value) => (value ? [h("dt", {}, label), h("dd", {}, value)] : null);
     const list = (label, items) =>
-      items.length ? h("div", { class: "profile-field" }, h("b", {}, label), h("ul", {}, items.map((i) => h("li", {}, i)))) : null;
+      items.length ? [h("dt", {}, label), h("dd", {}, h("ul", {}, items.map((i) => h("li", {}, i))))] : null;
+    const kind = [t(`categories.${p.category}`), ...p.tags.map(tagLabel)].join(" · ");
     return [
-      h("div", { class: "panel-face" }, avatar(p, { size: 92 }), h("div", {}, h("h2", {}, p.name), h("p", { class: "muted" }, p.title))),
-      h("p", { class: "small muted" }, p.is_builtin ? t("ui.participants.builtin_note") : t("ui.participants.yours_note")),
-      field(t("ui.participants.fields.role"), p.role),
-      field(t("ui.participants.fields.category"), t(`categories.${p.category}`)),
-      p.tags.length ? field(t("ui.participants.fields.tags"), p.tags.map(tagLabel).join(", ")) : null,
-      field(t("ui.participants.fields.concerns"), p.concerns),
-      list(t("ui.participants.fields.review_focus"), p.review_focus),
-      field(t("ui.participants.fields.experience"), p.experience),
-      field(t("ui.participants.fields.stubbornness"), t(`stubbornness.${p.stubbornness}`)),
-      list(t("ui.participants.fields.sources"), p.sources),
-      field(t("ui.participants.fields.model"), modelName(p.model)),
+      h(
+        "div",
+        { class: "panel-face" },
+        avatar(p, { size: 64 }),
+        h(
+          "div",
+          {},
+          h("h2", {}, p.name),
+          h("p", { class: "muted small" }, [p.title, p.is_builtin ? t("ui.participants.builtin") : t("ui.participants.yours")].filter(Boolean).join(" · ")),
+        ),
+      ),
+      modelChooser(p),
+      p.role ? h("p", { class: "panel-role" }, p.role) : null,
+      h(
+        "dl",
+        { class: "profile-fields" },
+        field(t("ui.participants.fields.kind"), kind),
+        field(t("ui.participants.fields.concerns"), p.concerns),
+        list(t("ui.participants.fields.review_focus"), p.review_focus),
+        field(t("ui.participants.fields.experience"), p.experience),
+        field(t("ui.participants.fields.stubbornness"), t(`stubbornness.${p.stubbornness}`)),
+        list(t("ui.participants.fields.sources"), p.sources),
+      ),
+      p.is_builtin ? h("p", { class: "small muted" }, t("ui.participants.builtin_note")) : null,
       h(
         "div",
         { class: "panel-actions" },
@@ -250,6 +268,27 @@ export function showParticipants(main) {
         p.is_builtin ? null : h("button", { type: "button", class: "link danger", onClick: () => remove(p) }, t("ui.participants.delete")),
       ),
     ];
+  }
+
+  /** The model is changed here at once; a built-in profile gets a copy that has it. */
+  function modelChooser(p) {
+    const choices = MODELS.includes(p.model) ? MODELS : [...MODELS, p.model];
+    return h(
+      "label",
+      { class: "panel-model" },
+      h("span", { class: "label" }, t("ui.participants.fields.model")),
+      h(
+        "select",
+        {
+          onChange: (event) => {
+            const model = event.target.value;
+            const notice = p.is_builtin ? t("ui.participants.model_copy") : t("ui.participants.model_saved");
+            act(() => api.put(`/api/profiles/${p.id}/model`, { model }), notice);
+          },
+        },
+        choices.map((m) => h("option", { value: m, selected: m === p.model }, modelName(m))),
+      ),
+    );
   }
 
   function input(key, label, { area = 0, hint = null, required = false } = {}) {

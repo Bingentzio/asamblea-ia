@@ -594,7 +594,11 @@ def test_profiles_are_duplicated_changed_written_freely_and_deleted(app_page, se
     panel = page.locator(".profile-panel")
     expect(panel).to_contain_text("Ficha de serie")
     panel.get_by_role("button", name="Duplicar para cambiarla").click()
-    expect(panel).to_contain_text("Copia tuya, editable")
+    expect(panel).to_contain_text("QA · Tuya")
+    # The model changes in the profile itself, without opening the form.
+    panel.get_by_label("Modelo de Claude").select_option("opus")
+    expect(panel).to_contain_text("Modelo cambiado.")
+    expect(page.locator(".catalogue-card.on")).to_contain_text("Opus")
     panel.get_by_role("button", name="Cambiar la ficha").click()
     panel.get_by_label("Rol corto").fill("QA prudente")
     panel.get_by_label("Modelo de Claude").select_option("haiku")

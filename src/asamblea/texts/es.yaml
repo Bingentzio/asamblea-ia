@@ -284,12 +284,15 @@ ui:
     duplicated: Copia creada. Ya puedes cambiarla.
     imported: Ficha importada.
     deleted: "Ficha de {name} borrada."
+    model_saved: Modelo cambiado.
+    model_copy: Modelo cambiado en una copia tuya, que sustituye a la de serie.
     fields:
       name: Nombre
       title: Rol corto
       title_hint: Una o dos palabras bajo el nombre, por ejemplo «QA» o «Seguridad».
       role: Qué es
       category: Categoría
+      kind: Categoría y etiquetas
       tags: Etiquetas
       tags_hint: Separadas por comas. Sirven para avisar si falta un punto de vista.
       concerns: Qué le preocupa
