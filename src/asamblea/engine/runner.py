@@ -40,6 +40,7 @@ from asamblea.engine.schemas import (
     MinutesDraft,
     ModelOutputError,
     ProposalDraft,
+    ProposalText,
     ReportItem,
     StatementAnswer,
     StatementItem,
@@ -47,7 +48,7 @@ from asamblea.engine.schemas import (
 )
 from asamblea.engine.state import ReviewState, load_review
 
-Item = TypeVar("Item", ReportItem, StatementItem)
+Answered = TypeVar("Answered", ReportItem, StatementItem, ProposalText)
 Event = dict
 EventHandler = Callable[[Event], None]
 
@@ -65,9 +66,14 @@ class ReviewRunner:
         conn: sqlite3.Connection,
         provider: Provider | None = None,
         on_event: EventHandler | None = None,
+        wrap_provider: Callable[[Provider], Provider] | None = None,
     ) -> None:
+        """provider: one to use instead of the review's connection (tests).
+        wrap_provider: changes the connection's provider once found, for example to
+        pace the demo so the debate can be followed on screen."""
         self.conn = conn
         self._provider = provider
+        self._wrap_provider = wrap_provider or (lambda provider: provider)
         self._on_event = on_event or (lambda event: None)
 
     # --- public --------------------------------------------------------------------
@@ -130,9 +136,8 @@ class ReviewRunner:
         else:
             _, result = self._call(state, prompts.proposal(state))
             answer = parse_answer(result.text, ProposalDraft)
-            known = _item_ids(state)
-            texts = {p.agenda_item_id: p.text for p in answer.items if p.agenda_item_id in known}
-            missing = _item_ids(state) - texts.keys()
+            texts = {item_id: p.text for item_id, p in _known_items(state, answer.items)}
+            missing = {i.position for i in state.items if i.id not in texts}
             if missing:
                 raise ModelOutputError(f"No proposal for items {sorted(missing)}")
             self._save_proposals(texts, source="secretary")
@@ -173,7 +178,8 @@ class ReviewRunner:
         if self._provider is None:
             if state.connection_id is None:
                 raise ConnectionNotAvailable("no connection")
-            self._provider = provider_for(get_connection(self.conn, state.connection_id))
+            found = provider_for(get_connection(self.conn, state.connection_id))
+            self._provider = self._wrap_provider(found)
         return self._provider
 
     def _call(
@@ -241,6 +247,7 @@ class ReviewRunner:
     def _insert_stance(
         self,
         statement_id: int,
+        agenda_item_id: int,
         item: ReportItem | StatementItem,
         target: str | None,
         risks: list[str],
@@ -253,7 +260,7 @@ class ReviewRunner:
             " risks, changed_position, convinced_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 statement_id,
-                item.agenda_item_id,
+                agenda_item_id,
                 item.stance,
                 target,
                 item.reason,
@@ -277,8 +284,8 @@ class ReviewRunner:
         with transaction(self.conn):
             # Reports are written blind, so their turn is simply the seat.
             statement_id = self._insert_statement(state, profile_id, 0, seat, call_id)
-            for item in items:
-                self._insert_stance(statement_id, item, None, item.risks)
+            for item_id, item in items:
+                self._insert_stance(statement_id, item_id, item, None, item.risks)
         self._check_citations(state.id)
         self._emit("statement_added", state.id, round=0, profile_id=profile_id)
 
@@ -293,29 +300,35 @@ class ReviewRunner:
     ) -> None:
         items = _known_items(state, answer.items)
         speaker_ids = {p.id for p in state.speakers}
-        pending = {a.id: a for a in state.amendments if a.status == "pending"}
+        # Models name amendments by their number in the review; only pending ones
+        # of someone else can be supported or objected to.
+        pending = {
+            a.number: a for a in state.amendments
+            if a.status == "pending" and a.proposer_id != profile_id
+        }
         is_final = round_number == state.final_round
         with transaction(self.conn):
             statement_id = self._insert_statement(state, profile_id, round_number, turn, call_id)
-            for item in items:
+            for item_id, item in items:
                 target = item.target if item.target in speaker_ids - {profile_id} else None
-                stance_id = self._insert_stance(statement_id, item, target, [])
+                stance_id = self._insert_stance(statement_id, item_id, item, target, [])
                 # Amendments of the last round are kept but not debated: they end
                 # up as alternatives in the minutes.
                 if item.amendment:
                     self.conn.execute(
                         "INSERT INTO amendment (stance_id, agenda_item_id, round, old_text,"
                         " new_text, reason) VALUES (?, ?, ?, ?, ?, ?)",
-                        (stance_id, item.agenda_item_id, round_number, item.amendment.old_text,
+                        (stance_id, item_id, round_number, item.amendment.old_text,
                          item.amendment.new_text, item.amendment.reason),
                     )
-                for amendment_id in item.objects_to_amendments:
-                    amendment = pending.get(amendment_id)
-                    if amendment and amendment.proposer_id != profile_id:
+                objected = {n for n in item.objects_to_amendments if n in pending}
+                # Objecting wins over supporting the same amendment.
+                supported = {n for n in item.supports_amendments if n in pending} - objected
+                for table, numbers in (("amendment_objection", objected), ("amendment_support", supported)):
+                    for number in sorted(numbers):
                         self.conn.execute(
-                            "INSERT OR IGNORE INTO amendment_objection (amendment_id, statement_id)"
-                            " VALUES (?, ?)",
-                            (amendment_id, statement_id),
+                            f"INSERT OR IGNORE INTO {table} (amendment_id, statement_id) VALUES (?, ?)",
+                            (pending[number].id, statement_id),
                         )
                 if is_final:
                     vote = item.vote.vote if item.vote else "abstain"
@@ -323,7 +336,7 @@ class ReviewRunner:
                     self.conn.execute(
                         "INSERT OR REPLACE INTO vote (agenda_item_id, voter_kind, voter_id, vote,"
                         " reason, created_at) VALUES (?, 'speaker', ?, ?, ?, ?)",
-                        (item.agenda_item_id, profile_id, vote, reason, utc_now()),
+                        (item_id, profile_id, vote, reason, utc_now()),
                     )
         self._check_citations(state.id)
         self._emit("statement_added", state.id, round=round_number, profile_id=profile_id)
@@ -405,13 +418,12 @@ class ReviewRunner:
         self._on_event({"type": kind, "review_id": review_id, **data})
 
 
-def _item_ids(state: ReviewState) -> set[int]:
-    return {item.id for item in state.items}
+def _known_items(state: ReviewState, items: list[Answered]) -> list[tuple[int, Answered]]:
+    """The answer's items about real agenda items, with the item's database id.
 
-
-def _known_items(state: ReviewState, items: list[Item]) -> list[Item]:
-    """Keep the answer's items about real agenda items; at least one is needed."""
-    known = [i for i in items if i.agenda_item_id in _item_ids(state)]
+    Models give the item's number on the agenda; at least one must exist.
+    """
+    known = [(agenda.id, i) for i in items if (agenda := state.item_at(i.item))]
     if not known:
         raise ModelOutputError("The answer is not about any agenda item")
     return known

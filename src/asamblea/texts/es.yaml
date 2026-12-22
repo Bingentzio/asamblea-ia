@@ -57,6 +57,9 @@ errors:
   unknown_pack: "No existe el paquete de fichas {packs}."
   review_running: La asamblea está en marcha. Espera a que termine el turno.
   review_wrong_moment: Ahora no se puede hacer eso.
+  approved_stays: Un acta aprobada no se borra. Puedes archivarla.
+  project_has_running_review: Hay una asamblea en marcha en este proyecto. Espera a que termine o levanta la sesión.
+  project_name_mismatch: El nombre no coincide. Escríbelo tal cual para borrar el proyecto.
   minutes_not_ready: El acta todavía no está lista.
   minutes_approved: El acta está aprobada y ya no se puede cambiar.
   convene:
@@ -75,12 +78,24 @@ errors:
   profile_not_found: No existe esa ficha.
   connection_not_found: No existe esa conexión.
   connection_not_available: Este tipo de conexión todavía no está disponible.
+  claude_code_missing: "No se encuentra el programa claude. Instala Claude Code y vuelve a probar."
+  connection:
+    name_missing: Ponle un nombre a la conexión.
+    name_taken: Ya hay una conexión con ese nombre.
+    demo_stays: La conexión demo no se quita. La usa el proyecto de ejemplo.
 
 review_types:
   validate_decision: Validar una decisión
   code_review: Revisar código
   propose_changes: Proponer cambios
   assess_idea: Valorar una idea
+
+# When to choose each kind of review: shown under the choice when convening.
+review_type_hints:
+  validate_decision: "Para una decisión que ya has tomado. Escribes la decisión en cada punto y los ponentes dicen si se sostiene, qué podría hacerla fallar y cómo la enmendarían."
+  code_review: "Para revisar el código de las carpetas del proyecto tal como está. Buscan fallos, riesgos y qué cambiarían, citando el código."
+  propose_changes: "Para buscar mejoras o actualizaciones de algo que ya existe. Proponen cambios y comparan lo que cuestan con lo que aportan."
+  assess_idea: "Para algo que aún no existe. No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo."
 
 stances:
   support: Apoya
@@ -127,8 +142,13 @@ amendment_resolution:
   text_not_found: El texto que cambiaba ya no está en la propuesta
   not_debated: No llegó a debatirse
 
+# How numbers are written.
+numbers:
+  decimal_separator: ","
+
 minutes:
   title: "Acta: {question}"
+  numbered_title: "Acta n.º {number}: {question}"
   status_draft: Borrador
   status_approved: Aprobada
   status_line: "Estado: {status} · Decisión: {decision} · Fecha: {date}"
@@ -144,11 +164,15 @@ minutes:
   review_type: "Tipo: {review_type}"
   speakers: "Ponentes: {names}"
   files: "Ficheros enviados: {count}"
+  files_on_request: "Ficheros: {count}. {on_request} no cabían enteros y los ponentes podían abrirlos si hacía falta."
+  spending: "Gasto: {calls} llamadas, {read} mil tokens leídos y {written} mil escritos, en {minutes} min"
+  spending_cost: "coste {cost}"
   commit: "Código en el commit {commit}"
   agreements: Acuerdos por punto
   item_heading: "Punto {position}. {title}"
   outcome: "Resultado: {outcome}"
   final_proposal: "Propuesta final: {text}"
+  final_proposal_unchanged: "Propuesta final, sin cambios (ninguna enmienda prosperó): {text}"
   incorporated: "Enmiendas incorporadas: {count}"
   tasks: Tareas
   task_owner: "responsable: {owner}"
@@ -164,7 +188,10 @@ minutes:
   change_minds: Qué haría cambiar de opinión
   assumptions: Suposiciones por comprobar
   alternatives: Alternativas (enmiendas no incorporadas)
-  alternative: "{name} propuso cambiar «{old}» por «{new}». {why}."
+  alternative: "Enmienda {number}, de {name}: cambiar «{old}» por «{new}». {why}."
+  supported_by: "La apoyaban: {names}."
+  objected_by: "Se opusieron: {names}."
+  preferred: "Prefería la enmienda {numbers}, que quedó fuera."
   evidence: Respaldo
   evidence_line: "{label}: {count}"
   citations_line: "Citas: {details}"
@@ -193,9 +220,17 @@ ui:
     skip: Ir al contenido
     invalid_data: "Revisa los datos: falta algo o no es válido."
     demo_note: "Conexión demo: respuestas de ejemplo, sin cuenta ni gasto."
+    # Language for dates and numbers shown in the page.
+    locale: es
+    kb: "{n} KB"
   menu:
+    theme: Aspecto
+    theme_auto: Auto
+    theme_light: Claro
+    theme_dark: Oscuro
     label: Principal
     workspace: "Espacio: {name}"
+    motto: La decisión es tuya
     project: Proyecto
     participants: Participantes
     libraries: Bibliotecas
@@ -203,27 +238,48 @@ ui:
     connections: Conexiones
     later: más adelante
     my_projects: Mis proyectos
+    archived: "Archivados ({count})"
     new_project: + Nuevo proyecto
   project:
     edit: Editar proyecto
     headline: ¿Qué llevas a la asamblea?
     question_label: Cuéntalo como a un compañero
-    question_placeholder: Por ejemplo, ¿está bien resuelto el envío de recordatorios? ¿Qué cambiarías?
+    question_placeholder_validate_decision: Por ejemplo, decidimos reintentar el envío tres veces y avisar al socio después. ¿Aguanta?
+    question_placeholder_code_review: Por ejemplo, ¿está bien resuelto el envío de recordatorios? ¿Qué cambiarías?
+    question_placeholder_propose_changes: Por ejemplo, ¿qué cambiarías en los recordatorios para que lleguen a más socios?
+    question_placeholder_assess_idea: Por ejemplo, ¿y si los socios pudieran reservar libros desde el móvil?
     agenda: Orden del día
     add_item: + Añadir punto
     remove_item: Quitar
     item_placeholder: Punto que se trata
     decision_placeholder: La decisión que quieres validar
+    decision_hint: "Escribe cada decisión como una afirmación, por ejemplo «El precio será 4,99 €». Es el texto que los ponentes enmiendan y votan."
+    decision_is_a_question: "Parece una pregunta. Escríbela como la decisión que has tomado, para que haya un texto que enmendar y votar."
     speakers: "Ponentes: debaten"
     change_speakers: Cambiar
     no_speakers: Todavía no has elegido ponentes.
     speakers_hint: "Recomendado: de {min} a {max}. Como mucho, {limit}."
     send_title: Se les va a enviar
-    send_explained: Los participantes leen estos ficheros de las carpetas del proyecto. Desmarca lo que no venga a cuento para esta pregunta.
-    budget: "{used} de unos {budget} que caben"
+    send_explained: Los participantes leen los ficheros que marques. Una carpeta marca o desmarca todo lo que tiene dentro.
+    too_big: "Las carpetas tienen {count} ficheros ({size}), más de los {budget} que caben. Marca las carpetas o los ficheros que vengan a cuento."
+    file_search: Buscar un fichero
+    files_count: "{selected} de {total} ficheros"
+    folder_count: "{selected}/{total}"
+    whole_folder: "Toda la carpeta {name}"
+    select_all: Todo
+    select_none: Nada
+    files_found: "{count} encontrados"
+    select_found: Marcarlos
+    unselect_found: Desmarcarlos
+    no_files_found: Ningún fichero tiene ese nombre.
+    more_found: "Y {count} más: afina la búsqueda."
+    budget: "Enteros: {used} de {budget}"
     read_only: Solo se leen. Tus ficheros no se tocan.
     no_folders: El proyecto no tiene carpetas. Añádelas en «Editar proyecto».
-    left_out: "No caben y no se envían: {files}"
+    left_out: "No caben y no se envían {count}: {files}. Desmarca alguno o sube el límite en las opciones avanzadas."
+    on_request: "No caben enteros {count}: {files}. Irán a la carpeta de trabajo de cada ponente, que los abrirá si los necesita."
+    budget_option: "Código enviado entero (KB)"
+    budget_hint: "Por defecto, {kb}. Más texto cuesta más y el modelo atiende peor a cada parte."
     options: Opciones
     options_summary: "Opciones: {rounds} rondas, {limit}"
     no_limit_summary: sin tope de llamadas
@@ -232,20 +288,119 @@ ui:
     pause: Parar entre rondas para que puedas pedir la palabra
     max_calls: Tope de llamadas
     max_calls_hint: Vacío para no poner tope.
+    max_calls_default_hint: "Vacío: se para en {count} llamadas, un poco más de lo previsto. Después puedes seguir."
     quick_mode: "Modo rápido: 3 ponentes y 1 ronda"
-    estimate: "Unas {calls} llamadas a la IA"
+    estimate: "Unas {calls} llamadas y unos {tokens} tokens"
+    thousands: "{count} mil"
+    connection: Conexión
+    account: "Cuenta: {who}"
+    account_checking: Comprobando la cuenta…
+    not_logged_in: Sin sesión iniciada. Mira en Conexiones cómo entrar.
+    account_failed: "No se pudo comprobar la cuenta: {message}"
     convene: Convocar la asamblea
     missing_viewpoints: "Nadie va a mirar: {labels}."
     add_someone: Convocar a alguien
+    no_projects: "No tienes ningún proyecto activo. Crea uno con «Nuevo proyecto», en el menú."
+    archived_banner: "Proyecto archivado: no sale en el menú. Todo se guarda."
+    archived_badge: Archivado
+    unarchive: Recuperar
     recent: Últimas asambleas
+    all_reviews: "Ver las {count}"
+    archived_reviews: Asambleas archivadas
+    show_archived: "Archivadas ({count})"
+    back_to_reviews: Volver a las asambleas
+    fewer_reviews: Ver solo las últimas
+    agenda_item_label: "Punto {n} del orden del día"
+    review_search: Buscar una asamblea
     no_reviews: Todavía no hay ninguna asamblea en este proyecto.
     write_question: Escribe qué llevas a la asamblea.
+  connections:
+    title: Conexiones
+    intro: "Con qué IA debaten los participantes. La demo no gasta nada. Claude Code usa tu suscripción, con la sesión que inicias tú en tu terminal."
+    kinds:
+      demo: Demo
+      claude_code: Claude Code
+      claude_api: API de Claude
+      openai_api: API de OpenAI
+    demo_explained: Respuestas de ejemplo, sin cuenta ni gasto. Sirve para ver cómo funciona.
+    model: Modelo
+    model_label: "Modelo:"
+    models:
+      default: El que elija Claude Code
+      sonnet: Sonnet
+      opus: Opus
+      haiku: Haiku
+    folder: Carpeta de la sesión
+    folder_label: "Carpeta de la sesión:"
+    folder_default: La sesión habitual de Claude Code
+    login: "Para iniciar sesión, escribe esto en tu terminal:"
+    login_note: La app nunca pide, lee ni guarda tus credenciales. Entras con el programa oficial.
+    copy: Copiar
+    copied: Copiado
+    test: Probar
+    testing: Probando…
+    test_ok: "Responde. Modelo: {model}."
+    account: "Cuenta: {who}"
+    plan: "plan {plan}"
+    not_logged_in: Sin sesión iniciada en esta carpeta.
+    checking: Comprobando la cuenta…
+    remove: Quitar
+    remove_confirm: "¿Quitar la conexión «{name}»? Las asambleas hechas con ella se conservan."
+    add_title: Añadir Claude Code
+    add_intro: "Necesitas Claude Code instalado. Si usas varias cuentas, da a cada una su carpeta."
+    name: Nombre
+    name_placeholder: Por ejemplo, Claude personal
+    folder_placeholder: "Por ejemplo, ~/.claude-personal"
+    folder_hint: Vacío para usar tu sesión habitual. Cada carpeta guarda una sesión distinta; la app solo guarda la ruta.
+    add: Añadir conexión
+    read_only: "Trabaja en solo lectura: lee una copia de los ficheros enviados, no puede ejecutar nada ni salir de esa carpeta, y tiene prohibido abrir ficheros con secretos."
+    cap: "Con suscripción no se paga por llamada: cada asamblea tiene un tope de llamadas y se para al llegar."
   picker:
     title: Elige quién debate
     all: Todas
     selected: "{count} elegidos"
     limit_reached: "Como mucho, {max} ponentes."
     done: Listo
+  map:
+    open: Mapa del debate
+    title: Mapa del debate
+    back_to_room: Ver la asamblea
+    proposal: La propuesta
+    item: Punto
+    all_items: Todos
+    round: Ronda
+    all_rounds: Todas
+    zoom_in: "+ Acercar"
+    zoom_out: "− Alejar"
+    fit: Encajar
+    how_to_move: Arrastra las caras para moverlas y el fondo para desplazar el mapa. La rueda del ratón acerca y aleja.
+    empty: "Todavía no hay nada que dibujar: el mapa empieza con la primera ronda. Los informes previos no salen porque se escriben a ciegas."
+    pick_title: Elige una flecha o una cara
+    pick_hint: Verás aquí lo que se dijo. Las flechas que se repiten son más gruesas y llevan un número.
+    selected_link: Flecha seleccionada
+    says: Lo que dice
+    hears: Lo que le dicen
+    nothing: Nada en lo que se ve ahora.
+    row: "{stance} · {name} ({n})"
+    link_label_one: "{from} {stance} a {to}, una vez. Pulsa para leerlo."
+    link_label_many: "{from} {stance} a {to}, {n} veces. Pulsa para leerlo."
+    node_label: "{name}: ver lo que dice y lo que le dicen"
+    verb_support: apoya
+    verb_qualify: matiza
+    verb_rebut: rebate
+    legend: Cómo leerlo
+    legend_support: "Apoya: línea continua"
+    legend_qualify: "Matiza: a rayas"
+    legend_rebut: "Rebate: a puntos"
+    legend_more: "Quien no responde a nadie en concreto habla de la propuesta, en el centro. Los informes previos no salen: se escriben a ciegas."
+    summary: "{people} respuestas entre ponentes y {proposal} sobre la propuesta."
+    disclaimer: El acuerdo es entre agentes que pueden compartir el mismo modelo. No mide quién tiene razón.
+  review_actions:
+    archive: Archivar
+    unarchive: Recuperar
+    archived: Archivada
+    delete: Borrar
+    delete_confirm: "¿Borrar esta asamblea? Se borran su debate y su borrador, y no se puede deshacer. Tus ficheros no se tocan."
   edit_project:
     title: Editar proyecto
     new_title: Nuevo proyecto
@@ -268,6 +423,13 @@ ui:
     packs_hint: Las fichas de software (desarrollo, seguridad, producto…) están siempre. Estas solo aparecen en los proyectos que las activan.
     pack_warehouse: "Almacén: responsable de almacén y operaria."
     pack_games: "Juegos: jugador del género, diseño de juego, aficionada al tema y desarrollo móvil."
+    archive_or_delete: Archivar o borrar el proyecto
+    archive_hint: "Archivado, sale del menú pero se guarda todo y puedes recuperarlo cuando quieras."
+    archive: Archivar el proyecto
+    unarchive: Recuperar el proyecto
+    delete_hint: "Borrar el proyecto borra también todas sus asambleas y actas, incluidas las aprobadas, y no se puede deshacer. Tus ficheros no se tocan."
+    delete_type: "Para borrarlo, escribe su nombre: {name}"
+    delete: Borrar el proyecto
   person:
     concerns: "Le preocupa:"
     reviews: "Revisa:"
@@ -283,6 +445,8 @@ ui:
     item_number: "Punto {n}"
     proposal: Propuesta sobre la mesa
     no_proposal: La secretaria la redactará después de los informes previos.
+    proposal_whole: Leer la propuesta entera
+    proposal_less: Leer menos
     legend_incorporated: enmienda incorporada
     legend_old: texto que se quiere cambiar
     legend_new: enmienda pendiente
@@ -336,8 +500,10 @@ ui:
     see_minutes: Ver el acta
     live: En directo
     calls: "{made} de unas {estimated} llamadas"
+    tokens: "{read} mil tokens leídos"
   minutes:
     title: Acta
+    numbered: "Acta n.º {number}"
     back_to_room: Ver la asamblea
     download: Descargar acta
     download_log: Registro completo (JSONL)
@@ -352,10 +518,18 @@ ui:
     approved: Acta aprobada. Ya no se puede cambiar.
     edit: Corregir el borrador
     edited_note: "Has corregido el acta a mano: este texto es la versión válida y ya no se regenera."
+    final_proposal: Propuesta final
+    amended: "(enmendada)"
+    unchanged: "(sin cambios: ninguna enmienda prosperó)"
+    preferred: "prefería la {numbers}"
+    alternatives_count: "Ver las {count} enmiendas, con quién las apoyaba y quién se opuso"
+    alternative_head: "Enmienda {number} · punto {item} · de {name} · {why}"
+    spending_title: Gasto
+    spending: "{calls} llamadas · {read} mil tokens leídos · {written} mil escritos · {minutes} min"
     full_minutes: El acta completa
     confidence: "Confianza {level}"
     agreements: Acuerdos
-    would_change: "Cambiaría si: {text}"
+    would_change: "Qué les haría cambiar de opinión ({count})"
     vote: Voto
     ballot_note: Es consultiva. La decisión es tuya.
     group_speakers: Ponentes

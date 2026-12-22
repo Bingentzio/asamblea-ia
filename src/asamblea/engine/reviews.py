@@ -17,11 +17,22 @@ from typing import Literal, get_args
 import yaml
 from pydantic import BaseModel, Field
 
-from asamblea.engine.connections import get_connection
-from asamblea.engine.context import ContextSelection, SourceFile, fit_to_budget, git_commit, scan_folders
+from asamblea.engine.connections import get_connection, reads_files
+from asamblea.engine.context import (
+    MAX_CONTEXT_BUDGET,
+    MAX_CONTEXT_CHARS,
+    MAX_ON_REQUEST_CHARS,
+    MIN_CONTEXT_BUDGET,
+    ContextSelection,
+    SourceFile,
+    fit_to_budget,
+    git_commit,
+    scan_folders,
+)
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.minutes import refresh_markdown
 from asamblea.engine.profiles import Profile, ProfileNotFound, get_profile
+from asamblea.engine.prompts import FRAGMENTS_BUDGET
 from asamblea.engine.workspaces import get_project
 
 ReviewType = Literal["validate_decision", "code_review", "propose_changes", "assess_idea"]
@@ -68,8 +79,10 @@ class ConveneRequest(BaseModel):
     rounds: int = DEFAULT_ROUNDS
     pause_between_rounds: bool = True
     max_calls: int | None = None
-    # Files the person unticked before launching.
-    excluded_paths: list[str] = []
+    # Files the person ticked before launching; None sends every file (as many as fit).
+    included_paths: list[str] | None = None
+    # Characters sent whole in each initial report (an advanced option).
+    context_budget: int = Field(MAX_CONTEXT_CHARS, ge=MIN_CONTEXT_BUDGET, le=MAX_CONTEXT_BUDGET)
     language: str = "es"
 
 
@@ -85,11 +98,23 @@ def context_files(conn: sqlite3.Connection, project_id: int) -> list[SourceFile]
 
 
 def context_preview(
-    conn: sqlite3.Connection, project_id: int, excluded_paths: Iterable[str] = ()
+    conn: sqlite3.Connection,
+    project_id: int,
+    included_paths: Iterable[str] | None = None,
+    budget: int = MAX_CONTEXT_CHARS,
+    can_open_files: bool = False,
 ) -> ContextSelection:
-    """What will be sent and what does not fit, once the unticked files are removed."""
-    excluded = set(excluded_paths)
-    return fit_to_budget([f for f in context_files(conn, project_id) if f.path not in excluded])
+    """What will be sent and what does not fit, of the files ticked (all, with None).
+
+    Only the ticked paths travel: in a large repository the person may tick a few
+    out of thousands. If the connection can open files, what does not fit whole
+    is kept for speakers to open instead of being left out.
+    """
+    files = context_files(conn, project_id)
+    if included_paths is not None:
+        wanted = set(included_paths)
+        files = [f for f in files if f.path in wanted]
+    return fit_to_budget(files, budget, MAX_ON_REQUEST_CHARS if can_open_files else 0)
 
 
 def needs_proposal_call(review_type: str) -> bool:
@@ -103,6 +128,46 @@ def estimate_calls(speakers: int, rounds: int, review_type: str = "code_review")
     With 5 speakers and 2 rounds: 5 + 1 + 10 + 1 = 17.
     """
     return speakers + int(needs_proposal_call(review_type)) + speakers * rounds + 1
+
+
+# Rough sizes, in tokens, to estimate a review before convening it. Measured on
+# a real review with Claude Code (December 2026); they are an order of size.
+CHARS_PER_TOKEN = 4
+_INSTRUCTIONS = 1_200   # system prompt, convocation, role and what is asked
+_STATEMENT = 400        # one statement, as the others read it in the debate
+_ANSWER = 3_500         # what the model writes in each call, its reasoning included
+_FRAGMENTS = FRAGMENTS_BUDGET // CHARS_PER_TOKEN  # most cited fragments a round sends
+# What a connection adds to every call by itself (Claude Code: its tools and rules).
+PROVIDER_OVERHEAD = {"claude_code": 3_500}
+# Calls allowed above the estimate before a review stops by itself. An answer
+# that cannot be used still counts as a call.
+CALL_CAP_MARGIN = 3
+
+
+def estimate_tokens(
+    speakers: int, rounds: int, review_type: str, context_chars: int, connection_kind: str = "demo"
+) -> int:
+    """Approximate tokens of a whole review, read and written.
+
+    The code goes whole in each initial report; each round sends the debate so
+    far and at most ``_FRAGMENTS`` of cited fragments.
+    """
+    code = context_chars // CHARS_PER_TOKEN
+    total = speakers * (_INSTRUCTIONS + code)
+    if needs_proposal_call(review_type):
+        total += _INSTRUCTIONS + speakers * _STATEMENT
+    for spoken in range(speakers, speakers * (rounds + 1)):
+        total += _INSTRUCTIONS + min(code, _FRAGMENTS) + spoken * _STATEMENT
+    total += _INSTRUCTIONS + speakers * (rounds + 1) * _STATEMENT
+    per_call = _ANSWER + PROVIDER_OVERHEAD.get(connection_kind, 0)
+    return total + estimate_calls(speakers, rounds, review_type) * per_call
+
+
+def default_call_cap(connection_kind: str, estimated_calls: int) -> int | None:
+    """Without a cap of their own, real connections stop a little above the estimate."""
+    if connection_kind == "demo":
+        return None
+    return estimated_calls + CALL_CAP_MARGIN
 
 
 @cache
@@ -158,12 +223,18 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
         raise ConveneError("profile_missing", str(error)) from None
     try:
         # Only what is sent is stored: prompts and citation checks use exactly this.
-        context = context_preview(conn, project.id, request.excluded_paths)
+        context = context_preview(
+            conn, project.id, request.included_paths, request.context_budget, reads_files(connection.kind)
+        )
     except NotADirectoryError as error:
         raise ConveneError("folder_missing", str(error)) from None
     commits = {
         folder: commit for folder in project.folders if (commit := git_commit(Path(folder)))
     }
+    max_calls = request.max_calls or default_call_cap(
+        connection.kind,
+        estimate_calls(len(speakers), request.rounds, request.review_type),
+    )
     now = utc_now()
     with transaction(conn):
         review_id = conn.execute(
@@ -178,13 +249,18 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
                 request.language,
                 request.rounds,
                 int(request.pause_between_rounds),
-                request.max_calls,
+                max_calls,
                 json.dumps(commits),
                 json.dumps(context.left_out),
                 now,
                 now,
             ),
         ).lastrowid
+        # The project remembers the connection it last convened with.
+        conn.execute(
+            "UPDATE project SET default_connection_id = ? WHERE id = ?",
+            (request.connection_id, project.id),
+        )
         conn.executemany(
             "INSERT INTO agenda_item (review_id, position, title, description) VALUES (?, ?, ?, ?)",
             [(review_id, n, i.title, i.description) for n, i in enumerate(request.agenda, start=1)],
@@ -195,8 +271,10 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
             [(review_id, p.id, n, p.model_dump_json()) for n, p in enumerate(speakers, start=1)],
         )
         conn.executemany(
-            "INSERT INTO review_file (review_id, path, content, sha256) VALUES (?, ?, ?, ?)",
-            [(review_id, f.path, f.content, f.sha256) for f in context.included],
+            "INSERT INTO review_file (review_id, path, content, sha256, sent_whole)"
+            " VALUES (?, ?, ?, ?, ?)",
+            [(review_id, f.path, f.content, f.sha256, 1) for f in context.included]
+            + [(review_id, f.path, f.content, f.sha256, 0) for f in context.on_request],
         )
     return review_id
 
@@ -265,15 +343,15 @@ def cast_person_vote(
     reason: str = "",
 ) -> None:
     """The person's own vote. It is shown apart and never added to the others."""
-    row = _status(conn, review_id)
-    if row["status"] == "approved":
-        raise ReviewStateError("The minutes are approved")
     owner = conn.execute(
         "SELECT review_id FROM agenda_item WHERE id = ?", (agenda_item_id,)
     ).fetchone()
     if owner is None or owner["review_id"] != review_id:
         raise LookupError(agenda_item_id)
     with transaction(conn):
+        # Checked inside the transaction, so an approval at the same moment cannot slip in.
+        if _status(conn, review_id)["status"] == "approved":
+            raise ReviewStateError("The minutes are approved")
         conn.execute(
             "INSERT INTO vote (agenda_item_id, voter_kind, voter_id, vote, reason, created_at)"
             " VALUES (?, 'person', 'person', ?, ?, ?)"
@@ -281,7 +359,7 @@ def cast_person_vote(
             " DO UPDATE SET vote = excluded.vote, reason = excluded.reason",
             (agenda_item_id, vote, reason, utc_now()),
         )
-    refresh_markdown(conn, review_id)
+        refresh_markdown(conn, review_id)
 
 
 def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | None) -> None:
@@ -328,14 +406,44 @@ class ReviewSummary(BaseModel):
     status: str
     decision: str | None
     created_at: str
+    archived: bool = False
 
 
 def list_reviews(conn: sqlite3.Connection, project_id: int) -> list[ReviewSummary]:
-    """The project's reviews, newest first, with the decision of their minutes."""
+    """The project's reviews, newest first, with the decision of their minutes.
+
+    Archived ones are included and say so; the interface lists them apart.
+    """
     rows = conn.execute(
-        "SELECT r.id, r.question, r.review_type, r.status, r.created_at, m.decision"
+        "SELECT r.id, r.question, r.review_type, r.status, r.created_at, m.decision,"
+        " r.archived_at IS NOT NULL AS archived"
         " FROM review r LEFT JOIN minutes m ON m.review_id = r.id"
         " WHERE r.project_id = ? ORDER BY r.id DESC",
         (project_id,),
     )
     return [ReviewSummary(**dict(row)) for row in rows]
+
+
+# --- archiving and deleting -------------------------------------------------------------------
+
+
+def archive_review(conn: sqlite3.Connection, review_id: int, archived: bool = True) -> None:
+    """Hide the review from the project's list, or bring it back. Nothing is deleted."""
+    _status(conn, review_id)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE review SET archived_at = ? WHERE id = ?",
+            (utc_now() if archived else None, review_id),
+        )
+
+
+def delete_review(conn: sqlite3.Connection, review_id: int) -> None:
+    """Delete a review whose minutes are not approved: a test, a stopped one, a draft.
+
+    Approved minutes belong to the minutes book and are never deleted one by
+    one (only with their whole project). Who calls this checks it is not running.
+    """
+    with transaction(conn):
+        if _status(conn, review_id)["status"] == "approved":
+            raise ReviewStateError("Approved minutes are never deleted; archive them instead")
+        conn.execute("DELETE FROM review WHERE id = ?", (review_id,))

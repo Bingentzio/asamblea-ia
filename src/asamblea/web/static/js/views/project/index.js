@@ -1,17 +1,18 @@
 // Project screen. One main action: "¿Qué llevas a la asamblea?" (convene).
 //
 // The form lives in `form`. Each change asks the server for a new estimate
-// (calls, missing viewpoints) and, if files were ticked or unticked, for what
-// will be sent. Then the screen is drawn again.
+// (calls, tokens, missing viewpoints); then the screen is drawn again. The files
+// are listed once, and the page keeps which ones are ticked.
 import { api } from "../../api.js";
 import { h } from "../../dom.js";
-import { reloadProjects } from "../../main.js";
+import { app, reloadProjects } from "../../app.js";
 import { createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { openPicker } from "../picker.js";
-import { openProjectDialog } from "../project-dialog.js";
+import { openNewProject, openProjectDialog, setProjectArchived } from "../project-dialog.js";
 import { conveneForm } from "./convene-form.js";
-import { contextBlock, recentReviews } from "./side.js";
+import { buildTree, filesBlock, firstChoice, fitting, keptChoice } from "./files.js";
+import { recentReviews } from "./side.js";
 
 // Sensible first choice of speakers per review type; the person changes it at will.
 const DEFAULT_SPEAKERS = {
@@ -27,12 +28,25 @@ export function showProject(main, projectId) {
     project: null,
     profiles: [],
     reviews: [],
-    context: { included: [], left_out: [] }, // What would be sent now.
+    connections: [],
+    account: null, // Who is signed in on the chosen connection: { loading | data | error }.
+    files: [], // Every file that could be sent: { path, size }.
+    tree: buildTree([]),
+    defaultBudget: 0, // Characters sent whole unless the person chooses otherwise.
+    budgetBounds: { min: 0, max: 0 }, // What the person may choose between.
+    filesError: null,
+    filesLoaded: false, // After the first load, reloading keeps what the person ticked.
+    folderOpen: new Map(), // Folders the person opened or closed.
+    fileQuery: "",
+    filesScroll: 0,
     preview: null, // Estimated calls and missing viewpoints.
+    previewAsked: 0, // Quick changes send several estimates; only the latest answer counts.
     error: null,
     sending: false,
     optionsOpen: false,
     speakersTouched: false, // Once the person picks speakers, the defaults no longer apply.
+    reviewList: "latest", // Which reviews the side lists: latest, all or archived.
+    reviewQuery: "", // The filter typed over the full list.
   };
   const form = {
     review_type: "code_review",
@@ -42,7 +56,9 @@ export function showProject(main, projectId) {
     rounds: 2,
     pause_between_rounds: true,
     max_calls: "",
-    excluded: new Set(), // Files the person unticked.
+    connection_id: null,
+    selected: new Set(), // Paths of the files ticked.
+    budget: 0, // Characters sent whole in each initial report (advanced option).
   };
 
   // What the pieces of the screen may read and do.
@@ -53,9 +69,16 @@ export function showProject(main, projectId) {
     changed,
     convene,
     choosePeople,
+    /** Speakers can open files (Claude Code): what does not fit whole is not left out. */
+    readsFiles: () => Boolean(chosenConnection()?.reads_files),
     setReviewType(type) {
       form.review_type = type;
       if (!state.speakersTouched) pickDefaultSpeakers();
+      changed();
+    },
+    setConnection(id) {
+      form.connection_id = id;
+      loadAccount();
       changed();
     },
     chooseSpeakers(ids) {
@@ -72,14 +95,19 @@ export function showProject(main, projectId) {
 
   async function load() {
     try {
-      const [project, profiles, reviews] = await Promise.all([
+      const [project, profiles, reviews, connections] = await Promise.all([
         api.get(`/api/projects/${projectId}`),
         api.get(`/api/profiles?project_id=${projectId}`),
         api.get(`/api/projects/${projectId}/reviews`),
+        api.get(`/api/workspaces/${app.workspace.id}/connections`),
       ]);
-      Object.assign(state, { project, profiles, reviews, error: null });
+      Object.assign(state, { project, profiles, reviews, connections, error: null });
+      if (!connections.some((c) => c.id === form.connection_id)) {
+        form.connection_id = project.default_connection_id ?? connections[0]?.id ?? null;
+      }
+      loadAccount();
       if (!state.speakersTouched) pickDefaultSpeakers();
-      await refreshContext();
+      await loadFiles();
       await refreshPreview();
     } catch (error) {
       state.error = error;
@@ -92,30 +120,63 @@ export function showProject(main, projectId) {
     form.speaker_ids = DEFAULT_SPEAKERS[form.review_type].filter((id) => available.has(id));
   }
 
-  async function refreshContext() {
-    const query = new URLSearchParams([...form.excluded].map((path) => ["excluded", path]));
+  async function loadFiles() {
     try {
-      state.context = await api.get(`/api/projects/${projectId}/context?${query}`);
+      const { files, budget, min_budget, max_budget } = await api.get(`/api/projects/${projectId}/files`);
+      const firstTime = !state.filesLoaded;
+      const filesBefore = state.files;
+      Object.assign(state, { files, defaultBudget: budget, tree: buildTree(files), filesError: null, filesLoaded: true });
+      state.budgetBounds = { min: min_budget, max: max_budget };
+      if (!form.budget) form.budget = budget;
+      // The first time, a sensible choice; after editing the project, the person's ticks stay.
+      form.selected = firstTime
+        ? firstChoice(files, form.budget)
+        : keptChoice(filesBefore, files, form.selected, form.budget);
     } catch (error) {
-      state.context = { included: [], left_out: [], error };
+      Object.assign(state, { files: [], tree: buildTree([]), filesError: error });
     }
   }
 
   async function refreshPreview() {
-    state.preview = await api.post("/api/reviews/preview", {
+    const asked = ++state.previewAsked;
+    const preview = await api.post("/api/reviews/preview", {
       review_type: form.review_type,
       speaker_ids: form.speaker_ids,
       rounds: form.rounds,
+      context_chars: fitting(state.files, form.selected, form.budget).used,
+      connection_id: form.connection_id,
     });
+    if (asked === state.previewAsked) state.preview = preview;
+  }
+
+  /** Before launching, who is signed in on the chosen connection (Claude Code only). */
+  async function loadAccount() {
+    const connection = chosenConnection();
+    state.account = null;
+    if (connection?.kind !== "claude_code") return;
+    const id = connection.id;
+    state.account = { loading: true };
+    try {
+      const data = await api.get(`/api/connections/${id}/account`);
+      if (form.connection_id === id) state.account = { data };
+    } catch (error) {
+      if (form.connection_id === id) state.account = { error };
+    }
+    render();
+  }
+
+  function chosenConnection() {
+    return state.connections.find((c) => c.id === form.connection_id) ?? null;
   }
 
   /** After any change to the form. A failed estimate shows as one error, not one per change. */
-  async function changed({ context = false } = {}) {
+  async function changed() {
+    const asked = state.previewAsked + 1;
     try {
-      if (context) await refreshContext();
       await refreshPreview();
       state.error = null;
     } catch (error) {
+      if (asked !== state.previewAsked) return; // A newer estimate is on its way.
       state.error = error;
     }
     render();
@@ -156,11 +217,13 @@ export function showProject(main, projectId) {
       review_type: form.review_type,
       agenda,
       speaker_ids: form.speaker_ids,
-      connection_id: state.project.default_connection_id,
+      connection_id: form.connection_id,
       rounds: form.rounds,
       pause_between_rounds: form.pause_between_rounds,
       max_calls: maxCalls > 0 ? maxCalls : null,
-      excluded_paths: [...form.excluded],
+      context_budget: form.budget,
+      // In the order they are listed, which is the order they are sent in.
+      included_paths: state.files.filter((f) => form.selected.has(f.path)).map((f) => f.path),
     };
   }
 
@@ -173,6 +236,17 @@ export function showProject(main, projectId) {
       highlightTags,
       onDone: ctx.chooseSpeakers,
     });
+  }
+
+  async function unarchive() {
+    try {
+      await setProjectArchived(projectId, false);
+      await reloadProjects();
+      await load();
+    } catch (error) {
+      state.error = error;
+      render();
+    }
   }
 
   function editProject() {
@@ -193,16 +267,65 @@ export function showProject(main, projectId) {
     screen.draw(
       h(
         "header",
-        { class: "page-header" },
-        h("div", {}, h("div", { class: "strong" }, project.name), h("div", { class: "muted" }, project.context)),
-        h("button", { type: "button", class: "secondary", onClick: editProject }, t("ui.project.edit")),
+        { class: "page-header project-header" },
+        h(
+          "div",
+          { class: "grow" },
+          h("h1", {}, project.name, project.archived ? h("span", { class: "badge archived" }, t("ui.project.archived_badge")) : null),
+          project.context ? h("p", { class: "muted project-context", title: project.context }, project.context) : null,
+        ),
+        h(
+          "div",
+          { class: "actions" },
+          projectSwitcher(project),
+          h("button", { type: "button", class: "secondary", onClick: editProject }, t("ui.project.edit")),
+        ),
       ),
+      project.archived
+        ? h(
+            "p",
+            { class: "notice" },
+            h("span", {}, t("ui.project.archived_banner")),
+            h("button", { type: "button", class: "link", onClick: unarchive }, t("ui.project.unarchive")),
+          )
+        : null,
       h(
         "div",
         { class: "columns" },
         conveneForm(ctx),
-        h("aside", { class: "side" }, contextBlock(ctx), recentReviews(state.reviews)),
+        h("aside", { class: "side" }, filesBlock(ctx), recentReviews(ctx)),
       ),
     );
+    keepFilesPlace();
   }
+
+  /** A redraw replaces the file list: keep its scroll. (The focus is kept by screen.js.) */
+  function keepFilesPlace() {
+    const box = main.querySelector(".tree-box");
+    if (box) box.scrollTop = state.filesScroll;
+  }
+}
+
+/**
+ * On narrow screens the menu has no room for the projects: this list takes its
+ * place, with a way to create one. Hidden on wide screens.
+ */
+function projectSwitcher(current) {
+  const NEW = "new";
+  const shown = app.projects.filter((p) => !p.archived || p.id === current.id);
+  return h(
+    "select",
+    {
+      class: "narrow-only project-switcher",
+      "aria-label": t("ui.menu.my_projects"),
+      onChange: (event) => {
+        if (event.target.value === NEW) {
+          event.target.value = String(current.id);
+          openNewProject();
+        } else location.hash = `#/proyecto/${event.target.value}`;
+      },
+    },
+    shown.map((p) => h("option", { value: p.id, selected: p.id === current.id }, p.name)),
+    h("option", { value: NEW }, t("ui.menu.new_project")),
+  );
 }

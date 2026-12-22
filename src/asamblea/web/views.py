@@ -11,8 +11,9 @@ from typing import Literal
 from pydantic import BaseModel
 
 from asamblea.engine import moderator
-from asamblea.engine.connections import get_connection
+from asamblea.engine.connections import kind_of
 from asamblea.engine.reviews import estimate_calls
+from asamblea.engine.spending import Spending, review_spending
 from asamblea.engine.state import (
     AgendaItem,
     AmendmentRecord,
@@ -56,6 +57,8 @@ class ReviewView(BaseModel):
     connection_kind: str | None
     status: str
     stop_reason: str | None
+    # Hidden from the project's list; nothing deleted.
+    archived: bool
     adjourned: bool
     is_running: bool
     phase: Phase
@@ -73,7 +76,10 @@ class ReviewView(BaseModel):
     votes: list[VoteRecord]
     notes: list[PersonNote]
     files: list[str]
+    # Of ``files``, those speakers could open but that did not go whole.
+    files_on_request: list[str]
     context_left_out: list[str]
+    spending: Spending | None = None
 
 
 def phase_of(state: ReviewState) -> tuple[Phase, int | None]:
@@ -94,13 +100,10 @@ def phase_of(state: ReviewState) -> tuple[Phase, int | None]:
 def load_view(conn: sqlite3.Connection, review_id: int, is_running: bool) -> ReviewView:
     """Everything the page draws for a review. Raises LookupError if it does not exist."""
     state = load_review(conn, review_id)
-    kind = None
-    if state.connection_id is not None:
-        try:
-            kind = get_connection(conn, state.connection_id).kind
-        except LookupError:
-            pass  # Removed connection: the page just does not mark it as demo.
-    return review_view(state, is_running, kind)
+    # A removed connection gives None: the page just does not mark it as demo.
+    view = review_view(state, is_running, kind_of(conn, state.connection_id))
+    view.spending = review_spending(conn, review_id)
+    return view
 
 
 def review_view(state: ReviewState, is_running: bool, connection_kind: str | None = None) -> ReviewView:
@@ -128,6 +131,7 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         connection_kind=connection_kind,
         status=state.status,
         stop_reason=state.stop_reason,
+        archived=state.archived,
         adjourned=state.adjourned,
         is_running=is_running,
         phase=phase,
@@ -147,5 +151,6 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         votes=state.votes,
         notes=state.notes,
         files=list(state.files),
+        files_on_request=state.files_on_request,
         context_left_out=state.context_left_out,
     )

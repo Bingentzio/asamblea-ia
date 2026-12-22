@@ -32,6 +32,9 @@ function liveNotice(view) {
       t("ui.room.live"),
       " · ",
       t("ui.room.calls", { made: view.calls_made, estimated: view.estimated_calls }),
+      view.spending?.input_tokens
+        ? [" · ", t("ui.room.tokens", { read: Math.round(view.spending.input_tokens / 1000) })]
+        : null,
     ),
   );
 }

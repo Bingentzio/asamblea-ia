@@ -1,79 +1,95 @@
-// The side column of the project: what will be sent, and the latest reviews.
-import { errorBox } from "../../components.js";
+// The side column of the project: the latest reviews. What is sent is in files.js.
+//
+// However many reviews a project has, the column keeps its size: the latest few,
+// one line each, and the rest one click away in a box with its own scroll and a
+// filter.
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 
 const STATUS_COLOUR = { approved: "support", minutes_draft: "qualify", interrupted: "rebut" };
 const DECISION_COLOUR = { accepted: "support", pending: "qualify", rejected: "rebut" };
 const MINUTES_READY = ["minutes_draft", "approved"];
+// Reviews shown before "see all".
+const LATEST = 5;
+// With more than this many, the full list gets a filter.
+const FILTER_FROM = 8;
 
 /**
- * What the participants will read: the files of the project's folders. Each has a
- * box to leave it out of this review only; the files themselves are never touched.
+ * ctx: { state, redraw }. state.reviewList is what is listed: "latest", "all" or
+ * "archived"; state.reviewQuery, the filter typed over a full list.
  */
-export function contextBlock({ state, form, changed }) {
-  const { included, left_out: leftOut, budget, error } = state.context;
-  const sizes = new Map(included.map((f) => [f.path, f.size]));
-  // Unticked files are not in `included`, but stay listed so they can be ticked again.
-  const files = [...sizes.keys(), ...form.excluded].sort();
-  const used = included.reduce((sum, f) => sum + f.size, 0);
-
-  const fileRow = (path) =>
-    h(
-      "li",
-      {},
-      h(
-        "label",
-        { class: "check" },
-        h("input", {
-          type: "checkbox",
-          checked: !form.excluded.has(path),
-          onChange: (event) => {
-            if (event.target.checked) form.excluded.delete(path);
-            else form.excluded.add(path);
-            changed({ context: true });
-          },
-        }),
-        h("span", { class: "mono grow-text" }, path),
-        sizes.has(path) ? h("span", { class: "small muted" }, kb(sizes.get(path))) : null,
-      ),
-    );
-
+export function recentReviews({ state, redraw }) {
+  const archived = state.reviews.filter((r) => r.archived);
+  const showingArchived = state.reviewList === "archived" && archived.length > 0;
+  const reviews = showingArchived ? archived : state.reviews.filter((r) => !r.archived);
+  const all = showingArchived || state.reviewList === "all" || reviews.length <= LATEST;
+  const show = (list) => {
+    state.reviewList = list;
+    state.reviewQuery = "";
+    redraw();
+  };
+  const shown = all ? reviews : reviews.slice(0, LATEST);
+  const list = h("ul", { class: all && reviews.length > LATEST ? "review-list scroll" : "review-list" }, shown.map(reviewLink));
   return h(
     "section",
     { class: "side-block" },
-    h("h2", {}, t("ui.project.send_title")),
-    h("p", { class: "small muted" }, t("ui.project.send_explained")),
-    error ? errorBox(error) : null,
-    state.project.folders.length ? null : h("p", { class: "muted" }, t("ui.project.no_folders")),
-    h("ul", { class: "files" }, files.map(fileRow)),
-    budget
+    h(
+      "div",
+      { class: "row-between" },
+      h("h2", {}, showingArchived ? t("ui.project.archived_reviews") : t("ui.project.recent")),
+      !showingArchived && reviews.length > LATEST
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "link",
+              onClick: () => show(state.reviewList === "all" ? "latest" : "all"),
+            },
+            state.reviewList === "all" ? t("ui.project.fewer_reviews") : t("ui.project.all_reviews", { count: reviews.length }),
+          )
+        : null,
+    ),
+    reviews.length ? null : h("p", { class: "muted" }, t("ui.project.no_reviews")),
+    all && reviews.length > FILTER_FROM ? filter(list, state) : null,
+    reviews.length ? list : null,
+    archived.length
       ? h(
-          "div",
-          { class: "budget" },
-          h("span", { class: "bar", "aria-hidden": "true" }, h("span", { class: "segment", style: `width:${Math.min(100, (100 * used) / budget)}%` })),
-          h("span", { class: "small muted" }, t("ui.project.budget", { used: kb(used), budget: kb(budget) })),
+          "button",
+          {
+            type: "button",
+            class: "link small",
+            onClick: () => show(showingArchived ? "latest" : "archived"),
+          },
+          showingArchived ? t("ui.project.back_to_reviews") : t("ui.project.show_archived", { count: archived.length }),
         )
       : null,
-    leftOut.length ? h("p", { class: "small notice warning" }, t("ui.project.left_out", { files: leftOut.join(", ") })) : null,
-    h("p", { class: "small muted" }, t("ui.project.read_only")),
   );
 }
 
-const kb = (chars) => `${Math.max(1, Math.round(chars / 1000))} KB`;
-
-export function recentReviews(reviews) {
-  return h(
-    "section",
-    { class: "side-block" },
-    h("h2", {}, t("ui.project.recent")),
-    reviews.length
-      ? h("ul", { class: "review-list" }, reviews.map(reviewLink))
-      : h("p", { class: "muted" }, t("ui.project.no_reviews")),
-  );
+/**
+ * Hides the rows that do not have the text. It works on the rows already drawn,
+ * without a redraw, so the box keeps its focus while typing; the text is kept in
+ * state.reviewQuery, so another redraw (a file ticked) does not lose it.
+ */
+function filter(list, state) {
+  const apply = () => {
+    const wanted = state.reviewQuery.trim().toLowerCase();
+    for (const row of list.children) row.hidden = wanted !== "" && !row.textContent.toLowerCase().includes(wanted);
+  };
+  apply();
+  return h("input", {
+    type: "search",
+    value: state.reviewQuery,
+    placeholder: t("ui.project.review_search"),
+    "aria-label": t("ui.project.review_search"),
+    onInput: (event) => {
+      state.reviewQuery = event.target.value;
+      apply();
+    },
+  });
 }
 
-/** A review with its state; finished ones open on their minutes. */
+/** A review in one line, with its state and date; finished ones open on their minutes. */
 function reviewLink(review) {
   const approved = review.status === "approved";
   const label =
@@ -85,6 +101,15 @@ function reviewLink(review) {
   return h(
     "li",
     {},
-    h("a", { href }, h("strong", {}, review.question), h("span", { class: `small text-${colour}` }, label)),
+    h(
+      "a",
+      { href, title: review.question },
+      h("span", { class: "question" }, review.question),
+      h("span", { class: "small" }, h("span", { class: `text-${colour}` }, label), h("span", { class: "muted" }, ` · ${shortDate(review.created_at)}`)),
+    ),
   );
+}
+
+function shortDate(iso) {
+  return new Intl.DateTimeFormat(t("ui.common.locale"), { day: "numeric", month: "short" }).format(new Date(iso));
 }

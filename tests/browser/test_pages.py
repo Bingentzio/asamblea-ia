@@ -45,13 +45,15 @@ def test_first_screen_is_the_sample_project(app_page):
     expect(app_page.get_by_role("heading", name="¿Qué llevas a la asamblea?")).to_be_visible()
     expect(app_page.get_by_text("notifications.py", exact=True)).to_be_visible()
     expect(app_page.get_by_text("Solo se leen. Tus ficheros no se tocan.")).to_be_visible()
-    expect(app_page.get_by_text("Unas 17 llamadas a la IA")).to_be_visible()
+    expect(app_page.get_by_text(re.compile(r"Unas 17 llamadas y unos \d+ mil tokens"))).to_be_visible()
 
 
 def test_a_participant_shows_their_card(app_page):
     edurne = app_page.locator(".people .participant", has_text="Edurne")
     expect(edurne).to_contain_text("Seguridad")
     card = app_page.locator("#participant-card")
+    # In sight first: scrolling closes the card, and a person only points at what they see.
+    edurne.scroll_into_view_if_needed()
     height = app_page.evaluate("document.documentElement.scrollHeight")
     edurne.hover()
     expect(card).to_be_visible()
@@ -120,6 +122,9 @@ def test_a_whole_review_from_the_page(app_page):
     page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Aprobar el acta").click()
     expect(page.get_by_text("Acta aprobada. Ya no se puede cambiar.")).to_be_visible()
+    # Approved minutes take the next number of the project's minutes book, and the stamp falls.
+    expect(page.get_by_text("Acta n.º 1", exact=True)).to_be_visible()
+    expect(page.locator(".stamp.approved")).to_have_text("Aprobada")
     page.get_by_text("El acta completa").click()
     expect(page.get_by_text("Me convence").first).to_be_visible()
 
@@ -238,3 +243,302 @@ def test_the_speaker_picker_keeps_its_size(app_page):
         card_sizes.update(size(card) for card in dialog.locator(".profile-option").all())
     assert len(window_sizes) == 1, window_sizes
     assert len(card_sizes) == 1, card_sizes
+
+
+def test_connections_from_the_menu_to_the_convene_form(app_page, fake_claude):
+    page = app_page
+    page.get_by_role("link", name="Conexiones").click()
+    expect(page).to_have_url(re.compile(r"#/conexiones$"))
+    page.get_by_placeholder("Por ejemplo, Claude personal").fill("Claude personal")
+    page.get_by_label("Modelo").select_option(label="Haiku")
+    page.get_by_role("button", name="Añadir conexión").click()
+
+    card = page.locator(".connection", has_text="Claude personal")
+    expect(card.get_by_text("Cuenta: ane@example.org · Personal")).to_be_visible()
+    expect(card.locator(".command code")).to_have_text("claude auth login")
+    card.get_by_role("button", name="Probar").click()
+    expect(card.get_by_text("Responde. Modelo: claude-test-1.")).to_be_visible()
+
+    # Before convening, the account that will be used is in sight, and there is a cap.
+    page.get_by_role("link", name="Proyecto", exact=True).click()
+    page.locator(".connection-picker select").select_option(label="Claude personal (Claude Code)")
+    expect(page.get_by_text("Cuenta: ane@example.org · Personal")).to_be_visible()
+    expect(page.locator(".options summary")).to_contain_text("tope de 20 llamadas")
+
+    page.get_by_role("link", name="Conexiones").click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator(".connection", has_text="Claude personal").get_by_role("button", name="Quitar").click()
+    expect(page.locator(".connection")).to_have_count(1)
+
+
+def test_a_long_proposal_is_trimmed_until_asked(app_page, server):
+    review_id = convene_by_api(app_page, server)
+    wait_until_stopped(app_page, server, review_id)
+    long_text = "Reintentar solo los errores transitorios y registrar los fallidos. " * 12
+    with server.db() as conn:
+        conn.execute("UPDATE proposal_version SET text = ?", (long_text,))
+    app_page.goto(f"{server.url}/#/revision/{review_id}")
+    card = app_page.locator(".proposal-card")
+    expect(card).to_have_class(re.compile(r"\btrimmed\b"))
+    card.get_by_role("button", name="Leer la propuesta entera").click()
+    expect(card).not_to_have_class(re.compile(r"\btrimmed\b"))
+    expect(card.get_by_role("button", name="Leer menos")).to_be_visible()
+
+
+def test_choosing_files_in_a_folder_that_does_not_fit(app_page, server, tmp_path):
+    """A large repository: nothing ticked at first; folders, search, Todo and Nada."""
+    page = app_page
+    repo = tmp_path / "repo"
+    (repo / "app" / "api").mkdir(parents=True)
+    (repo / "app" / "web").mkdir(parents=True)
+    (repo / "docs").mkdir()
+    for path in ("app/api/orders.py", "app/api/users.py", "app/web/views.py", "docs/guide.md"):
+        (repo / path).write_text(f"# {path}\n" + "x = 1\n" * 8_000, encoding="utf-8")  # 48 KB each
+    created = page.request.post(
+        f"{server.url}/api/workspaces/1/projects",
+        data={"name": "Grande", "folders": [str(repo)]},
+        headers=WRITE,
+    ).json()
+    page.goto(f"{server.url}/#/proyecto/{created['id']}")
+
+    expect(page.get_by_text(re.compile(r"Las carpetas tienen 4 ficheros"))).to_be_visible()
+    expect(page.get_by_text("0 de 4 ficheros")).to_be_visible()
+
+    # A folder ticks what it holds; the folder above it is then half ticked.
+    # (With so few files every folder starts open.)
+    page.get_by_label("Toda la carpeta app/api").check()
+    expect(page.get_by_text("2 de 4 ficheros")).to_be_visible()
+    assert page.get_by_label("Toda la carpeta app", exact=True).evaluate("box => box.indeterminate")
+
+    # The search finds files anywhere and keeps the box focused while typing.
+    search = page.get_by_placeholder("Buscar un fichero")
+    search.fill("gui")
+    page.keyboard.type("de")
+    expect(search).to_have_value("guide")
+    expect(search).to_be_focused()
+    page.get_by_role("button", name="Marcarlos", exact=True).click()
+    expect(page.get_by_text("3 de 4 ficheros")).to_be_visible()
+    expect(page.get_by_text(re.compile(r"No caben y no se envían 1"))).to_be_visible()
+
+    search.fill("")
+    page.get_by_role("button", name="Todo", exact=True).click()
+    expect(page.get_by_text("4 de 4 ficheros")).to_be_visible()
+    page.get_by_role("button", name="Nada", exact=True).click()
+    expect(page.get_by_text("0 de 4 ficheros")).to_be_visible()
+
+    # Only what is ticked is sent.
+    page.get_by_label("Toda la carpeta docs").check()
+    page.get_by_placeholder("Por ejemplo").fill("¿Está clara la guía?")
+    page.get_by_role("button", name="Convocar la asamblea").click()
+    expect(page).to_have_url(re.compile(r"#/revision/\d+$"))
+    review_id = int(page.url.rsplit("/", 1)[1])
+    with server.db() as conn:
+        paths = [r[0] for r in conn.execute("SELECT path FROM review_file WHERE review_id = ?", (review_id,))]
+    assert paths == ["docs/guide.md"]
+
+
+def test_a_decision_written_as_a_question_is_pointed_out(app_page):
+    page = app_page
+    page.get_by_role("button", name="Validar una decisión").click()
+    expect(page.get_by_text(re.compile(r"Escribe cada decisión como una afirmación"))).to_be_visible()
+    decision = page.get_by_label("La decisión que quieres validar")
+    decision.fill("Es un juego que tendrá público o no")
+    decision.blur()
+    expect(page.get_by_text(re.compile(r"^Parece una pregunta"))).to_be_visible()
+    decision.fill("El precio será 4,99 €")
+    decision.blur()
+    expect(page.get_by_text(re.compile(r"^Parece una pregunta"))).to_be_hidden()
+
+
+def test_the_minutes_show_the_final_text_and_what_it_cost(app_page, server):
+    page = app_page
+    review_id = convene_by_api(page, server)
+    calls = wait_until_stopped(page, server, review_id)["calls_made"]
+    page.goto(f"{server.url}/#/revision/{review_id}/acta")
+    card = page.locator(".result-card")
+    expect(card.locator(".final-proposal")).to_contain_text("Propuesta final")
+    expect(card.locator(".spending")).to_contain_text(f"Gasto {calls} llamadas")
+
+
+def test_with_claude_code_what_does_not_fit_is_opened_on_request(app_page, server, tmp_path, fake_claude):
+    page = app_page
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for name in ("a.py", "b.py", "c.py"):
+        (repo / name).write_text("x = 1\n" * 8_000, encoding="utf-8")  # 48 KB each
+    created = page.request.post(
+        f"{server.url}/api/workspaces/1/projects",
+        data={"name": "Grande", "folders": [str(repo)]},
+        headers=WRITE,
+    ).json()
+    page.request.post(
+        f"{server.url}/api/workspaces/1/connections", data={"name": "Claude", "model": "haiku"}, headers=WRITE
+    )
+    page.goto(f"{server.url}/#/proyecto/{created['id']}")
+    page.get_by_role("button", name="Todo", exact=True).click()
+    expect(page.get_by_text(re.compile(r"No caben y no se envían 1"))).to_be_visible()
+
+    page.locator(".connection-picker select").select_option(label="Claude (Claude Code)")
+    expect(page.get_by_text(re.compile(r"No caben enteros 1: c.py"))).to_be_visible()
+    expect(page.get_by_text(re.compile(r"No caben y no se envían"))).to_have_count(0)
+
+    # A larger budget sends them all whole.
+    page.locator(".options summary").click()
+    page.get_by_label("Código enviado entero (KB)").fill("200")
+    page.get_by_label("Código enviado entero (KB)").blur()
+    expect(page.get_by_text(re.compile(r"No caben enteros"))).to_have_count(0)
+
+
+def test_many_reviews_keep_the_project_screen_short(app_page, server):
+    page = app_page
+    for n in range(7):
+        convene_by_api(page, server, question=f"Pregunta {n}")
+    page.reload()
+    rows = page.locator(".review-list li")
+    expect(rows).to_have_count(5)
+    page.get_by_role("button", name="Ver las 7").click()
+    expect(rows).to_have_count(7)
+    page.get_by_role("button", name="Ver solo las últimas").click()
+    expect(rows).to_have_count(5)
+
+
+def test_archive_and_delete_reviews_and_projects(app_page, server, tmp_path):
+    page = app_page
+    kept = convene_by_api(page, server, question="Una para archivar")
+    gone = convene_by_api(page, server, question="Una de prueba")
+    wait_until_stopped(page, server, kept)
+    wait_until_stopped(page, server, gone)
+
+    # Archived: out of the list, apart, and back with one click.
+    page.goto(f"{server.url}/#/revision/{kept}/acta")
+    page.get_by_role("button", name="Archivar").click()
+    expect(page.locator(".badge.archived")).to_have_text("Archivada")
+    page.goto(f"{server.url}/#/proyecto/1")
+    expect(page.locator(".review-list")).not_to_contain_text("Una para archivar")
+    page.get_by_role("button", name="Archivadas (1)").click()
+    expect(page.locator(".review-list")).to_contain_text("Una para archivar")
+
+    # A draft is deleted, after confirming.
+    page.goto(f"{server.url}/#/revision/{gone}")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Borrar").click()
+    expect(page).to_have_url(re.compile(r"#/proyecto/1$"))
+    expect(page.get_by_text("Una de prueba")).to_have_count(0)
+
+    # A whole project goes only once its name is typed.
+    created = page.request.post(
+        f"{server.url}/api/workspaces/1/projects",
+        data={"name": "Para borrar", "folders": [str(tmp_path)]},
+        headers=WRITE,
+    ).json()
+    page.goto(f"{server.url}/#/proyecto/{created['id']}")
+    page.get_by_role("button", name="Editar proyecto").click()
+    page.get_by_text("Archivar o borrar el proyecto").click()
+    delete = page.get_by_role("button", name="Borrar el proyecto")
+    expect(delete).to_be_disabled()
+    page.get_by_label("Para borrarlo, escribe su nombre: Para borrar").fill("Para borrar")
+    delete.click()
+    expect(page).to_have_url(re.compile(r"#/proyecto/1$"))
+    expect(page.locator("#menu")).not_to_contain_text("Para borrar")
+
+
+def test_an_archived_project_leaves_the_menu_and_comes_back(app_page, server):
+    page = app_page
+    page.get_by_role("button", name="Editar proyecto").click()
+    page.get_by_text("Archivar o borrar el proyecto").click()
+    page.get_by_role("button", name="Archivar el proyecto").click()
+    expect(page.get_by_text(re.compile(r"^Proyecto archivado"))).to_be_visible()
+    expect(page.locator("#menu .archived-projects summary")).to_have_text("Archivados (1)")
+    page.get_by_role("button", name="Recuperar").click()
+    expect(page.get_by_text(re.compile(r"^Proyecto archivado"))).to_have_count(0)
+    expect(page.locator("#menu .archived-projects")).to_have_count(0)
+
+
+def test_leaving_a_screen_closes_its_dialogs(app_page, server):
+    page = app_page
+    page.get_by_role("button", name="Editar proyecto").click()
+    expect(page.locator("dialog")).to_be_visible()
+    page.evaluate("location.hash = '#/conexiones'")
+    expect(page).to_have_url(re.compile(r"#/conexiones$"))
+    expect(page.locator("dialog")).to_have_count(0)
+
+    # The browser's back and forward buttons too, with the speaker picker open.
+    page.go_back()
+    expect(page).to_have_url(re.compile(r"#/proyecto/1$"))
+    page.get_by_role("button", name="Cambiar").click()
+    expect(page.locator("dialog")).to_be_visible()
+    page.go_forward()
+    expect(page).to_have_url(re.compile(r"#/conexiones$"))
+    expect(page.locator("dialog")).to_have_count(0)
+
+
+def test_the_theme_is_chosen_in_the_menu_and_kept(app_page):
+    page = app_page
+    html = page.locator("html")
+    page.emulate_media(color_scheme="light")
+    expect(html).to_have_attribute("data-theme", "light")
+
+    page.get_by_role("button", name="Oscuro").click()
+    expect(html).to_have_attribute("data-theme", "dark")
+    page.reload()
+    expect(html).to_have_attribute("data-theme", "dark")
+    expect(page.get_by_role("button", name="Oscuro")).to_have_attribute("aria-pressed", "true")
+
+    # "Auto" follows the system again, also when the system changes.
+    page.get_by_role("button", name="Auto").click()
+    expect(html).to_have_attribute("data-theme", "light")
+    page.emulate_media(color_scheme="dark")
+    expect(html).to_have_attribute("data-theme", "dark")
+
+
+def test_editing_the_project_keeps_the_files_ticked(app_page):
+    page = app_page
+    box = page.get_by_role("checkbox", name="notifications.py")
+    box.uncheck()
+    page.get_by_role("button", name="Editar proyecto").click()
+    page.get_by_role("button", name="Guardar").click()
+    expect(page.locator("dialog")).to_have_count(0)
+    expect(page.get_by_role("checkbox", name="DECISIONS.md")).to_be_checked()
+    expect(box).not_to_be_checked()
+
+
+def test_a_folder_added_to_the_project_comes_ticked(app_page, tmp_path):
+    page = app_page
+    page.get_by_role("checkbox", name="notifications.py").uncheck()
+    extra = tmp_path / "notas"
+    extra.mkdir()
+    (extra / "IDEAS.md").write_text("# Ideas\n", encoding="utf-8")
+    page.get_by_role("button", name="Editar proyecto").click()
+    folders = page.get_by_label("Carpetas que se leen, una por línea")
+    folders.fill(folders.input_value() + "\n" + str(extra))
+    page.get_by_role("button", name="Guardar").click()
+    expect(page.locator("dialog")).to_have_count(0)
+    # The new file comes ticked (it fits); the one the person unticked stays unticked.
+    expect(page.get_by_role("checkbox", name="IDEAS.md")).to_be_checked()
+    expect(page.get_by_role("checkbox", name="notifications.py")).not_to_be_checked()
+
+
+def test_the_keyboard_keeps_its_place_when_the_screen_is_drawn_again(app_page):
+    page = app_page
+    # Ticking a file redraws the project screen; the same box keeps the focus.
+    box = page.get_by_role("checkbox", name="notifications.py")
+    box.focus()
+    page.evaluate("document.activeElement.dataset.before = 'yes'")
+    page.keyboard.press("Space")
+    expect(box).not_to_be_checked()
+    # Wait until the old box is gone: the screen was drawn again with the new estimate.
+    expect(page.locator("[data-before]")).to_have_count(0)
+    expect(box).to_be_focused()
+    page.keyboard.press("Space")
+    expect(box).to_be_checked()
+
+
+def test_each_kind_of_review_says_when_to_choose_it(app_page):
+    page = app_page
+    hint = page.locator("#review-type-hint")
+    expect(hint).to_contain_text("revisar el código")
+    page.get_by_role("button", name="Valorar una idea").click()
+    expect(hint).to_contain_text("algo que aún no existe")
+    expect(page.get_by_placeholder(re.compile(r"reservar libros desde el móvil"))).to_be_visible()
+    page.get_by_role("button", name="Validar una decisión").click()
+    expect(hint).to_contain_text("una decisión que ya has tomado")

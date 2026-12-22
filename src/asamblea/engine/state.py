@@ -35,6 +35,9 @@ class EvidenceRecord(BaseModel):
 
 class AmendmentRecord(BaseModel):
     id: int
+    # 1, 2, 3... within the review, in the order they were presented. Prompts
+    # and the interface use it; ``id`` is only for the database.
+    number: int
     agenda_item_id: int
     round: int
     proposer_id: str
@@ -44,6 +47,7 @@ class AmendmentRecord(BaseModel):
     status: str = "pending"
     resolution: str | None = None
     objected_by: list[str] = []
+    supported_by: list[str] = []
 
 
 class StanceRecord(BaseModel):
@@ -94,6 +98,7 @@ class ReviewState(BaseModel):
     review_type: str
     status: str
     stop_reason: str | None
+    archived: bool
     connection_id: int | None
     language: str
     rounds_planned: int
@@ -107,6 +112,9 @@ class ReviewState(BaseModel):
     items: list[AgendaItem]
     speakers: list[Profile]
     files: dict[str, str]
+    # Stored files that did not fit whole in the initial reports: speakers open
+    # them with their tools (Claude Code). Empty for connections without tools.
+    files_on_request: list[str]
     statements: list[StatementRecord]
     proposals: dict[int, str]
     proposal_versions: dict[int, int]
@@ -118,6 +126,18 @@ class ReviewState(BaseModel):
 
     def speaker(self, profile_id: str) -> Profile | None:
         return next((p for p in self.speakers if p.id == profile_id), None)
+
+    def item_at(self, position: int) -> AgendaItem | None:
+        """The agenda item with this number (1, 2, 3), as prompts and the person see it."""
+        return next((i for i in self.items if i.position == position), None)
+
+    def position_of(self, agenda_item_id: int) -> int:
+        return next(i.position for i in self.items if i.id == agenda_item_id)
+
+    @property
+    def files_sent_whole(self) -> dict[str, str]:
+        on_request = set(self.files_on_request)
+        return {path: text for path, text in self.files.items() if path not in on_request}
 
     def statements_in(self, round_number: int) -> list[StatementRecord]:
         return sorted((s for s in self.statements if s.round == round_number), key=lambda s: s.turn)
@@ -153,6 +173,7 @@ class ReviewState(BaseModel):
 
 
 def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
+    """Everything about a review, read in one go: the engine and the screens work from it."""
     row = conn.execute(
         "SELECT r.*, p.name AS project_name, p.context AS project_context,"
         " p.priorities AS project_priorities"
@@ -175,95 +196,10 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
             (review_id,),
         )
     ]
-    files = {
-        r["path"]: r["content"]
-        for r in conn.execute(
-            "SELECT path, content FROM review_file WHERE review_id = ? ORDER BY path", (review_id,)
-        )
-    }
-
-    objections: dict[int, list[str]] = {}
-    for r in conn.execute(
-        "SELECT o.amendment_id, s.profile_id FROM amendment_objection o"
-        " JOIN statement s ON s.id = o.statement_id WHERE s.review_id = ?",
-        (review_id,),
-    ):
-        objections.setdefault(r["amendment_id"], []).append(r["profile_id"])
-
-    amendments_by_stance: dict[int, AmendmentRecord] = {}
-    for r in conn.execute(
-        "SELECT a.*, s.profile_id FROM amendment a"
-        " JOIN stance st ON st.id = a.stance_id JOIN statement s ON s.id = st.statement_id"
-        " WHERE s.review_id = ? ORDER BY a.id",
-        (review_id,),
-    ):
-        amendments_by_stance[r["stance_id"]] = AmendmentRecord(
-            id=r["id"],
-            agenda_item_id=r["agenda_item_id"],
-            round=r["round"],
-            proposer_id=r["profile_id"],
-            old_text=r["old_text"],
-            new_text=r["new_text"],
-            reason=r["reason"],
-            status=r["status"],
-            resolution=r["resolution"],
-            objected_by=objections.get(r["id"], []),
-        )
-
-    evidence_by_stance: dict[int, list[EvidenceRecord]] = {}
-    for r in conn.execute(
-        "SELECT e.* FROM evidence e JOIN stance st ON st.id = e.stance_id"
-        " JOIN statement s ON s.id = st.statement_id WHERE s.review_id = ? ORDER BY e.id",
-        (review_id,),
-    ):
-        evidence_by_stance.setdefault(r["stance_id"], []).append(
-            EvidenceRecord(**{k: r[k] for k in EvidenceRecord.model_fields})
-        )
-
-    stances_by_statement: dict[int, list[StanceRecord]] = {}
-    for r in conn.execute(
-        "SELECT st.* FROM stance st JOIN statement s ON s.id = st.statement_id"
-        " WHERE s.review_id = ? ORDER BY st.id",
-        (review_id,),
-    ):
-        stances_by_statement.setdefault(r["statement_id"], []).append(
-            StanceRecord(
-                id=r["id"],
-                agenda_item_id=r["agenda_item_id"],
-                stance=r["stance"],
-                target=r["target_profile_id"],
-                reason=r["reason"],
-                risks=json.loads(r["risks"]),
-                changed_position=bool(r["changed_position"]),
-                convinced_by=r["convinced_by"],
-                evidence=evidence_by_stance.get(r["id"], []),
-                amendment=amendments_by_stance.get(r["id"]),
-            )
-        )
-
-    statements = [
-        StatementRecord(
-            id=r["id"],
-            round=r["round"],
-            turn=r["turn"],
-            profile_id=r["profile_id"],
-            stances=stances_by_statement.get(r["id"], []),
-        )
-        for r in conn.execute(
-            "SELECT * FROM statement WHERE review_id = ? ORDER BY round, turn", (review_id,)
-        )
-    ]
-
-    proposals: dict[int, str] = {}
-    versions: dict[int, int] = {}
-    for r in conn.execute(
-        "SELECT pv.* FROM proposal_version pv JOIN agenda_item a ON a.id = pv.agenda_item_id"
-        " WHERE a.review_id = ? ORDER BY pv.agenda_item_id, pv.version",
-        (review_id,),
-    ):
-        proposals[r["agenda_item_id"]] = r["text"]
-        versions[r["agenda_item_id"]] = r["version"]
-
+    files, files_on_request = _load_files(conn, review_id)
+    amendments_by_stance = _load_amendments(conn, review_id)
+    statements = _load_statements(conn, review_id, amendments_by_stance)
+    proposals, versions = _load_proposals(conn, review_id)
     votes = [
         VoteRecord(
             agenda_item_id=r["agenda_item_id"],
@@ -295,6 +231,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
         review_type=row["review_type"],
         status=row["status"],
         stop_reason=row["stop_reason"],
+        archived=row["archived_at"] is not None,
         connection_id=row["connection_id"],
         language=row["language"],
         rounds_planned=row["rounds_planned"],
@@ -308,6 +245,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
         items=items,
         speakers=speakers,
         files=files,
+        files_on_request=files_on_request,
         statements=statements,
         proposals=proposals,
         proposal_versions=versions,
@@ -315,3 +253,121 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
         votes=votes,
         notes=notes,
     )
+
+
+def _load_files(conn: sqlite3.Connection, review_id: int) -> tuple[dict[str, str], list[str]]:
+    """The files sent, path -> text, and those sent only on request (not whole)."""
+    files: dict[str, str] = {}
+    files_on_request: list[str] = []
+    for r in conn.execute(
+        "SELECT path, content, sent_whole FROM review_file WHERE review_id = ? ORDER BY path",
+        (review_id,),
+    ):
+        files[r["path"]] = r["content"]
+        if not r["sent_whole"]:
+            files_on_request.append(r["path"])
+    return files, files_on_request
+
+
+def _load_amendments(conn: sqlite3.Connection, review_id: int) -> dict[int, AmendmentRecord]:
+    """Amendments by the stance that presented them, numbered in order."""
+
+    def who(table: str) -> dict[int, list[str]]:
+        """Speakers who objected to (or supported) each amendment."""
+        found: dict[int, list[str]] = {}
+        for r in conn.execute(
+            f"SELECT x.amendment_id, s.profile_id FROM {table} x"
+            " JOIN statement s ON s.id = x.statement_id WHERE s.review_id = ? ORDER BY s.id",
+            (review_id,),
+        ):
+            found.setdefault(r["amendment_id"], []).append(r["profile_id"])
+        return found
+
+    objections = who("amendment_objection")
+    supports = who("amendment_support")
+
+    amendments_by_stance: dict[int, AmendmentRecord] = {}
+    for r in conn.execute(
+        "SELECT a.*, s.profile_id FROM amendment a"
+        " JOIN stance st ON st.id = a.stance_id JOIN statement s ON s.id = st.statement_id"
+        " WHERE s.review_id = ? ORDER BY a.id",
+        (review_id,),
+    ):
+        amendments_by_stance[r["stance_id"]] = AmendmentRecord(
+            id=r["id"],
+            number=len(amendments_by_stance) + 1,
+            agenda_item_id=r["agenda_item_id"],
+            round=r["round"],
+            proposer_id=r["profile_id"],
+            old_text=r["old_text"],
+            new_text=r["new_text"],
+            reason=r["reason"],
+            status=r["status"],
+            resolution=r["resolution"],
+            objected_by=objections.get(r["id"], []),
+            supported_by=supports.get(r["id"], []),
+        )
+    return amendments_by_stance
+
+
+def _load_statements(
+    conn: sqlite3.Connection, review_id: int, amendments_by_stance: dict[int, AmendmentRecord]
+) -> list[StatementRecord]:
+    """Statements in order, each with its stances, their evidence and amendment."""
+    evidence_by_stance: dict[int, list[EvidenceRecord]] = {}
+    for r in conn.execute(
+        "SELECT e.* FROM evidence e JOIN stance st ON st.id = e.stance_id"
+        " JOIN statement s ON s.id = st.statement_id WHERE s.review_id = ? ORDER BY e.id",
+        (review_id,),
+    ):
+        evidence_by_stance.setdefault(r["stance_id"], []).append(
+            EvidenceRecord(**{k: r[k] for k in EvidenceRecord.model_fields})
+        )
+
+    stances_by_statement: dict[int, list[StanceRecord]] = {}
+    for r in conn.execute(
+        "SELECT st.* FROM stance st JOIN statement s ON s.id = st.statement_id"
+        " WHERE s.review_id = ? ORDER BY st.id",
+        (review_id,),
+    ):
+        stances_by_statement.setdefault(r["statement_id"], []).append(
+            StanceRecord(
+                id=r["id"],
+                agenda_item_id=r["agenda_item_id"],
+                stance=r["stance"],
+                target=r["target_profile_id"],
+                reason=r["reason"],
+                risks=json.loads(r["risks"]),
+                changed_position=bool(r["changed_position"]),
+                convinced_by=r["convinced_by"],
+                evidence=evidence_by_stance.get(r["id"], []),
+                amendment=amendments_by_stance.get(r["id"]),
+            )
+        )
+
+    return [
+        StatementRecord(
+            id=r["id"],
+            round=r["round"],
+            turn=r["turn"],
+            profile_id=r["profile_id"],
+            stances=stances_by_statement.get(r["id"], []),
+        )
+        for r in conn.execute(
+            "SELECT * FROM statement WHERE review_id = ? ORDER BY round, turn", (review_id,)
+        )
+    ]
+
+
+def _load_proposals(conn: sqlite3.Connection, review_id: int) -> tuple[dict[int, str], dict[int, int]]:
+    """The current proposal text of each agenda item, and its version."""
+    proposals: dict[int, str] = {}
+    versions: dict[int, int] = {}
+    for r in conn.execute(
+        "SELECT pv.* FROM proposal_version pv JOIN agenda_item a ON a.id = pv.agenda_item_id"
+        " WHERE a.review_id = ? ORDER BY pv.agenda_item_id, pv.version",
+        (review_id,),
+    ):
+        proposals[r["agenda_item_id"]] = r["text"]
+        versions[r["agenda_item_id"]] = r["version"]
+    return proposals, versions

@@ -21,7 +21,10 @@ export function h(tag, attrs = {}, ...children) {
 export function svg(tag, attrs = {}, ...children) {
   const el = document.createElementNS(SVG_NS, tag);
   for (const [key, value] of Object.entries(attrs)) {
-    if (value !== null && value !== undefined && value !== false) el.setAttribute(key, String(value));
+    if (value === null || value === undefined || value === false) continue;
+    // Events as in h(): onClick, onPointerDown...
+    if (key.startsWith("on") && typeof value === "function") el.addEventListener(key.slice(2).toLowerCase(), value);
+    else el.setAttribute(key, String(value));
   }
   append(el, children);
   return el;

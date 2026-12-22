@@ -1,11 +1,12 @@
 // The minutes: the result first. Beside it, the person votes, decides and approves.
 import { api } from "../../api.js";
-import { errorBox } from "../../components.js";
+import { errorBox, mapLink } from "../../components.js";
 import { h } from "../../dom.js";
-import { setCurrentProject } from "../../main.js";
+import { setCurrentProject } from "../../app.js";
 import { createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { minutesDocument } from "./document.js";
+import { reviewActions } from "../review-actions.js";
 import { decisionCard, yourVoteCard } from "./your-say.js";
 
 export function showMinutes(main, reviewId) {
@@ -20,6 +21,7 @@ export function showMinutes(main, reviewId) {
     draft: null, // The corrected Markdown, while correcting.
     decision: { value: null, reason: null }, // Until saved.
     voteReasons: {}, // agenda item id -> reason for the person's vote.
+    justApproved: false, // The stamp comes down once, right after approving.
   };
 
   // What the pieces of the screen may read and do.
@@ -40,10 +42,14 @@ export function showMinutes(main, reviewId) {
     async approve() {
       if (!confirm(t("ui.minutes.approve_confirm"))) return;
       const { value, reason } = state.decision;
-      if (await act("post", "decision", { decision: value, reason })) await act("post", "approve");
+      // Stop at the first failure: reloading would clear its error from the screen.
+      if (!(await act("post", "decision", { decision: value, reason }))) return;
+      if (!(await act("post", "approve"))) return;
+      state.justApproved = true;
       await attempt(async () => {
         state.view = await api.get(base);
       });
+      state.justApproved = false; // Later redraws leave the stamp where it fell.
     },
   };
 
@@ -90,7 +96,7 @@ export function showMinutes(main, reviewId) {
     }
     const approved = minutes.status === "approved";
     screen.draw(
-      header(reviewId, approved),
+      header(reviewId, minutes, state, state.view ? reviewActions(state, render) : null),
       state.actionError ? errorBox(state.actionError) : null,
       h(
         "div",
@@ -102,7 +108,10 @@ export function showMinutes(main, reviewId) {
   }
 }
 
-function header(reviewId, approved) {
+/** "Acta", or "Acta n.º 3" once approved, with its stamp: Borrador or Aprobada. */
+function header(reviewId, minutes, state, actions) {
+  const approved = minutes.status === "approved";
+  const { view } = state;
   const link = (href, label, download = false) => h("a", { href, class: "button secondary", download }, label);
   return h(
     "header",
@@ -110,17 +119,19 @@ function header(reviewId, approved) {
     h(
       "div",
       { class: "badges" },
-      h("span", { class: "strong" }, t("ui.minutes.title")),
+      h("span", { class: "strong" }, approved ? t("ui.minutes.numbered", { number: minutes.number }) : t("ui.minutes.title")),
       h(
         "span",
-        { class: `badge ${approved ? "outcome-agreement" : "draft"}` },
+        { class: `stamp ${approved ? "approved" : "draft"}${state.justApproved ? " falling" : ""}` },
         approved ? t("minutes.status_approved") : t("minutes.status_draft"),
       ),
     ),
     h(
       "div",
       { class: "actions" },
+      actions,
       link(`#/revision/${reviewId}`, t("ui.minutes.back_to_room")),
+      view ? mapLink(view) : null,
       link(`/api/reviews/${reviewId}/minutes.md`, t("ui.minutes.download"), true),
       link(`/api/reviews/${reviewId}/log.jsonl`, t("ui.minutes.download_log"), true),
     ),

@@ -125,6 +125,12 @@ export function voteLabel(vote) {
   return h("span", { class: `badge vote-${vote}` }, icon(names[vote], 14), t(`votes.${vote}`));
 }
 
+/** The way to the debate map, once someone has answered someone (after the initial reports). */
+export function mapLink(view) {
+  if (!view.statements.some((s) => s.round > 0)) return null;
+  return h("a", { href: `#/revision/${view.id}/mapa`, class: "button secondary" }, t("ui.map.open"));
+}
+
 /** The speaker with that id; a placeholder if they are not in the review any more. */
 export function speakerOf(view, id) {
   return view.speakers.find((s) => s.id === id) ?? { id, name: id };
@@ -137,4 +143,9 @@ export function errorBox(error, onRetry) {
     h("span", {}, error?.message || t("ui.common.error")),
     onRetry ? h("button", { type: "button", class: "link", onClick: onRetry }, t("ui.common.retry")) : null,
   );
+}
+
+/** A button that looks like a link: for small actions beside a heading. */
+export function linkButton(label, onClick) {
+  return h("button", { type: "button", class: "link", onClick }, label);
 }

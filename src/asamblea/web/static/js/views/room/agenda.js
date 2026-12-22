@@ -3,8 +3,12 @@ import { speakerOf } from "../../components.js";
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 
-export function agendaAndProposal(view) {
-  return h("div", { class: "columns tight" }, agenda(view), proposal(view));
+// Above this many characters, the proposal is trimmed so the hall stays in sight.
+const LONG_PROPOSAL = 400;
+
+/** `state.proposalWhole` remembers, across redraws, that the person asked for the whole text. */
+export function agendaAndProposal(view, state, redraw) {
+  return h("div", { class: "columns tight" }, agenda(view), proposal(view, state, redraw));
 }
 
 function agenda(view) {
@@ -27,8 +31,10 @@ function agenda(view) {
   );
 }
 
-function proposal(view) {
+function proposal(view, state, redraw) {
   const several = view.items.length > 1;
+  const long = view.items.reduce((sum, item) => sum + (item.proposal?.length ?? 0), 0) > LONG_PROPOSAL;
+  const trimmed = long && !state.proposalWhole;
   const amended = view.items.some((item) => item.amended_texts.length);
   const pending = view.amendments.filter((a) => a.status === "pending");
   // Pending amendments whose text is not in the proposal any more are listed apart.
@@ -36,7 +42,7 @@ function proposal(view) {
   // The centre of the debate: highlighted, as on the table of the assembly.
   return h(
     "section",
-    { class: "card proposal-card" },
+    { class: trimmed ? "card proposal-card trimmed" : "card proposal-card" },
     h("h2", {}, t("ui.room.proposal")),
     view.items.map((item) =>
       h(
@@ -46,6 +52,21 @@ function proposal(view) {
         proposalText(view, item, pending.filter((a) => a.agenda_item_id === item.id)),
       ),
     ),
+    long
+      ? h(
+          "button",
+          {
+            type: "button",
+            class: "link",
+            "aria-expanded": String(!trimmed),
+            onClick: () => {
+              state.proposalWhole = trimmed;
+              redraw();
+            },
+          },
+          trimmed ? t("ui.room.proposal_whole") : t("ui.room.proposal_less"),
+        )
+      : null,
     amended || pending.length ? legend(amended, pending.length > elsewhere.length) : null,
     elsewhere.length ? pendingAmendments(view, elsewhere) : null,
   );

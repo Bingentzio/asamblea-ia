@@ -3,15 +3,19 @@
 Every step asks for JSON. Unknown fields are ignored (models add them), but the
 fields the engine relies on are validated. Ids are checked later by the engine,
 because only it knows which agenda items and speakers exist.
+
+Models never see database ids: an agenda item is its number on the agenda
+(``item``: 1, 2, 3) and an amendment its number within the review. The runner
+translates them.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from typing import Literal, TypeVar
+from typing import Annotated, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
 Stance = Literal["support", "qualify", "rebut"]
 Basis = Literal["code", "document", "person", "general_knowledge", "assumption"]
@@ -21,6 +25,30 @@ Confidence = Literal["low", "medium", "high"]
 
 class _Answer(BaseModel):
     model_config = ConfigDict(extra="ignore")
+
+
+def _amendment_numbers(value: object) -> object:
+    """Keep only the amendment numbers.
+
+    Models sometimes copy the whole line from the prompt, such as
+    "Amendment 11 on item 3 by qa", instead of 11. The first number is the
+    amendment's; anything without a number is dropped. Unknown ids are
+    ignored later by the engine.
+    """
+    if not isinstance(value, list):
+        return value
+    ids = []
+    for entry in value:
+        if isinstance(entry, bool):
+            continue
+        if isinstance(entry, int):
+            ids.append(entry)
+        elif isinstance(entry, str) and (number := re.search(r"\d+", entry)):
+            ids.append(int(number.group()))
+    return ids
+
+
+AmendmentNumbers = Annotated[list[int], BeforeValidator(_amendment_numbers)]
 
 
 class Evidence(_Answer):
@@ -34,7 +62,7 @@ class Evidence(_Answer):
 
 
 class ReportItem(_Answer):
-    agenda_item_id: int
+    item: int
     stance: Stance
     reason: str
     evidence: list[Evidence] = []
@@ -46,7 +74,7 @@ class InitialReport(_Answer):
 
 
 class ProposalText(_Answer):
-    agenda_item_id: int
+    item: int
     text: str = Field(min_length=1)
 
 
@@ -68,14 +96,15 @@ class VoteInput(_Answer):
 
 
 class StatementItem(_Answer):
-    agenda_item_id: int
+    item: int
     stance: Stance
     # Profile id answered, or null when speaking about the proposal itself.
     target: str | None = None
     reason: str
     evidence: list[Evidence] = []
     amendment: AmendmentInput | None = None
-    objects_to_amendments: list[int] = []
+    objects_to_amendments: AmendmentNumbers = []
+    supports_amendments: AmendmentNumbers = []
     changed_position: bool = False
     convinced_by: str | None = None
     vote: VoteInput | None = None
@@ -86,7 +115,7 @@ class StatementAnswer(_Answer):
 
 
 class MinutesItem(_Answer):
-    agenda_item_id: int
+    item: int
     agreement: str
     what_would_change_minds: list[str] = []
 
@@ -100,7 +129,7 @@ class TaskInput(_Answer):
     description: str
     owner: str = ""
     due_date: str | None = None
-    agenda_item_id: int | None = None
+    item: int | None = None
 
 
 class IdeaAssessment(_Answer):
@@ -120,7 +149,6 @@ class MinutesDraft(_Answer):
     dissents: list[Dissent] = []
     tasks: list[TaskInput] = []
     assumptions_to_check: list[str] = []
-    final_proposal: str = ""
     # Only when assessing an idea.
     idea: IdeaAssessment | None = None
 

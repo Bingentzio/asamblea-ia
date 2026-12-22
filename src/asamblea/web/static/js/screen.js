@@ -9,7 +9,10 @@ export function createScreen(main) {
   return {
     /** Replace the screen's content, unless the person has left it. */
     draw(...children) {
-      if (open) mount(main, ...children);
+      if (!open) return;
+      const focused = whereFocusIs(main);
+      mount(main, ...children);
+      focused?.();
     },
     /** Before the first data arrives: "Cargando…", or the error with a retry button. */
     drawWaiting(error, retry) {
@@ -19,4 +22,39 @@ export function createScreen(main) {
       open = false;
     },
   };
+}
+
+/**
+ * A redraw replaces every element, so the focus would fall back to the page and a
+ * keyboard user would lose their place. Before drawing, this notes the focused
+ * element by what identifies it to the person (its kind, name and text, and the
+ * row it is in); it returns a function that, after drawing, focuses its
+ * equivalent and puts the cursor back. Null if nothing inside was focused.
+ */
+function whereFocusIs(main) {
+  const element = document.activeElement;
+  if (!element || element === main || !main.contains(element)) return null;
+  const key = focusKey(element);
+  const typing = "selectionStart" in element && typeof element.selectionStart === "number";
+  const [start, end] = typing ? [element.selectionStart, element.selectionEnd] : [];
+  return () => {
+    const same = [...main.querySelectorAll(element.tagName)].find((candidate) => focusKey(candidate) === key);
+    if (!same) return;
+    same.focus({ preventScroll: true });
+    if (typing && typeof same.setSelectionRange === "function") same.setSelectionRange(start, end);
+  };
+}
+
+function focusKey(element) {
+  const row = element.closest("label, li, .tree-row");
+  return [
+    element.tagName,
+    element.type,
+    element.id,
+    element.name,
+    element.getAttribute("aria-label"),
+    element.getAttribute("placeholder"),
+    element.matches("input, textarea, select") ? "" : element.textContent.trim(),
+    row && row !== element ? row.textContent.trim().slice(0, 120) : "",
+  ].join("|");
 }

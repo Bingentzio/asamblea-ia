@@ -21,15 +21,13 @@ import logging
 import sqlite3
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from asamblea.engine.connections import get_connection, provider_for
 from asamblea.engine.connections.base import (
     CompletionRequest,
     CompletionResult,
-    ConnectionNotAvailable,
     Provider,
 )
 from asamblea.engine.db import connect
@@ -60,19 +58,31 @@ class ReviewJobs:
         with self._lock:
             if self.is_running(review_id):
                 return False
-            thread = threading.Thread(
-                target=self._run, args=(review_id,), name=f"review-{review_id}", daemon=True
-            )
-            self._threads[review_id] = thread
-            thread.start()
+            self._start_held(review_id)
         return True
+
+    def create_and_start(self, create: Callable[[], int]) -> int:
+        """Create a review and start it, as one step for idle(): deleting its project
+        either sees it running, or happens before and the review is never created."""
+        with self._lock:
+            review_id = create()
+            self._start_held(review_id)
+        return review_id
+
+    def _start_held(self, review_id: int) -> None:
+        """Start the thread; the caller holds the lock."""
+        thread = threading.Thread(
+            target=self._run, args=(review_id,), name=f"review-{review_id}", daemon=True
+        )
+        self._threads[review_id] = thread
+        thread.start()
 
     def _run(self, review_id: int) -> None:
         status = "interrupted"
         try:
             conn = connect(self.db_path)
             try:
-                runner = ReviewRunner(conn, self._provider(conn, review_id), on_event=self.broker.publish)
+                runner = ReviewRunner(conn, on_event=self.broker.publish, wrap_provider=self._paced)
                 status = runner.run(review_id).status
             finally:
                 conn.close()
@@ -87,14 +97,18 @@ class ReviewJobs:
             self.broker.publish({"type": "stopped", "review_id": review_id, "status": status})
 
     @contextmanager
-    def idle(self, review_id: int) -> Iterator[None]:
-        """Hold the review still: it is not running and cannot start until the block ends.
+    def idle(self, review_ids: int | Callable[[], Iterable[int]]) -> Iterator[None]:
+        """Hold reviews still: none is running and none can start until the block ends.
 
-        Raises ReviewBusy if it is running now.
+        review_ids is one review, or a function that lists them; it is called once
+        the lock is held, so a review created just before cannot slip through.
+        Raises ReviewBusy if one of them is running now. While held, starting any
+        review waits, so keep the block short.
         """
         with self._lock:
-            if self.is_running(review_id):
-                raise ReviewBusy(review_id)
+            for review_id in [review_ids] if isinstance(review_ids, int) else review_ids():
+                if self.is_running(review_id):
+                    raise ReviewBusy(review_id)
             yield
 
     def wait(self, review_id: int, timeout: float | None = None) -> None:
@@ -106,15 +120,8 @@ class ReviewJobs:
 
     # --- helpers ------------------------------------------------------------------------
 
-    def _provider(self, conn: sqlite3.Connection, review_id: int) -> Provider | None:
-        """The review's connection; None lets the runner record why it cannot run."""
-        row = conn.execute("SELECT connection_id FROM review WHERE id = ?", (review_id,)).fetchone()
-        if row is None or row["connection_id"] is None:
-            return None
-        try:
-            provider = provider_for(get_connection(conn, row["connection_id"]))
-        except (LookupError, ConnectionNotAvailable):
-            return None
+    def _paced(self, provider: Provider) -> Provider:
+        """The demo answers at once: pace it so the debate can be followed on screen."""
         if provider.kind == "demo" and self.demo_delay > 0:
             return PacedProvider(provider, self.demo_delay)
         return provider

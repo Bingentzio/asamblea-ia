@@ -6,14 +6,15 @@ import asyncio
 import json
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 
 from asamblea.engine import minutes, profiles, reviews, tags
+from asamblea.engine.connections import kind_of
 from asamblea.engine.export import export_call_log
 from asamblea.texts import text
-from asamblea.web.deps import Db, Jobs, conflict, not_found
+from asamblea.web.deps import ArchiveInput, Db, Jobs, conflict, not_found
 from asamblea.web.jobs import ReviewBusy
 from asamblea.web.views import ReviewView, load_view
 
@@ -42,6 +43,9 @@ class PreviewInput(BaseModel):
     review_type: reviews.ReviewType
     speaker_ids: list[str]
     rounds: int = reviews.DEFAULT_ROUNDS
+    # Characters of code and documents ticked, to estimate tokens.
+    context_chars: int = 0
+    connection_id: int | None = None
 
 
 class MissingViewpoint(BaseModel):
@@ -51,6 +55,9 @@ class MissingViewpoint(BaseModel):
 
 class Preview(BaseModel):
     estimated_calls: int
+    estimated_tokens: int
+    # The cap a review gets if the person sets none (None: no cap, as in the demo).
+    default_max_calls: int | None = None
     missing_viewpoints: list[MissingViewpoint]
     recommended_speakers: tuple[int, int] = reviews.RECOMMENDED_SPEAKERS
     max_speakers: int = reviews.MAX_SPEAKERS
@@ -66,8 +73,14 @@ def preview(db: Db, data: PreviewInput) -> Preview:
         except profiles.ProfileNotFound:
             continue
     labels = {t.slug: t.label for t in tags.list_tags(db)}
+    calls = reviews.estimate_calls(len(found), data.rounds, data.review_type)
+    kind = kind_of(db, data.connection_id) or "demo"
     return Preview(
-        estimated_calls=reviews.estimate_calls(len(found), data.rounds, data.review_type),
+        estimated_calls=calls,
+        estimated_tokens=reviews.estimate_tokens(
+            len(found), data.rounds, data.review_type, data.context_chars, kind
+        ),
+        default_max_calls=reviews.default_call_cap(kind, calls),
         missing_viewpoints=[
             MissingViewpoint(slug=s, label=labels.get(s, s))
             for s in reviews.quorum_warnings(data.review_type, found)
@@ -79,14 +92,13 @@ def preview(db: Db, data: PreviewInput) -> Preview:
 def convene(db: Db, jobs: Jobs, data: reviews.ConveneRequest) -> ReviewView:
     """Convene and start the review straight away."""
     try:
-        review_id = reviews.convene(db, data)
+        review_id = jobs.create_and_start(lambda: reviews.convene(db, data))
     except reviews.ProjectNotFound:
         raise not_found() from None
     except reviews.ConveneError as error:
         raise HTTPException(
             422, detail={"code": error.code, "message": text(f"errors.convene.{error.code}")}
         ) from None
-    jobs.start(review_id)
     return _view(db, jobs, review_id)
 
 
@@ -174,6 +186,30 @@ def adjourn(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
     view = _person_action(db, jobs, review_id, lambda: reviews.adjourn(db, review_id))
     jobs.start(review_id)
     return view
+
+
+# --- archiving and deleting -------------------------------------------------------------------
+
+
+@router.post("/reviews/{review_id}/archive")
+def archive_review(db: Db, jobs: Jobs, review_id: int, data: ArchiveInput) -> ReviewView:
+    """Hide it from the project's list, or bring it back. Possible at any moment."""
+    _require(db, review_id)
+    reviews.archive_review(db, review_id, data.archived)
+    return _view(db, jobs, review_id)
+
+
+@router.delete("/reviews/{review_id}", status_code=204, response_class=Response)
+def delete_review(db: Db, jobs: Jobs, review_id: int) -> None:
+    """Delete a review that has no approved minutes. Never while it runs."""
+    _require(db, review_id)
+    try:
+        with jobs.idle(review_id):
+            reviews.delete_review(db, review_id)
+    except ReviewBusy:
+        raise conflict("errors.review_running") from None
+    except reviews.ReviewStateError:
+        raise conflict("errors.approved_stays") from None
 
 
 class LimitInput(BaseModel):

@@ -33,6 +33,8 @@ class Project(BaseModel):
     folders: list[str] = []
     ignore_patterns: list[str] = []
     priorities: str = ""
+    # Archived projects leave the menu but keep everything; they can come back.
+    archived: bool = False
 
 
 def ensure_workspace(conn: sqlite3.Connection, name: str) -> Workspace:
@@ -136,6 +138,7 @@ def get_project(conn: sqlite3.Connection, project_id: int) -> Project:
         folders=folders,
         ignore_patterns=json.loads(row["ignore_patterns"]),
         priorities=row["priorities"],
+        archived=row["archived_at"] is not None,
     )
 
 
@@ -164,6 +167,7 @@ def set_project_folders(
 
 
 def list_projects(conn: sqlite3.Connection, workspace_id: int) -> list[Project]:
+    """Every project of the workspace, archived ones included (they say so)."""
     ids = [
         r["id"]
         for r in conn.execute(
@@ -203,3 +207,45 @@ def update_project(
             [(project_id, f) for f in folders],
         )
     return get_project(conn, project_id)
+
+
+# --- archiving and deleting -----------------------------------------------------------------
+
+
+class ProjectNameMismatch(ValueError):
+    """Deleting a project needs its exact name, typed by the person."""
+
+
+def archive_project(conn: sqlite3.Connection, project_id: int, archived: bool = True) -> Project:
+    """Hide the project from the menu, or bring it back. Nothing is deleted."""
+    get_project(conn, project_id)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE project SET archived_at = ? WHERE id = ?",
+            (utc_now() if archived else None, project_id),
+        )
+    return get_project(conn, project_id)
+
+
+def check_project_name(conn: sqlite3.Connection, project_id: int, confirm_name: str) -> None:
+    """The name typed to confirm a deletion must be the project's exact name."""
+    project = get_project(conn, project_id)
+    if confirm_name.strip() != project.name:
+        raise ProjectNameMismatch(project.name)
+
+
+def delete_project(conn: sqlite3.Connection, project_id: int, confirm_name: str) -> None:
+    """Delete the project with all its reviews and minutes, approved ones too.
+
+    The only way approved minutes are ever deleted: the person types the
+    project's name. The folders it read are never touched; only the app's own
+    records go.
+    """
+    check_project_name(conn, project_id, confirm_name)
+    with transaction(conn):
+        conn.execute(
+            "INSERT INTO deletion_permit (review_id) SELECT id FROM review WHERE project_id = ?",
+            (project_id,),
+        )
+        conn.execute("DELETE FROM project WHERE id = ?", (project_id,))
+        conn.execute("DELETE FROM deletion_permit")

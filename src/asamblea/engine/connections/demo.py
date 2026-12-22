@@ -133,7 +133,7 @@ class DemoProvider:
             stance = self._stance(rng, review, request.speaker_id)
             items.append(
                 {
-                    "agenda_item_id": item.id,
+                    "item": item.position,
                     "stance": stance,
                     "reason": self._reason(rng, stance),
                     "evidence": self._evidence(rng, review),
@@ -146,7 +146,7 @@ class DemoProvider:
         return {
             "items": [
                 {
-                    "agenda_item_id": item.id,
+                    "item": item.position,
                     "text": rng.choice(self.samples["proposal"]).format(title=item.title),
                 }
                 for item in review.items
@@ -155,24 +155,31 @@ class DemoProvider:
 
     def _statement(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
         others = [p.id for p in review.speakers if p.id != request.speaker_id]
-        pending = [a.id for a in review.amendments if a.status == "pending"]
+        pending = [
+            a.number for a in review.amendments
+            if a.status == "pending" and a.proposer_id != request.speaker_id
+        ]
         is_final = request.round == review.final_round
         items = []
         for item in review.items:
             stance = self._stance(rng, review, request.speaker_id)
             entry: dict = {
-                "agenda_item_id": item.id,
+                "item": item.position,
                 "stance": stance,
                 "target": rng.choice(others) if others and rng.random() < 0.6 else None,
                 "reason": self._reason(rng, stance),
                 "evidence": self._evidence(rng, review),
                 "amendment": None,
+                "supports_amendments": [a for a in pending if rng.random() < 0.3],
                 "objects_to_amendments": [a for a in pending if rng.random() < 0.2],
                 "changed_position": False,
                 "convinced_by": None,
             }
             words = review.proposals.get(item.id, "").split()
-            if not is_final and len(words) >= 4 and rng.random() < 0.35:
+            # The first to speak in the rounds always amends item 1, so every demo shows
+            # how amendments work; after that, by chance.
+            first_amendment = not review.amendments and item.position == 1
+            if not is_final and len(words) >= 4 and (first_amendment or rng.random() < 0.35):
                 old_text = " ".join(words[-3:])
                 entry["amendment"] = {
                     "old_text": old_text,
@@ -201,7 +208,7 @@ class DemoProvider:
             "confidence_reason": texts["confidence_reason"][0],
             "items": [
                 {
-                    "agenda_item_id": item.id,
+                    "item": item.position,
                     "agreement": texts["agreement"][moderator.item_outcome(review, item.id)],
                     "what_would_change_minds": rng.sample(texts["what_would_change_minds"], k=1),
                 }
@@ -214,6 +221,5 @@ class DemoProvider:
             ],
             "tasks": [{"description": t, "owner": "", "due_date": None} for t in texts["task"]],
             "assumptions_to_check": texts["assumption"],
-            "final_proposal": " / ".join(review.proposals.values()),
             "idea": texts["idea"] if review.review_type == "assess_idea" else None,
         }

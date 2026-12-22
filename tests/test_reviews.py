@@ -21,7 +21,7 @@ def test_quorum_warns_about_missing_viewpoints(db):
 
 
 def test_convene_freezes_context_and_profiles(db, convene):
-    review_id = convene(excluded_paths=["DECISIONS.md"])
+    review_id = convene(included_paths=["app.py"])
     state = load_review(db, review_id)
     assert list(state.files) == ["app.py"]
     assert [p.id for p in state.speakers] == ["senior-developer", "security", "qa"]

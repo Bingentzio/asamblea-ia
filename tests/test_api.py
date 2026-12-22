@@ -85,13 +85,16 @@ def test_project_with_a_missing_folder_is_rejected(client, sample, tmp_path):
     assert "no-existe" in response.json()["detail"]
 
 
-def test_context_preview_leaves_out_unticked_files(client, sample):
+def test_project_files_are_listed_and_only_the_ticked_ones_are_sent(client, sample):
     _, project = sample
-    url = f"/api/projects/{project['id']}/context"
-    every = [f["path"] for f in client.get(url).json()["included"]]
-    assert every
-    fewer = client.get(url, params={"excluded": every[0]}).json()
-    assert every[0] not in [f["path"] for f in fewer["included"]]
+    listing = client.get(f"/api/projects/{project['id']}/files").json()
+    paths = [f["path"] for f in listing["files"]]
+    assert paths == ["DECISIONS.md", "notifications.py"]
+    assert all(f["size"] > 0 for f in listing["files"]) and listing["budget"] > 0
+    view = convene(client, project, included_paths=["notifications.py"]).json()
+    client.app.state.jobs.wait(view["id"], timeout=30)
+    log = client.get(f"/api/reviews/{view['id']}/log.jsonl").text
+    assert "notifications.py" in log and "# Decisiones de la biblioteca" not in log
 
 
 # --- convening -----------------------------------------------------------------------
@@ -420,6 +423,126 @@ def test_person_action_waits_for_no_job(client, sample, monkeypatch):
         with pytest.raises(jobs_module.ReviewBusy), jobs.idle(review_id):
             pass
         assert client.post(f"/api/reviews/{review_id}/continue", headers=WRITE).status_code == 409
+        # Nor can its project go: the review would lose its rows while it runs.
+        busy = client.request(
+            "DELETE", f"/api/projects/{project['id']}", json={"name": project["name"]}, headers=WRITE
+        )
+        assert busy.status_code == 409 and client.get(f"/api/reviews/{review_id}").status_code == 200
+        # A wrong name is said first, even while a review runs.
+        wrong = client.request(
+            "DELETE", f"/api/projects/{project['id']}", json={"name": "otro"}, headers=WRITE
+        )
+        assert wrong.status_code == 422
     finally:
         release.set()
         jobs.wait(review_id, timeout=10)
+
+
+# --- connections ---------------------------------------------------------------------
+
+
+def test_claude_code_connections_are_created_tested_and_removed(client, sample, fake_claude):
+    workspace, _ = sample
+    created = client.post(
+        f"/api/workspaces/{workspace['id']}/connections",
+        json={"name": "Claude personal", "model": "haiku", "config_dir": "/home/ane/.claude-p"},
+        headers=WRITE,
+    )
+    assert created.status_code == 201
+    connection = created.json()
+    assert connection["kind"] == "claude_code"
+    assert connection["login_command"].endswith("claude auth login")
+    assert "/home/ane/.claude-p" in connection["login_command"]
+
+    account = client.get(f"/api/connections/{connection['id']}/account").json()
+    assert account["logged_in"] and account["email"] == "ane@example.org"
+    check = client.post(f"/api/connections/{connection['id']}/check", headers=WRITE)
+    assert check.status_code == 200 and check.json()["model"] == "claude-test-1"
+
+    again = client.post(
+        f"/api/workspaces/{workspace['id']}/connections", json={"name": "Claude personal"}, headers=WRITE
+    )
+    assert again.status_code == 422 and "Ya hay una conexión" in again.json()["detail"]
+
+    assert client.delete(f"/api/connections/{connection['id']}", headers=WRITE).status_code == 204
+    kinds = [c["kind"] for c in client.get(f"/api/workspaces/{workspace['id']}/connections").json()]
+    assert kinds == ["demo"]
+
+
+def test_a_failing_connection_shows_the_programs_own_message(client, sample, fake_claude, monkeypatch):
+    workspace, _ = sample
+    connection = client.post(
+        f"/api/workspaces/{workspace['id']}/connections", json={"name": "Claude"}, headers=WRITE
+    ).json()
+    monkeypatch.setenv("FAKE_MODE", "limit")
+    check = client.post(f"/api/connections/{connection['id']}/check", headers=WRITE)
+    assert check.status_code == 502 and "usage limit reached" in check.json()["detail"]
+
+
+def test_the_demo_connection_cannot_be_removed(client, sample):
+    _, project = sample
+    answer = client.delete(f"/api/connections/{project['default_connection_id']}", headers=WRITE)
+    assert answer.status_code == 422
+
+
+def test_preview_estimates_tokens_and_the_default_cap(client, sample, fake_claude):
+    workspace, project = sample
+    connection = client.post(
+        f"/api/workspaces/{workspace['id']}/connections", json={"name": "Claude"}, headers=WRITE
+    ).json()
+    body = {"review_type": "code_review", "speaker_ids": ["senior-developer", "security", "qa"], "rounds": 1}
+
+    def preview(**extra):
+        return client.post("/api/reviews/preview", json={**body, **extra}, headers=WRITE).json()
+
+    demo = preview(connection_id=project["default_connection_id"])
+    real = preview(connection_id=connection["id"], context_chars=40_000)
+    assert demo["default_max_calls"] is None
+    assert real["default_max_calls"] == real["estimated_calls"] + 3
+    assert real["estimated_tokens"] > demo["estimated_tokens"]
+
+
+def test_convening_remembers_the_connection_in_the_project(client, sample, fake_claude):
+    workspace, project = sample
+    connection = client.post(
+        f"/api/workspaces/{workspace['id']}/connections", json={"name": "Claude"}, headers=WRITE
+    ).json()
+    view = convene(client, project, connection_id=connection["id"]).json()
+    assert view["max_calls"] is not None
+    assert client.get(f"/api/projects/{project['id']}").json()["default_connection_id"] == connection["id"]
+
+
+def test_reviews_are_archived_and_deleted_but_approved_minutes_stay(client, sample):
+    _, project = sample
+    first = convene(client, project).json()["id"]
+    second = convene(client, project).json()["id"]
+    run_to_stop(client, first)
+    run_to_stop(client, second)
+
+    archived = client.post(f"/api/reviews/{first}/archive", json={"archived": True}, headers=WRITE)
+    assert archived.json()["archived"] is True
+    listed = client.get(f"/api/projects/{project['id']}/reviews").json()
+    assert [r["archived"] for r in listed] == [False, True]
+
+    assert client.delete(f"/api/reviews/{second}", headers=WRITE).status_code == 204
+    assert client.get(f"/api/reviews/{second}").status_code == 404
+
+    client.post(f"/api/reviews/{first}/approve", headers=WRITE)
+    refused = client.delete(f"/api/reviews/{first}", headers=WRITE)
+    assert refused.status_code == 409 and "archivarla" in refused.json()["detail"]
+
+
+def test_a_project_is_deleted_only_with_its_name(client, sample, tmp_path):
+    _, project = sample
+    review_id = convene(client, project).json()["id"]
+    run_to_stop(client, review_id)
+    client.post(f"/api/reviews/{review_id}/approve", headers=WRITE)
+    url = f"/api/projects/{project['id']}"
+
+    assert client.post(f"{url}/archive", json={"archived": True}, headers=WRITE).json()["archived"]
+    wrong = client.request("DELETE", url, json={"name": "otro"}, headers=WRITE)
+    assert wrong.status_code == 422 and "no coincide" in wrong.json()["detail"]
+    right = client.request("DELETE", url, json={"name": project["name"]}, headers=WRITE)
+    assert right.status_code == 204
+    assert client.get(url).status_code == 404
+    assert client.get(f"/api/reviews/{review_id}").status_code == 404

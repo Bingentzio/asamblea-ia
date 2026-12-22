@@ -79,3 +79,23 @@ def test_minutes_order_follows_the_spec(db, finished):
              "## Desacuerdos y opiniones particulares", "## Respaldo", "## Contexto", "## Decisión"]
     positions = [text.index(h) for h in order]
     assert positions == sorted(positions)
+
+
+def test_approved_minutes_are_numbered_in_their_project_and_never_renumbered(db, convene):
+    first, second, third = (convene() for _ in range(3))
+    for review_id in (first, second, third):
+        ReviewRunner(db).run(review_id)
+    assert minutes.get_minutes(db, first)["number"] is None  # A draft has no number.
+
+    minutes.approve(db, second)
+    minutes.approve(db, first)
+    assert minutes.get_minutes(db, second)["number"] == 1  # In the order they are approved.
+    assert minutes.get_minutes(db, first)["number"] == 2
+    assert minutes.get_minutes(db, first)["markdown"].startswith("# Acta n.º 2: ")
+
+    # Minutes deleted by hand leave a gap: their number is never given again.
+    db.execute("INSERT INTO deletion_permit (review_id) VALUES (?)", (first,))
+    db.execute("DELETE FROM review WHERE id = ?", (first,))
+    db.execute("DELETE FROM deletion_permit")
+    minutes.approve(db, third)
+    assert minutes.get_minutes(db, third)["number"] == 3

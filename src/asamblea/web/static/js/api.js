@@ -27,7 +27,8 @@ async function request(method, path, body) {
     options.body = JSON.stringify(body);
   }
   const response = await fetch(path, options);
-  const data = response.headers.get("content-type")?.includes("json") ? await response.json() : null;
+  const hasJson = response.status !== 204 && response.headers.get("content-type")?.includes("json");
+  const data = hasJson ? await response.json() : null;
   if (!response.ok) throw new ApiError(response.status, data?.detail);
   return data;
 }
@@ -36,4 +37,5 @@ export const api = {
   get: (path) => request("GET", path),
   post: (path, body) => request("POST", path, body ?? {}),
   put: (path, body) => request("PUT", path, body),
+  delete: (path, body) => request("DELETE", path, body),
 };

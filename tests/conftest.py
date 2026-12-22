@@ -1,4 +1,8 @@
 import json
+import os
+import stat
+import sys
+import textwrap
 
 import pytest
 from fastapi.testclient import TestClient
@@ -114,18 +118,18 @@ class ScriptedProvider:
         review = request.review
         key = (request.task, request.speaker_id, request.round)
         extra = self.overrides.get(key, {})
-        items = [item.id for item in review.items]
+        items = [item.position for item in review.items]
         if request.task == "initial_report":
-            body = {"items": [{"agenda_item_id": i, "stance": "support", "reason": "ok",
+            body = {"items": [{"item": i, "stance": "support", "reason": "ok",
                                "evidence": [{"basis": "assumption"}], **extra} for i in items]}
         elif request.task == "proposal":
-            body = {"items": [{"agenda_item_id": i, "text": "Reintentar cinco veces con espera",
+            body = {"items": [{"item": i, "text": "Reintentar cinco veces con espera",
                                **extra} for i in items]}
         elif request.task == "statement":
-            item = {"agenda_item_id": None, "stance": "support", "reason": "de acuerdo"}
+            item = {"item": None, "stance": "support", "reason": "de acuerdo"}
             if request.round == review.final_round:
                 item["vote"] = {"vote": "for", "reason": "bien"}
-            body = {"items": [{**item, "agenda_item_id": i, **extra} for i in items]}
+            body = {"items": [{**item, "item": i, **extra} for i in items]}
         else:
             body = {"summary": "Resumen", "items": [], **extra}
         return CompletionResult(text=json.dumps(body), model="scripted")
@@ -134,3 +138,75 @@ class ScriptedProvider:
 @pytest.fixture
 def scripted():
     return ScriptedProvider
+
+
+# --- a fake Claude Code -------------------------------------------------------------
+
+FAKE = textwrap.dedent(
+    """\
+    import json, os, sys
+    from pathlib import Path
+
+    log = Path(os.environ["FAKE_LOG"])
+    mode = os.environ.get("FAKE_MODE", "ok")
+    args = sys.argv[1:]
+    if args[:2] == ["auth", "status"]:
+        print(json.dumps({"loggedIn": mode != "logged_out", "email": "ane@example.org",
+                          "orgName": "Personal", "authMethod": "claude.ai",
+                          "subscriptionType": "pro"}))
+        sys.exit(0)
+    files = sorted(str(p.relative_to(Path.cwd())) for p in Path.cwd().rglob("*") if p.is_file())
+    system = Path(args[args.index("--system-prompt-file") + 1]).read_text(encoding="utf-8")
+    settings = json.loads(Path(args[args.index("--settings") + 1]).read_text(encoding="utf-8"))
+    record = {"args": args, "cwd": os.getcwd(), "files": files, "stdin": sys.stdin.read(),
+              "system": system, "settings": settings,
+              "env": {k: os.environ.get(k) for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
+                                                      "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR")}}
+    with log.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(record) + "\\n")
+    if mode == "limit":
+        print(json.dumps({"type": "result", "is_error": True,
+                          "result": "Claude usage limit reached. Your limit will reset at 5pm."}))
+        sys.exit(1)
+    if mode == "crash":
+        print("organization policy forbids this account", file=sys.stderr)
+        sys.exit(2)
+    answer = os.environ.get("FAKE_ANSWER", '{"ok": true}')
+    print(json.dumps({"type": "result", "is_error": False, "result": answer,
+                      "usage": {"input_tokens": 10, "cache_creation_input_tokens": 100,
+                                "cache_read_input_tokens": 1000, "output_tokens": 50},
+                      "modelUsage": {"claude-test-1": {}}}))
+    """
+)
+
+
+@pytest.fixture
+def fake_claude(tmp_path, monkeypatch):
+    """A fake ``claude``, also first in PATH; what it got is in ``calls()``.
+
+    ``FAKE_MODE`` changes what it answers: ok, limit, crash or logged_out.
+    Nothing in the tests runs the real program or uses an account.
+    """
+    script = tmp_path / "fake_claude.py"
+    script.write_text(FAKE, encoding="utf-8")
+    if os.name == "nt":
+        program = tmp_path / "claude.cmd"
+        program.write_text(f'@"{sys.executable}" "{script}" %*\n', encoding="utf-8")
+    else:
+        program = tmp_path / "claude"
+        program.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
+        program.chmod(program.stat().st_mode | stat.S_IEXEC)
+    log = tmp_path / "calls.jsonl"
+    monkeypatch.setenv("FAKE_LOG", str(log))
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ.get('PATH', '')}")
+
+    class Fake:
+        path = str(program)
+
+        @staticmethod
+        def calls():
+            if not log.exists():
+                return []
+            return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+
+    return Fake

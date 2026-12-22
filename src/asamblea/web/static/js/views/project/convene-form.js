@@ -3,9 +3,10 @@
 // ctx (from index.js): { state, form, redraw, changed, convene, choosePeople,
 // setReviewType, chooseSpeakers }. Typing only updates `form`; choices that
 // change the estimate call `changed`, which redraws.
-import { errorBox, person } from "../../components.js";
+import { errorBox, linkButton, person } from "../../components.js";
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
+import { accountName } from "../connections.js";
 import { options } from "./options.js";
 
 const REVIEW_TYPES = ["validate_decision", "code_review", "propose_changes", "assess_idea"];
@@ -28,11 +29,16 @@ export function conveneForm(ctx) {
       "div",
       { class: "row-between convene-footer" },
       h(
-        "span",
-        { class: "muted small" },
-        t("ui.project.estimate", { calls: state.preview?.estimated_calls ?? "…" }),
-        " · ",
-        t("ui.common.demo_note"),
+        "div",
+        { class: "convene-facts" },
+        connectionPicker(ctx),
+        // What it will spend, and with which account: one line each.
+        h(
+          "div",
+          { class: "muted small convene-notes" },
+          h("span", {}, estimate(state.preview)),
+          h("span", {}, connectionNote(ctx)),
+        ),
       ),
       h(
         "button",
@@ -43,22 +49,67 @@ export function conveneForm(ctx) {
   );
 }
 
+/** "Unas 17 llamadas y unos 130 mil tokens". */
+function estimate(preview) {
+  if (!preview) return t("ui.project.estimate", { calls: "…", tokens: "…" });
+  const tokens = preview.estimated_tokens;
+  return t("ui.project.estimate", {
+    calls: preview.estimated_calls,
+    tokens: tokens >= 1000 ? t("ui.project.thousands", { count: Math.round(tokens / 1000) }) : tokens,
+  });
+}
+
+function connectionPicker({ state, form, setConnection }) {
+  if (state.connections.length < 2) return null;
+  return h(
+    "label",
+    { class: "field inline connection-picker" },
+    h("span", { class: "label" }, t("ui.project.connection")),
+    h(
+      "select",
+      { onChange: (event) => setConnection(Number(event.target.value)) },
+      state.connections.map((c) =>
+        h("option", { value: c.id, selected: c.id === form.connection_id }, `${c.name} (${t(`ui.connections.kinds.${c.kind}`)})`),
+      ),
+    ),
+  );
+}
+
+/** What the chosen connection means: the demo spends nothing; Claude Code shows its account. */
+function connectionNote({ state, form }) {
+  const connection = state.connections.find((c) => c.id === form.connection_id);
+  if (!connection || connection.kind === "demo") return t("ui.common.demo_note");
+  const account = state.account;
+  if (!account || account.loading) return t("ui.project.account_checking");
+  if (account.error) return h("span", { class: "text-rebut" }, t("ui.project.account_failed", { message: account.error.message }));
+  if (!account.data?.logged_in) return h("a", { href: "#/conexiones", class: "text-qualify strong" }, t("ui.project.not_logged_in"));
+  return h("span", { class: "strong" }, t("ui.project.account", { who: accountName(account.data) }));
+}
+
+/** The four kinds of review, and under them when to choose the one chosen. */
 function typeChooser({ form, setReviewType }) {
   return h(
     "div",
-    { class: "chips", role: "group", "aria-label": t("ui.project.headline") },
-    REVIEW_TYPES.map((type) =>
-      h(
-        "button",
-        {
-          type: "button",
-          class: "chip",
-          "aria-pressed": String(form.review_type === type),
-          onClick: () => setReviewType(type),
-        },
-        t(`review_types.${type}`),
+    { class: "type-chooser" },
+    h(
+      "div",
+      { class: "chips", role: "group", "aria-label": t("ui.project.headline") },
+      REVIEW_TYPES.map((type) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: "chip",
+            title: t(`review_type_hints.${type}`),
+            "aria-pressed": String(form.review_type === type),
+            "aria-describedby": form.review_type === type ? "review-type-hint" : null,
+            onClick: () => setReviewType(type),
+          },
+          t(`review_types.${type}`),
+        ),
       ),
     ),
+    h("p", { id: "review-type-hint", class: "small type-hint" }, t(`review_type_hints.${form.review_type}`)),
   );
 }
 
@@ -66,7 +117,7 @@ function questionField({ form }) {
   const question = h("textarea", {
     rows: 3,
     value: form.question,
-    placeholder: t("ui.project.question_placeholder"),
+    placeholder: t(`ui.project.question_placeholder_${form.review_type}`),
     onInput: (event) => {
       form.question = event.target.value;
     },
@@ -92,22 +143,12 @@ function agendaEditor({ form, redraw }) {
           type: "text",
           value: item.title,
           placeholder: t("ui.project.item_placeholder"),
-          "aria-label": `${t("ui.project.agenda")} ${index + 1}`,
+          "aria-label": t("ui.project.agenda_item_label", { n: index + 1 }),
           onInput: (event) => {
             item.title = event.target.value;
           },
         }),
-        validating
-          ? h("textarea", {
-              rows: 2,
-              value: item.description,
-              placeholder: t("ui.project.decision_placeholder"),
-              "aria-label": t("ui.project.decision_placeholder"),
-              onInput: (event) => {
-                item.description = event.target.value;
-              },
-            })
-          : null,
+        validating ? decisionBox(item) : null,
       ),
       canRemove
         ? linkButton(t("ui.project.remove_item"), () => {
@@ -131,8 +172,18 @@ function agendaEditor({ form, redraw }) {
           })
         : null,
     ),
+    validating ? h("p", { class: "small muted" }, t("ui.project.decision_hint")) : null,
     h("ol", {}, form.agenda.map(itemRow)),
   );
+}
+
+/**
+ * A decision to validate is a statement ("El precio será 4,99 €"). A question
+ * ("¿Es correcto el precio?", "tendrá público o no") leaves nothing to amend.
+ */
+export function looksLikeAQuestion(text) {
+  const clean = text.trim();
+  return clean.includes("?") || /\bo no\.?$/i.test(clean);
 }
 
 function speakers({ state, form, choosePeople }) {
@@ -168,6 +219,29 @@ function quorumWarning({ state, choosePeople }) {
   );
 }
 
-function linkButton(label, onClick) {
-  return h("button", { type: "button", class: "link", onClick }, label);
+
+/**
+ * When validating a decision, the decision itself; a warning if it reads like a
+ * question. Checked when leaving the box, and only the warning changes: a redraw
+ * there would swallow the click that took the focus away.
+ */
+function decisionBox(item) {
+  const warning = h("p", { class: "small notice warning" }, t("ui.project.decision_is_a_question"));
+  const check = () => {
+    warning.hidden = !looksLikeAQuestion(item.description);
+  };
+  check();
+  return [
+    h("textarea", {
+      rows: 2,
+      value: item.description,
+      placeholder: t("ui.project.decision_placeholder"),
+      "aria-label": t("ui.project.decision_placeholder"),
+      onInput: (event) => {
+        item.description = event.target.value;
+      },
+      onChange: check,
+    }),
+    warning,
+  ];
 }
