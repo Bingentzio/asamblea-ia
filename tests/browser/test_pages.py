@@ -467,3 +467,22 @@ def test_leaving_a_screen_closes_its_dialogs(app_page, server):
     page.go_forward()
     expect(page).to_have_url(re.compile(r"#/conexiones$"))
     expect(page.locator("dialog")).to_have_count(0)
+
+
+def test_the_theme_is_chosen_in_the_menu_and_kept(app_page):
+    page = app_page
+    html = page.locator("html")
+    page.emulate_media(color_scheme="light")
+    expect(html).to_have_attribute("data-theme", "light")
+
+    page.get_by_role("button", name="Oscuro").click()
+    expect(html).to_have_attribute("data-theme", "dark")
+    page.reload()
+    expect(html).to_have_attribute("data-theme", "dark")
+    expect(page.get_by_role("button", name="Oscuro")).to_have_attribute("aria-pressed", "true")
+
+    # "Auto" follows the system again, also when the system changes.
+    page.get_by_role("button", name="Auto").click()
+    expect(html).to_have_attribute("data-theme", "light")
+    page.emulate_media(color_scheme="dark")
+    expect(html).to_have_attribute("data-theme", "dark")

@@ -33,7 +33,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Entre rondas tienes la palabra: añadir un dato o una corrección, seguir o levantar la sesión. Si la revisión se detiene, se reanuda con un botón.
   - El acta: resultado primero, con la propuesta final de cada punto y el gasto; después acuerdos, tareas, votación, desacuerdos y las enmiendas que quedaron fuera, plegadas. Tu voto aparte, tu decisión con su motivo, corrección del borrador y aprobación. Se descarga en Markdown, y el registro completo en JSONL.
   - Archivar y borrar. Archivar un proyecto o una asamblea solo la saca de las listas: se guarda todo y se recupera con un botón. Una asamblea sin acta aprobada (una prueba, una detenida, un borrador) se puede borrar. Un acta aprobada no se borra nunca sola: solo al borrar su proyecto entero, que pide escribir su nombre. Tus carpetas no se tocan en ningún caso.
-  - Modo claro y oscuro según el sistema, y versión para pantallas estrechas, con un selector de proyecto en la cabecera.
+  - Modo claro y oscuro: se elige al pie del menú (Auto, Claro u Oscuro); «Auto» sigue al sistema y la elección se recuerda en el navegador. Versión para pantallas estrechas, con un selector de proyecto en la cabecera.
   - Cada participante tiene una cara de estilo cómic, dibujada en el navegador a partir de su semilla, sin IA ni conexión. Su expresión cambia según apoye, matice o rebata. La cara no se envía al modelo.
 
 ## Instalar y arrancar

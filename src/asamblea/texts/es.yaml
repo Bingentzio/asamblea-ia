@@ -211,6 +211,10 @@ ui:
     # Language for dates and numbers shown in the page.
     locale: es
   menu:
+    theme: Aspecto
+    theme_auto: Auto
+    theme_light: Claro
+    theme_dark: Oscuro
     label: Principal
     workspace: "Espacio: {name}"
     project: Proyecto

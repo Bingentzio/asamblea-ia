@@ -1,5 +1,5 @@
 // Side menu: sections of the app and the projects of the workspace.
-import { h, mount } from "../dom.js";
+import { h, mount, svg } from "../dom.js";
 import { icon } from "../icons.js";
 import { app, reloadProjects } from "../main.js";
 import { t } from "../texts.js";
@@ -23,7 +23,7 @@ export function renderMenu() {
   };
   mount(
     nav,
-    h("div", { class: "brand" }, t("app.name")),
+    h("div", { class: "brand" }, brandMark(), h("span", {}, t("app.name"))),
     h("div", { class: "workspace" }, t("ui.menu.workspace", { name: app.workspace.name })),
     h(
       "ul",
@@ -63,6 +63,7 @@ export function renderMenu() {
           h("ul", { class: "projects" }, archived.map(projectLink)),
         )
       : null,
+    themeSwitch(),
   );
 }
 
@@ -73,4 +74,43 @@ function projectLink(project) {
     {},
     h("a", { href: `#/proyecto/${project.id}`, class: current ? "current" : null, "aria-current": current ? "true" : null }, project.name),
   );
+}
+
+/** The logo: seats in a semicircle around the lectern, drawn like the hall. */
+function brandMark() {
+  const seats = [
+    [5, 17],
+    [8.5, 9.5],
+    [16, 5],
+    [23.5, 9.5],
+    [27, 17],
+  ];
+  return svg(
+    "svg",
+    { class: "brand-mark", width: 32, height: 32, viewBox: "0 0 32 32", "aria-hidden": "true" },
+    svg("rect", { x: 0.5, y: 0.5, width: 31, height: 31, rx: 9, class: "brand-bg" }),
+    ...seats.map(([cx, cy]) => svg("circle", { cx, cy, r: 2.6, class: "brand-seat" })),
+    svg("rect", { x: 12, y: 18, width: 8, height: 9, rx: 1.5, class: "brand-lectern" }),
+  );
+}
+
+/** Light, dark or as the system: three buttons, each with its icon and its name. */
+function themeSwitch() {
+  const chosen = window.asambleaTheme?.chosen() ?? "auto";
+  const buttons = ["auto", "light", "dark"].map((choice) =>
+    h(
+      "button",
+      {
+        type: "button",
+        "aria-pressed": String(choice === chosen),
+        onClick: (event) => {
+          window.asambleaTheme?.choose(choice);
+          for (const b of buttons) b.setAttribute("aria-pressed", String(b === event.currentTarget));
+        },
+      },
+      icon({ auto: "auto", light: "sun", dark: "moon" }[choice], 15),
+      h("span", {}, t(`ui.menu.theme_${choice}`)),
+    ),
+  );
+  return h("div", { class: "theme-switch", role: "group", "aria-label": t("ui.menu.theme") }, buttons);
 }
