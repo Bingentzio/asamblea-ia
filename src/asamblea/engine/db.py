@@ -65,6 +65,11 @@ class Migration:
     sql: str
 
     @property
+    def rebuilds_tables(self) -> bool:
+        """Starts with "-- rebuilds tables": it runs with foreign keys off, as SQLite asks."""
+        return self.sql.lstrip().startswith("-- rebuilds tables")
+
+    @property
     def checksum(self) -> str:
         return hashlib.sha256(self.sql.encode("utf-8")).hexdigest()
 
@@ -112,13 +117,23 @@ def migrate(conn: sqlite3.Connection) -> list[str]:
             f"{migration.sql}\n;"
             "INSERT INTO schema_migration (version, name, checksum, applied_at) VALUES "
             f"({migration.version}, '{migration.name}', '{migration.checksum}', '{utc_now()}');\n"
-            "COMMIT;"
         )
+        # Dropping a table with foreign keys on would delete the rows that point to it.
+        # SQLite's way: switch them off (only outside a transaction), rebuild, then check.
+        keys_on = conn.execute("PRAGMA foreign_keys").fetchone()[0]
+        if migration.rebuilds_tables:
+            conn.execute("PRAGMA foreign_keys = OFF")
         try:
             conn.executescript(script)
+            broken = conn.execute("PRAGMA foreign_key_check").fetchall()
+            if broken:
+                raise sqlite3.IntegrityError(f"Migration {migration.version:04d} broke foreign keys")
+            conn.execute("COMMIT")
         except sqlite3.Error:
             if conn.in_transaction:
                 conn.execute("ROLLBACK")
             raise
+        finally:
+            conn.execute(f"PRAGMA foreign_keys = {'ON' if keys_on else 'OFF'}")
         applied.append(f"{migration.version:04d}_{migration.name}")
     return applied

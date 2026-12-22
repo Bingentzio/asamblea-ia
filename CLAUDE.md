@@ -97,6 +97,7 @@ No se copian el voto vinculante, la delegación de voto, los plazos legales ni u
 2. **Revisar código.**
 3. **Proponer cambios** o actualizaciones.
 4. **Valorar una idea.** No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo.
+5. **Explorar opciones.** Para saber de qué formas se puede hacer algo: cada ponente propone caminos desde su punto de vista y el acta los compara en una tabla por coste, riesgo, plazo y quién los apoya, con la que el debate prefiere.
 
 ## Fichas
 
@@ -127,10 +128,10 @@ Así la app sirve igual para código, documentos, decisiones o ideas: en una ide
 
 Fichas de serie:
 
-- **Desarrollo:** desarrollador sénior, desarrollador júnior, quien lo mantendrá en dos años.
+- **Desarrollo:** desarrollador sénior, quien lo mantendrá en dos años.
 - **Dirección técnica:** tech lead, arquitecto, especialista en bases de datos.
 - **Producto:** product manager, UX, accesibilidad, usuario final, analista de alternativas (busca en internet).
-- **Riesgo:** ciberseguridad, QA, operaciones, DevOps (contenedores, CI/CD e infraestructura), datos y privacidad, soporte técnico (SAT).
+- **Riesgo:** ciberseguridad, QA, DevOps y operaciones (contenedores, CI/CD, infraestructura, alertas y copias), datos y privacidad, soporte técnico (SAT).
 - **Negocio:** costes.
 - **General:** abogado del diablo, redactora técnica (revisa los documentos).
 - **Paquete almacén:** responsable de almacén, operario.

@@ -129,6 +129,7 @@ review_types:
   code_review: Revisar código
   propose_changes: Proponer cambios
   assess_idea: Valorar una idea
+  explore_options: Explorar opciones
 
 # When to choose each kind of review: shown under the choice when convening.
 review_type_hints:
@@ -136,6 +137,7 @@ review_type_hints:
   code_review: "Para revisar el código de las carpetas del proyecto tal como está. Buscan fallos, riesgos y qué cambiarían, citando el código."
   propose_changes: "Para buscar mejoras o actualizaciones de algo que ya existe. Proponen cambios y comparan lo que cuestan con lo que aportan."
   assess_idea: "Para algo que aún no existe. No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo."
+  explore_options: "Para saber de qué formas se puede hacer algo. Cada ponente propone caminos desde su punto de vista, y el acta los compara por coste, riesgo y plazo."
 
 stances:
   support: Apoya
@@ -211,6 +213,13 @@ minutes:
   idea_must_be_true: "Qué tendría que ser cierto:"
   idea_most_doubtful: "Lo más dudoso:"
   idea_cheapest_test: "La prueba más barata para comprobarlo:"
+  options: Opciones comparadas
+  option_name: Opción
+  option_cost: Coste
+  option_risk: Riesgo principal
+  option_time: Plazo
+  option_backed_by: La apoyan
+  option_recommended: "La que el debate prefiere:"
   question: "Pregunta: {question}"
   review_type: "Tipo: {review_type}"
   speakers: "Ponentes: {names}"
@@ -390,6 +399,7 @@ ui:
     question_placeholder_code_review: Por ejemplo, ¿está bien resuelto el envío de recordatorios? ¿Qué cambiarías?
     question_placeholder_propose_changes: Por ejemplo, ¿qué cambiarías en los recordatorios para que lleguen a más socios?
     question_placeholder_assess_idea: Por ejemplo, ¿y si los socios pudieran reservar libros desde el móvil?
+    question_placeholder_explore_options: Por ejemplo, ¿de qué formas podríamos avisar a los socios que no leen el correo?
     agenda: Orden del día
     add_item: + Añadir punto
     remove_item: Quitar

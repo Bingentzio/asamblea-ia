@@ -225,4 +225,6 @@ class DemoProvider:
             "tasks": [{"description": t, "owner": "", "due_date": None} for t in texts["task"]],
             "assumptions_to_check": texts["assumption"],
             "idea": texts["idea"] if review.review_type == "assess_idea" else None,
+            "options": texts["options"] if review.review_type == "explore_options" else [],
+            "recommended": texts["recommended"] if review.review_type == "explore_options" else "",
         }

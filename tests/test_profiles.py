@@ -10,14 +10,14 @@ from asamblea.engine.profiles import (
 from asamblea.engine.tags import load_fixed_tags
 
 EXPECTED_BUILTINS = {
-    "senior-developer", "junior-developer", "future-maintainer",
+    "senior-developer", "future-maintainer",
     "tech-lead", "architect",
     "product-manager", "ux-designer", "end-user", "alternatives",
     "security", "qa", "operations", "data-privacy", "support",
     "costs", "devils-advocate",
     "warehouse-manager", "warehouse-operator",
     "genre-player", "game-designer", "theme-fan", "mobile-developer",
-    "devops", "accessibility", "database", "technical-writer",
+    "accessibility", "database", "technical-writer",
 }
 
 

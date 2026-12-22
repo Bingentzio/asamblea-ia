@@ -78,7 +78,8 @@ def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
     from asamblea.engine import reviews
 
     seen = {}
-    for review_type in ("validate_decision", "code_review", "propose_changes", "assess_idea"):
+    every_type = ("validate_decision", "code_review", "propose_changes", "assess_idea", "explore_options")
+    for review_type in every_type:
         provider = scripted(None)
         agenda = [reviews.AgendaItemInput(title="Reintentos", description="Reintentamos tres veces.")]
         review_id = convene(review_type=review_type, agenda=agenda)
@@ -92,12 +93,16 @@ def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
 
     # Validating a decision: the decision itself is the proposal, no call for it.
     assert "proposal" not in seen["validate_decision"]
-    for review_type in ("code_review", "propose_changes", "assess_idea"):
+    for review_type in ("code_review", "propose_changes", "assess_idea", "explore_options"):
         assert prompts.PROPOSAL_FOCUS[review_type] in seen[review_type]["proposal"].prompt
     # An idea is never put to a plain yes or no: what is voted is the cheapest test.
     assert "not a yes or no to the idea" in seen["assess_idea"]["proposal"].prompt
     assert '"idea"' in seen["assess_idea"]["minutes"].prompt
     assert '"idea"' not in seen["code_review"]["minutes"].prompt
+    # Exploring options: each brings its own, and the minutes compare them.
+    assert "propose one or two concrete options" in seen["explore_options"]["initial_report"].prompt
+    assert '"options"' in seen["explore_options"]["minutes"].prompt
+    assert '"options"' not in seen["assess_idea"]["minutes"].prompt
 
 
 def test_each_profile_reads_only_its_material(db, convene):

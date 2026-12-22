@@ -45,6 +45,11 @@ REVIEW_GOALS = {
         "Assess an idea. Do not give a plain yes or no: say what would have to be true, "
         "what is most doubtful, and the cheapest test that would check it."
     ),
+    "explore_options": (
+        "Explore ways to do something. Bring concrete options, each from your own viewpoint, and "
+        "compare them by what they cost, their risk and how long they take. Do not settle on one "
+        "unless the debate shows it is clearly better."
+    ),
 }
 
 # What a stance means in each kind of review, said in the initial report.
@@ -58,6 +63,10 @@ STANCE_MEANING = {
     "Say what each change costs and brings.",
     "assess_idea": "Your stance is on whether the idea is worth testing, not whether it will work: support, "
     "rebut or qualify. In your reason say what would have to be true and what you doubt most.",
+    "explore_options": "In your reason propose one or two concrete options from your viewpoint: what to do, "
+    "how, a rough effort and the main risk. Your stance is on the options already on the table: support "
+    "the one you prefer, rebut one that would fail, qualify one that needs changes. Bring an option "
+    "nobody else would think of rather than repeating one.",
 }
 
 # What the secretary's first proposal is in each kind of review. To validate a
@@ -67,6 +76,9 @@ PROPOSAL_FOCUS = {
     "propose_changes": "the change to make, with its scope",
     "assess_idea": "the next step, not a yes or no to the idea: the cheapest test that would check what is "
     "most doubtful",
+    "explore_options": "the options found, side by side (two to four, the most different ones), each in one "
+    "line with what it is, its rough cost, its main risk and how long it takes, ending with the one that "
+    "looks best for now and why",
 }
 
 STUBBORNNESS = {
@@ -583,6 +595,17 @@ def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
         idea_rule = (
             "\nThis is an idea, so do not give a plain yes or no: in \"idea\" say what would have "
             "to be true, what is most doubtful and the cheapest test that would check it."
+        )
+    if state.review_type == "explore_options":
+        example["options"] = [
+            {"name": "...", "what": "...", "cost": "...", "risk": "...", "time": "...", "backed_by": ["..."]}
+        ]
+        example["recommended"] = "..."
+        idea_rule = (
+            "\nThis explores options: in \"options\" list every distinct option the debate brought "
+            "(two to five), each with what it is, its rough cost, its main risk, how long it takes and "
+            "the speakers who backed it (by name). In \"recommended\" say which one the debate favours "
+            "and why, or that it did not favour any."
         )
     votes = "\n".join(
         f"- Item {state.position_of(v.agenda_item_id)}: {_names(state, [v.voter_id])} votes "

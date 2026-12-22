@@ -137,13 +137,13 @@ def test_preview_says_who_searches_the_internet_and_if_nobody_reads_in_depth(cli
 
 def test_preview_says_who_has_nothing_to_read(client):
     def preview(files):
-        speakers = ["devops", "technical-writer", "end-user"]
+        speakers = ["operations", "technical-writer", "end-user"]
         body = {"review_type": "assess_idea", "speaker_ids": speakers, "files": files}
         return client.post("/api/reviews/preview", json=body, headers=WRITE).json()
 
     # Only documents: the DevOps engineer reads configuration and server code, of which there is none.
     only_docs = preview([{"path": "docs/idea.md", "size": 3_000}])
-    assert only_docs["nothing_to_read"] == ["Ibai"]
+    assert only_docs["nothing_to_read"] == ["Itziar"]
     # Nothing ticked: an idea without files is normal, nobody is warned.
     assert preview([])["nothing_to_read"] == []
 

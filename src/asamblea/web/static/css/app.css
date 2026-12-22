@@ -890,3 +890,9 @@ table.ballot tbody th { font-weight: 700; }
 /* The kind of each file, in the list of files to send. */
 .file-kind { font-size: .72rem; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); white-space: nowrap; }
 .material-options .form-check { margin: 2px 0; }
+
+/* Options compared, in the minutes. */
+.table-scroll { overflow-x: auto; }
+.options-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.options-table th, .options-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.options-table th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }

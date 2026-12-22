@@ -183,6 +183,8 @@ def render_markdown(
     out += _result(payload)
     if state.review_type == "assess_idea" and payload["secretary"].get("idea"):
         out += _idea(payload["secretary"]["idea"])
+    if state.review_type == "explore_options" and payload["secretary"].get("options"):
+        out += _options(payload["secretary"]["options"], payload["secretary"].get("recommended", ""))
     out += _agreements(payload)
     out += _tasks(payload)
     out += _ballot(state, payload)
@@ -295,6 +297,28 @@ def _idea(idea: dict) -> list[str]:
         "",
         f"**{text('minutes.idea_cheapest_test')}** {idea['cheapest_test']}",
     ]
+
+
+def _cell(value: str) -> str:
+    return value.replace("|", "/").replace("\n", " ")
+
+
+def _options(options: list[dict], recommended: str) -> list[str]:
+    """Exploring options: each way to do it beside the others, and the one favoured."""
+    backed = any(o.get("backed_by") for o in options)
+    keys = ("name", "cost", "risk", "time", "backed_by") if backed else ("name", "cost", "risk", "time")
+    head = [text(f"minutes.option_{k}") for k in keys]
+    lines = ["", f"## {text('minutes.options')}", ""]
+    lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    for o in options:
+        name = f"**{_cell(o['name'])}**" + (f": {_cell(o['what'])}" if o.get("what") else "")
+        cells = [name, _cell(o.get("cost", "")), _cell(o.get("risk", "")), _cell(o.get("time", ""))]
+        if backed:
+            cells.append(_cell(", ".join(o.get("backed_by", []))))
+        lines.append("| " + " | ".join(cells) + " |")
+    if recommended:
+        lines += ["", f"**{text('minutes.option_recommended')}** {recommended}"]
+    return lines
 
 
 def _agreements(payload: dict) -> list[str]:

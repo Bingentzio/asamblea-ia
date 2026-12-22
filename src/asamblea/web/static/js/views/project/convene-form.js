@@ -9,7 +9,7 @@ import { t } from "../../texts.js";
 import { accountName } from "../connections.js";
 import { options } from "./options.js";
 
-const REVIEW_TYPES = ["validate_decision", "code_review", "propose_changes", "assess_idea"];
+const REVIEW_TYPES = ["validate_decision", "code_review", "propose_changes", "assess_idea", "explore_options"];
 const MAX_AGENDA_ITEMS = 3;
 
 export function conveneForm(ctx) {

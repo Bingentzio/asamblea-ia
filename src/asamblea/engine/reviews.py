@@ -35,7 +35,7 @@ from asamblea.engine.profiles import Profile, ProfileNotFound, get_profile
 from asamblea.engine.prompts import FRAGMENTS_BUDGET
 from asamblea.engine.workspaces import get_project
 
-ReviewType = Literal["validate_decision", "code_review", "propose_changes", "assess_idea"]
+ReviewType = Literal["validate_decision", "code_review", "propose_changes", "assess_idea", "explore_options"]
 REVIEW_TYPES: tuple[str, ...] = get_args(ReviewType)
 
 MAX_AGENDA_ITEMS = 3

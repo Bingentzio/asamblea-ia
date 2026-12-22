@@ -14,6 +14,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - **Revisar el código tal como está.**
   - **Proponer cambios,** comparando lo que cuestan con lo que aportan.
   - **Valorar una idea que aún no existe.** No da un sí o un no: lo que se vota es la prueba más barata para comprobar lo más dudoso.
+  - **Explorar opciones** para hacer algo. Cada ponente propone caminos desde su punto de vista, y el acta los compara en una tabla por coste, riesgo, plazo y quién los apoya, con la que el debate prefiere.
 - **Lo que se lleva a la asamblea:**
   - una pregunta y un orden del día de uno a tres puntos;
   - de 2 a 8 ponentes, elegidos del catálogo;

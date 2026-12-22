@@ -73,6 +73,15 @@ def test_assessing_an_idea_gives_no_plain_yes_or_no(db, convene):
         assert heading in text
 
 
+def test_exploring_options_compares_them_in_a_table(db, convene):
+    review_id = convene(review_type="explore_options")
+    ReviewRunner(db).run(review_id)
+    text = minutes.get_minutes(db, review_id)["markdown"]
+    assert "## Opciones comparadas" in text
+    assert "| Opción | Coste | Riesgo principal | Plazo |" in text
+    assert "Hacerlo a mano" in text and "La que el debate prefiere:" in text
+
+
 def test_minutes_order_follows_the_spec(db, finished):
     text = minutes.get_minutes(db, finished)["markdown"]
     order = ["## Resultado", "## Acuerdos por punto", "## Tareas", "## Votación",

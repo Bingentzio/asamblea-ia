@@ -21,6 +21,7 @@ export function minutesSummary(view, minutes) {
   return [
     resultCard(view, minutes.payload),
     secretary.idea ? ideaBlock(secretary.idea) : null,
+    secretary.options?.length ? optionsBlock(secretary.options, secretary.recommended) : null,
     agreements(view, items),
     tasks(view, secretary.tasks),
     ballot(view, items),
@@ -113,6 +114,38 @@ function ideaBlock(idea) {
       : null,
     idea.most_doubtful ? [h("div", { class: "label" }, t("minutes.idea_most_doubtful")), h("p", {}, idea.most_doubtful)] : null,
     idea.cheapest_test ? [h("div", { class: "label" }, t("minutes.idea_cheapest_test")), h("p", {}, idea.cheapest_test)] : null,
+  );
+}
+
+/** Exploring options: each way to do it beside the others, and the one the debate favours. */
+function optionsBlock(options, recommended) {
+  const cells = ["cost", "risk", "time"];
+  const backed = options.some((o) => o.backed_by?.length);
+  return section("options",
+    t("minutes.options"),
+    h(
+      "div",
+      { class: "table-scroll" },
+      h(
+        "table",
+        { class: "options-table" },
+        h("thead", {}, h("tr", {}, ["name", ...cells, ...(backed ? ["backed_by"] : [])].map((k) => h("th", {}, t(`minutes.option_${k}`))))),
+        h(
+          "tbody",
+          {},
+          options.map((o) =>
+            h(
+              "tr",
+              {},
+              h("td", {}, h("strong", {}, o.name), o.what ? h("div", { class: "small muted" }, o.what) : null),
+              cells.map((k) => h("td", {}, o[k] || "")),
+              backed ? h("td", {}, (o.backed_by ?? []).join(", ")) : null,
+            ),
+          ),
+        ),
+      ),
+    ),
+    recommended ? [h("div", { class: "label" }, t("minutes.option_recommended")), h("p", {}, recommended)] : null,
   );
 }
 

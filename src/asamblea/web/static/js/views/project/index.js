@@ -20,6 +20,7 @@ const DEFAULT_SPEAKERS = {
   code_review: ["senior-developer", "security", "qa", "future-maintainer", "devils-advocate"],
   propose_changes: ["product-manager", "senior-developer", "operations", "end-user", "devils-advocate"],
   assess_idea: ["product-manager", "end-user", "costs", "devils-advocate"],
+  explore_options: ["alternatives", "architect", "senior-developer", "end-user", "costs"],
 };
 
 export function showProject(main, projectId) {

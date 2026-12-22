@@ -142,6 +142,17 @@ class IdeaAssessment(_Answer):
     cheapest_test: str = ""
 
 
+class OptionCompared(_Answer):
+    """For "explore options": one way to do it, beside the others."""
+
+    name: str
+    what: str = ""
+    cost: str = ""
+    risk: str = ""
+    time: str = ""
+    backed_by: list[str] = []
+
+
 class MinutesDraft(_Answer):
     summary: str
     confidence: Confidence = "medium"
@@ -153,6 +164,9 @@ class MinutesDraft(_Answer):
     assumptions_to_check: list[str] = []
     # Only when assessing an idea.
     idea: IdeaAssessment | None = None
+    # Only when exploring options.
+    options: list[OptionCompared] = []
+    recommended: str = ""
 
 
 class ModelOutputError(ValueError):
