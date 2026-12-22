@@ -123,7 +123,7 @@ main { padding: 22px clamp(16px, 3vw, 40px) 28px; max-width: 1280px; width: 100%
 .page-header h1 { margin: 4px 0 0; font-size: clamp(1.3rem, 2.2vw, 1.75rem); padding-bottom: 10px;
   background: linear-gradient(var(--yellow), var(--yellow)) left bottom / 44px 4px no-repeat; }
 .page-header > div:first-child { flex: 1 1 320px; min-width: 0; }
-.page-header > div:not(:first-child) { flex: none; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.page-header > div:not(:first-child) { flex: 0 1 auto; min-width: 0; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .page-header > button, .page-header > .badge { flex: none; }
 .page-header > .header-actions { flex: none; display: flex; gap: 12px; align-items: center; }
 /* The project: its name as the title, its context in two lines (whole on hover). */
@@ -386,7 +386,6 @@ textarea { resize: vertical; }
 .dialog.fixed .actions { flex: none; align-items: center; }
 .dialog.fixed .actions .notice { margin: 0 auto 0 0; padding: 8px 12px; font-size: .9rem; }
 .picker { display: grid; gap: 14px; }
-  border-color: var(--soft-line); font-weight: 500; padding: 8px 12px; }
 
 /* ==== 8. The room =================================================================== */
 /* Phases, as a progress bar. */
@@ -759,8 +758,16 @@ table.ballot tbody th { font-weight: 700; }
   .page-header > div:not(:first-child), .page-header > .header-actions { flex: 1 1 100%; justify-content: flex-start; flex-wrap: wrap; }
   .menu .workspace, .menu .menu-title, .menu .projects, .menu > .link, .menu .archived-projects { display: none; }
   .menu .sections { display: flex; gap: 4px; overflow-x: auto; min-width: 0; order: 2; flex: 1 1 100%; }
-  .section.disabled { display: none; }
+  .section.disabled, .menu .sections li:has(> .section.disabled) { display: none; }
   .menu .sections .section { white-space: nowrap; }
+}
+/* On a phone the sections share the width, icon above the name, so none is cut off. */
+@media (max-width: 560px) {
+  .menu .sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); overflow: visible; gap: 4px; }
+  .menu .sections .section { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 2px;
+    font-size: .72rem; white-space: normal; text-align: center; line-height: 1.15; min-height: 52px; }
+}
+@media (max-width: 960px) {
   .columns, .columns.tight { grid-template-columns: 1fr; }
   .main-card { padding: 18px; }
   .narrow-only { display: initial; }
@@ -780,6 +787,10 @@ table.ballot tbody th { font-weight: 700; }
   .seat .avatar { --size: 48px !important; }
   .seat-mood { display: none; }
   .seat .seat-name { font-size: .68rem; padding: 1px 4px; text-wrap: balance; }
+  /* Each seat as tall as its own content: a short one (your seat) is not stretched. */
+  .seats { align-items: flex-start; }
+  .seat { align-content: start; }
+  .seat-vote { white-space: nowrap; font-size: .66rem; }
   .raised-hand { top: -8px; left: calc(50% + 10px); width: 24px; height: 24px; }
   .answer-arrow, .podium { display: none; }
   .lectern, .table { position: static; transform: none; width: auto; }
@@ -837,6 +848,8 @@ table.ballot tbody th { font-weight: 700; }
 .catalogue-text strong { font-family: var(--head); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
 .catalogue-text .small { overflow-wrap: anywhere; }
 .model-tag { color: var(--blue); font-weight: 600; }
+/* What it reads, beside the model: quieter, so the model stands out. */
+.reads-tag { color: var(--muted); font-weight: 500; }
 .yours-tag { font-size: .68rem; font-weight: 600; line-height: 1.4; color: var(--support); background: var(--support-soft); border-radius: 999px; padding: 0 7px; }
 .catalogue-card.on { border-color: var(--blue); background: var(--blue-soft); box-shadow: inset 0 0 0 1px var(--blue); }
 .profile-panel { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 10px; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; font-size: .93rem; }

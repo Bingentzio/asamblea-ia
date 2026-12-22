@@ -196,7 +196,7 @@ export function profileCard(p, { on = false, helps = false, onClick }) {
         { class: "catalogue-text" },
         h("strong", {}, p.name, p.is_builtin ? null : h("span", { class: "yours-tag" }, t("ui.participants.yours"))),
         h("span", { class: "small muted" }, p.title || t(`categories.${p.category}`)),
-        h("span", { class: "small model-tag" }, `${modelName(p.model)} · ${readsLabel(p, true)}`),
+        h("span", { class: "small model-tag" }, modelName(p.model), h("span", { class: "reads-tag" }, ` · ${readsLabel(p, true)}`)),
       ),
     ),
   );
