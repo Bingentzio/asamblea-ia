@@ -1,4 +1,6 @@
-// Create or edit a project: name, context, folders, ignored files and packs.
+// Create or edit a project. In sight, what every project needs: name, what it is
+// about and the folders read. Folded under "More options": priorities, ignored
+// files and extra profiles; open when editing a project that uses any of them.
 import { api } from "../api.js";
 import { errorBox } from "../components.js";
 import { h } from "../dom.js";
@@ -13,13 +15,26 @@ const lines = (text) =>
     .map((line) => line.trim())
     .filter(Boolean);
 
+const usesMoreOptions = (project) =>
+  Boolean(project?.priorities || project?.ignore_patterns?.length || project?.packs?.length);
+
 /** project = null creates a new one. onSaved receives the saved project. */
 export function openProjectDialog(project, onSaved) {
   const fields = {
-    name: h("input", { type: "text", required: true, value: project?.name ?? "" }),
-    context: h("textarea", { rows: 3 }),
-    priorities: h("textarea", { rows: 2 }),
-    folders: h("textarea", { rows: 3, spellcheck: "false", class: "mono" }),
+    name: h("input", {
+      type: "text",
+      required: true,
+      value: project?.name ?? "",
+      placeholder: t("ui.edit_project.name_placeholder"),
+    }),
+    context: h("textarea", { rows: 3, placeholder: t("ui.edit_project.context_placeholder") }),
+    priorities: h("textarea", { rows: 2, placeholder: t("ui.edit_project.priorities_placeholder") }),
+    folders: h("textarea", {
+      rows: 2,
+      spellcheck: "false",
+      class: "mono",
+      placeholder: t("ui.edit_project.folders_placeholder"),
+    }),
     ignore: h("textarea", { rows: 2, spellcheck: "false", class: "mono" }),
   };
   fields.context.value = project?.context ?? "";
@@ -63,16 +78,23 @@ export function openProjectDialog(project, onSaved) {
         },
       },
       h("h2", {}, project ? t("ui.edit_project.title") : t("ui.edit_project.new_title")),
+      project ? null : h("p", { class: "muted" }, t("ui.edit_project.intro")),
       field(t("ui.edit_project.name"), fields.name),
       field(t("ui.edit_project.context"), fields.context, t("ui.edit_project.context_hint")),
-      field(t("ui.edit_project.priorities"), fields.priorities, t("ui.edit_project.priorities_hint")),
       field(t("ui.edit_project.folders"), fields.folders, t("ui.edit_project.folders_hint")),
-      field(t("ui.edit_project.ignore"), fields.ignore, t("ui.edit_project.ignore_hint")),
       h(
-        "fieldset",
-        { class: "field" },
-        h("legend", {}, t("ui.edit_project.packs")),
-        packs.map((box) => h("label", { class: "check" }, box, t(`packs.${box.value}`))),
+        "details",
+        { class: "more-options", open: usesMoreOptions(project) },
+        h("summary", {}, t("ui.edit_project.more")),
+        field(t("ui.edit_project.priorities"), fields.priorities, t("ui.edit_project.priorities_hint")),
+        field(t("ui.edit_project.ignore"), fields.ignore, t("ui.edit_project.ignore_hint")),
+        h(
+          "fieldset",
+          { class: "field" },
+          h("legend", {}, t("ui.edit_project.packs")),
+          h("small", { class: "muted" }, t("ui.edit_project.packs_hint")),
+          packs.map((box) => h("label", { class: "check" }, box, t(`ui.edit_project.pack_${box.value}`))),
+        ),
       ),
       errorSlot,
       h(

@@ -580,3 +580,10 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed #161
 /* The one preparing their turn waits in their seat. */
 .seat.next .avatar { box-shadow: 0 0 0 4px var(--blue); }
 .seat-next { font-size: .72rem; font-weight: 800; color: var(--blue); }
+/* The project form: optional fields folded. */
+.more-options { border-top: 1px solid var(--soft-line); padding-top: 10px; }
+.more-options > summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.more-options[open] { display: grid; gap: 14px; }
+.more-options fieldset { border: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.more-options legend { font-weight: 600; margin-bottom: 4px; }
+.more-options .field { margin-top: 14px; }

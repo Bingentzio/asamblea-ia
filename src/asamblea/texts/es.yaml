@@ -249,16 +249,25 @@ ui:
   edit_project:
     title: Editar proyecto
     new_title: Nuevo proyecto
+    intro: "Un proyecto es el producto o la idea sobre la que harás varias asambleas. Crea otro cuando cambie el producto, no la pregunta."
     name: Nombre
-    context: Contexto
-    context_hint: Qué es, en qué fase está y con qué recursos cuentas.
-    priorities: Prioridades
-    priorities_hint: Sirven para desempatar entre opciones.
+    name_placeholder: Por ejemplo, App de la biblioteca
+    context: ¿De qué trata?
+    context_placeholder: "Qué es, para quién, en qué fase está y con qué cuentas. Por ejemplo: app móvil para socios de una biblioteca, en pruebas, la llevo yo sola por las tardes."
+    context_hint: Todos los participantes lo leen antes de opinar.
     folders: Carpetas que se leen, una por línea
-    folders_hint: La app solo las lee. Nunca modifica ni ejecuta nada.
+    folders_placeholder: /home/tu-usuario/proyectos/mi-app
+    folders_hint: "La ruta completa de una carpeta de tu ordenador, con código o documentos. La app solo la lee: nunca modifica ni ejecuta nada. Puedes dejarlo vacío y añadirla después."
+    more: Más opciones
+    priorities: Prioridades
+    priorities_placeholder: "Por ejemplo: primero que sea fácil de mantener, después el coste."
+    priorities_hint: Sirven para desempatar cuando la asamblea no se pone de acuerdo.
     ignore: Ficheros que no se envían, uno por línea
-    ignore_hint: Por ejemplo, *.lock o docs/antiguo/*
-    packs: Paquetes de fichas
+    ignore_hint: Por ejemplo, *.lock o docs/antiguo/*. Los ficheros con claves (.env, certificados…) no se envían nunca.
+    packs: Fichas extra para este tipo de proyecto
+    packs_hint: Las fichas de software (desarrollo, seguridad, producto…) están siempre. Estas solo aparecen en los proyectos que las activan.
+    pack_warehouse: "Almacén: responsable de almacén y operaria."
+    pack_games: "Juegos: jugador del género, diseño de juego, aficionada al tema y desarrollo móvil."
   person:
     concerns: "Le preocupa:"
     reviews: "Revisa:"
