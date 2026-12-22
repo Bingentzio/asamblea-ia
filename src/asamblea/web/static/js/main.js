@@ -13,6 +13,7 @@ import { showConnections } from "./views/connections.js";
 import { renderMenu } from "./views/menu.js";
 import { showMap } from "./views/map/index.js";
 import { showMinutes } from "./views/minutes/index.js";
+import { showMinutesBook } from "./views/minutes-book.js";
 import { showProject } from "./views/project/index.js";
 import { showRoom } from "./views/room/index.js";
 
@@ -31,15 +32,16 @@ function route() {
   const minutes = hash.match(/^#\/revision\/(\d+)\/acta$/);
   const map = hash.match(/^#\/revision\/(\d+)\/mapa$/);
   const project = hash.match(/^#\/proyecto\/(\d+)$/);
+  const book = hash.match(/^#\/proyecto\/(\d+)\/actas$/);
   // No screen in the address: the first project not archived.
   const first = app.projects.find((p) => !p.archived);
-  if (!connections && !room && !minutes && !map && !project && first) {
+  if (!connections && !room && !minutes && !map && !project && !book && first) {
     location.replace(`#/proyecto/${first.id}`);
     return; // The address changed: route() runs again.
   }
   // The menu is drawn once, knowing the screen. A review sets its project once loaded.
-  app.section = connections ? "connections" : "project";
-  if (project) app.projectId = Number(project[1]);
+  app.section = connections ? "connections" : book ? "minutes_book" : "project";
+  if (project || book) app.projectId = Number((project ?? book)[1]);
   else if (!room && !minutes && !map && !connections) app.projectId = null;
   renderMenu();
   if (connections) app.cleanup = showConnections(main);
@@ -47,6 +49,7 @@ function route() {
   else if (room) app.cleanup = showRoom(main, Number(room[1]));
   else if (map) app.cleanup = showMap(main, Number(map[1]));
   else if (project) app.cleanup = showProject(main, app.projectId);
+  else if (book) app.cleanup = showMinutesBook(main, app.projectId);
   else mount(main, h("div", { class: "notice" }, t("ui.project.no_projects")));
   main.focus({ preventScroll: true });
 }

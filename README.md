@@ -65,6 +65,14 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Las caras se arrastran y el mapa se mueve y se amplía.
   - Crece en directo durante el debate.
 
+### El libro de actas
+
+- **Todas las actas del proyecto,** de la más reciente a la más antigua, con su número, la primera frase del resultado y su estado: sin aprobar, aceptada, rechazada o pendiente.
+- **Búsqueda** en la pregunta y en el texto de las actas, sin distinguir mayúsculas ni tildes.
+- **Acuerdos por cumplir:** las tareas de las actas aprobadas, con las vencidas primero y en rojo. Se marcan como hechas o se cambia su fecha.
+- **Revisar una decisión más adelante:** cada acta aprobada admite una fecha para revisarla y el resultado (salió bien, a medias o mal) con una nota. Llegada la fecha, aparece entre los acuerdos por cumplir.
+- **El acta no cambia:** las tareas hechas y el resultado de la decisión se guardan aparte.
+
 ### Lo demás
 
 - **Archivar y borrar:**
@@ -177,7 +185,6 @@ Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de
 
 - **Bibliotecas de documentos:** reunir Markdown por temas, reutilizarlos en varios proyectos y buscar en ellos sin IA, enviando a cada participante solo los fragmentos que necesita.
 - **Conexiones por API** con Claude y OpenAI, con tope en dinero, y varios espacios (por ejemplo, Personal y Trabajo).
-- **Libro de actas:** histórico con búsqueda, tareas con aviso de las vencidas y revisar si una decisión salió bien.
 - **Asistentes:** muchos perfiles que escuchan y votan sin debatir, sin disparar el gasto.
 - **Más formas de participar:** preguntas previas, ruegos y preguntas a un participante, a todos o a la secretaria, y continuar una asamblea.
 - **Equipos, listas y plantillas,** y copia de seguridad de un espacio.

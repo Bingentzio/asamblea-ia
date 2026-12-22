@@ -773,6 +773,7 @@ table.ballot tbody th { font-weight: 700; }
   .menu .workspace, .menu .menu-title, .menu .projects, .menu > .link, .menu .archived-projects { display: none; }
   .menu .sections { display: flex; gap: 4px; overflow-x: auto; min-width: 0; order: 2; flex: 1 1 100%; }
   .section.disabled { display: none; }
+  .menu .sections .section { white-space: nowrap; }
   .columns, .columns.tight { grid-template-columns: 1fr; }
   .main-card { padding: 18px; }
   .narrow-only { display: initial; }
@@ -805,4 +806,37 @@ table.ballot tbody th { font-weight: 700; }
   .vote-bar { grid-template-columns: 70px 1fr; }
   .vote-bar > :last-child { grid-column: 1 / -1; }
   .backing li { grid-template-columns: 1fr 60px 24px; }
+}
+
+/* --- Minutes book ---------------------------------------------------------------------- */
+.book-search { display: grid; gap: 4px; max-width: 520px; margin-bottom: 18px; }
+.book-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 28px; align-items: start; }
+.book-list { list-style: none; margin: 0; padding: 0; }
+.book-entry { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 14px 0; border-top: 1px solid var(--soft-line); }
+.book-entry:last-child { border-bottom: 1px solid var(--soft-line); }
+.book-entry-text { display: grid; gap: 4px; min-width: 0; }
+.book-entry-text p { margin: 0; }
+.book-entry-text > button.link { justify-self: start; padding-left: 0; padding-right: 0; }
+.book-question { font: 700 1.08rem/1.3 var(--head); color: var(--ink); text-decoration: none; }
+.book-question:hover { text-decoration: underline; }
+.book-status { flex: none; }
+.c-support { color: var(--support); }
+.c-qualify { color: var(--qualify); }
+.c-rebut { color: var(--rebut); }
+.badge.c-support { background: var(--support-soft); }
+.badge.c-qualify { background: var(--qualify-soft); }
+.badge.c-rebut { background: var(--rebut-soft); }
+.book-side { background: var(--blue-soft); border: 1.5px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.book-side h2 { font-size: 1.15rem; }
+.book-pending { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 12px; }
+.book-task { display: grid; gap: 4px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--soft-line); border-radius: 10px; }
+.book-task.overdue { border-color: var(--rebut); }
+.book-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.book-form { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin-top: 6px; }
+.book-form label { display: grid; gap: 4px; }
+.book-form .wide { flex: 1 1 100%; }
+.book-form .form-buttons { display: flex; gap: 12px; align-items: center; }
+@media (max-width: 860px) {
+  .book-layout { grid-template-columns: 1fr; }
+  .book-side { order: -1; }
 }

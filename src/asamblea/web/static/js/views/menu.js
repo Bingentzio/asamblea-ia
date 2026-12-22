@@ -8,6 +8,8 @@ import { openNewProject } from "./project-dialog.js";
 const SECTIONS = ["project", "participants", "libraries", "minutes_book", "connections"];
 // Sections that work; the rest arrive in later phases.
 const ADDRESSES = { connections: "#/conexiones" };
+// Sections of the project open: they need one.
+const PROJECT_ADDRESSES = { minutes_book: (id) => `#/proyecto/${id}/actas` };
 
 // Whether the person opened the archived projects: the menu is drawn again often.
 let archivedOpen = false;
@@ -18,7 +20,11 @@ export function renderMenu() {
   const projectHref = app.projectId ? `#/proyecto/${app.projectId}` : "#/";
   const active = app.projects.filter((p) => !p.archived);
   const archived = app.projects.filter((p) => p.archived);
-  const href = (key) => (key === "project" ? projectHref : ADDRESSES[key]);
+  const href = (key) => {
+    if (key === "project") return projectHref;
+    if (PROJECT_ADDRESSES[key]) return app.projectId ? PROJECT_ADDRESSES[key](app.projectId) : null;
+    return ADDRESSES[key];
+  };
   const link = (key) => {
     const current = key === app.section;
     return h("a", { href: href(key), class: current ? "section active" : "section", "aria-current": current ? "page" : null },

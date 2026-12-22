@@ -77,6 +77,7 @@ errors:
   missing_request_header: Falta la cabecera de la app en una petición que cambia datos.
   profile_not_found: No existe esa ficha.
   unknown_model: "Ese modelo no es de Claude: elige Opus, Sonnet, Haiku o un nombre que empiece por claude-."
+  follow_up_needs_approval: Solo se revisa la decisión de un acta aprobada.
   connection_not_found: No existe esa conexión.
   connection_not_available: Este tipo de conexión todavía no está disponible.
   claude_code_missing: "No se encuentra el programa claude. Instala Claude Code y vuelve a probar."
@@ -253,6 +254,42 @@ ui:
     my_projects: Mis proyectos
     archived: "Archivados ({count})"
     new_project: + Nuevo proyecto
+  book:
+    title: Libro de actas
+    subtitle: "Lo que se ha acordado en {name} y qué queda por hacer."
+    convene: Convocar asamblea
+    search: Buscar en las actas
+    search_placeholder: "Por ejemplo: animación"
+    entries: Actas
+    empty: Aún no hay actas. Aparecen aquí en cuanto termina una asamblea.
+    nothing_found: Ninguna acta dice eso.
+    numbered: "Acta n.º {number}, {date}"
+    draft_of: "Borrador, {date}"
+    archived: archivada
+    not_approved: Sin aprobar
+    look_back: Revisar la decisión más adelante
+    change_follow_up: Cambiar la revisión
+    check_on: "Revisar el {date}"
+    check_on_label: Revisar el
+    result_label: ¿Salió bien?
+    note_label: Qué pasó
+    results:
+      pending: Aún no se sabe
+      worked: Salió bien
+      mixed: Salió a medias
+      failed: Salió mal
+    pending: Acuerdos por cumplir
+    nothing_pending: Nada pendiente.
+    pending_hint: Las tareas salen de las actas aprobadas. Marcarlas no cambia el acta.
+    check_due: "Acta n.º {number}. Tocaba ver el {date} si salió bien."
+    note_result: Anotar resultado
+    from_minutes: "Acta n.º {number}"
+    due_on: "vence el {date}"
+    overdue_on: "venció el {date}"
+    no_date: sin fecha
+    done: Hecho
+    change_date: Cambiar fecha
+    new_date: Nueva fecha
   project:
     edit: Editar proyecto
     headline: ¿Qué llevas a la asamblea?

@@ -551,3 +551,36 @@ def test_each_speaker_shows_and_keeps_their_model(app_page):
     choice.select_option("haiku")
     page.reload()
     expect(page.get_by_label("Modelo de Amaia")).to_have_value("haiku")
+
+
+def test_the_minutes_book_follows_tasks_and_decisions(app_page, server):
+    page = app_page
+    review_id = convene_by_api(page, server)
+    wait_until_stopped(page, server, review_id)
+    page.goto(f"{server.url}/#/proyecto/1/actas")
+    expect(page.get_by_role("heading", name="Libro de actas")).to_be_visible()
+    expect(page.locator(".book-entry")).to_contain_text("Sin aprobar")
+    expect(page.locator(".book-side")).to_contain_text("Nada pendiente")
+
+    assert page.request.post(f"{server.url}/api/reviews/{review_id}/approve", headers=WRITE).ok
+    page.reload()
+    entry = page.locator(".book-entry")
+    expect(entry).to_contain_text("Acta n.º 1")
+    tasks = page.locator(".book-side .book-task")
+    count = tasks.count()
+    assert count > 0
+    tasks.first.get_by_role("button", name="Hecho").click()
+    expect(tasks).to_have_count(count - 1)
+
+    entry.get_by_role("button", name="Revisar la decisión más adelante").click()
+    entry.get_by_label("¿Salió bien?").select_option("worked")
+    entry.get_by_label("Qué pasó").fill("Nadie se quejó")
+    entry.get_by_role("button", name="Guardar").click()
+    expect(entry).to_contain_text("Salió bien Nadie se quejó")
+
+    page.get_by_label("Buscar en las actas").fill("palabraquenoesta")
+    expect(page.get_by_text("Ninguna acta dice eso.")).to_be_visible()
+    # The menu takes you there from the project.
+    page.goto(f"{server.url}/#/proyecto/1")
+    page.get_by_role("link", name="Libro de actas").click()
+    expect(page).to_have_url(re.compile(r"#/proyecto/1/actas$"))
