@@ -1,0 +1,7 @@
+# Quórum: puntos de vista (etiquetas) que conviene tener en cada tipo de revisión.
+# Si ninguno de los ponentes tiene una de estas etiquetas, se avisa. No bloquea.
+
+validate_decision: [critique, cost, maintainability]
+code_review: [security, testing, maintainability]
+propose_changes: [end_user, operations, maintainability]
+assess_idea: [end_user, critique, cost]

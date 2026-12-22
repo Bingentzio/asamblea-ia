@@ -1,0 +1,52 @@
+import pytest
+
+from asamblea.engine import profiles, reviews
+from asamblea.engine.reviews import AgendaItemInput, ConveneError, estimate_calls, quorum_warnings
+from asamblea.engine.state import load_review
+
+
+def test_estimate_matches_the_spec():
+    # 5 reports + 1 proposal + 10 statements + 1 minutes.
+    assert estimate_calls(5, 2, "code_review") == 17
+    # Validating a decision: the decision is the proposal, no call for it.
+    assert estimate_calls(5, 2, "validate_decision") == 16
+
+
+def test_quorum_warns_about_missing_viewpoints(db):
+    speakers = [profiles.get_profile(db, pid) for pid in ("senior-developer", "ux-designer")]
+    assert quorum_warnings("code_review", speakers) == ["security", "testing"]
+    speakers.append(profiles.get_profile(db, "security"))
+    speakers.append(profiles.get_profile(db, "qa"))
+    assert quorum_warnings("code_review", speakers) == []
+
+
+def test_convene_freezes_context_and_profiles(db, convene):
+    review_id = convene(excluded_paths=["DECISIONS.md"])
+    state = load_review(db, review_id)
+    assert list(state.files) == ["app.py"]
+    assert [p.id for p in state.speakers] == ["senior-developer", "security", "qa"]
+    assert [i.position for i in state.items] == [1]
+    assert state.status == "convened"
+
+
+@pytest.mark.parametrize(
+    ("overrides", "code"),
+    [
+        ({"agenda": []}, "agenda_size"),
+        ({"agenda": [AgendaItemInput(title=str(n)) for n in range(4)]}, "agenda_size"),
+        ({"speaker_ids": ["qa"]}, "speaker_count"),
+        ({"speaker_ids": ["qa", "qa"]}, "duplicate_speaker"),
+        ({"rounds": 0}, "round_count"),
+        ({"review_type": "validate_decision"}, "decision_missing"),
+    ],
+)
+def test_convene_rules(convene, overrides, code):
+    with pytest.raises(ConveneError) as error:
+        convene(**overrides)
+    assert error.value.code == code
+
+
+def test_floor_only_between_rounds(db, convene):
+    review_id = convene()
+    with pytest.raises(reviews.ReviewStateError):
+        reviews.ask_for_the_floor(db, review_id, "dato")

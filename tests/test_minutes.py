@@ -1,0 +1,64 @@
+import sqlite3
+
+import pytest
+
+from asamblea.engine import minutes, reviews
+from asamblea.engine.minutes import MinutesStateError
+from asamblea.engine.runner import ReviewRunner
+
+
+@pytest.fixture
+def finished(db, convene):
+    review_id = convene()
+    ReviewRunner(db).run(review_id)
+    return review_id
+
+
+def test_draft_shows_result_first_and_warns_it_is_demo(db, finished):
+    text = minutes.get_minutes(db, finished)["markdown"]
+    assert text.index("## Resultado") < text.index("## Acuerdos por punto") < text.index("## Votación")
+    assert "conexión demo" in text
+    assert "no mide quién tiene razón" in text
+
+
+def test_person_vote_is_shown_apart(db, finished):
+    item_id = db.execute("SELECT id FROM agenda_item WHERE review_id = ?", (finished,)).fetchone()[0]
+    reviews.cast_person_vote(db, finished, item_id, "against", "Prefiero esperar")
+    text = minutes.get_minutes(db, finished)["markdown"]
+    assert "Tu voto: En contra. Prefiero esperar" in text
+    payload = minutes.get_minutes(db, finished)["payload"]
+    assert sum(payload["items"][0]["speaker_votes"].values()) == 3  # Never added up.
+
+
+def test_decision_and_approval(db, finished):
+    minutes.decide(db, finished, "accepted", "Los riesgos están acotados")
+    minutes.approve(db, finished)
+    record = minutes.get_minutes(db, finished)
+    assert record["status"] == "approved"
+    assert "Estado: Aprobada · Decisión: Aceptada" in record["markdown"]
+    assert "Aceptada. Los riesgos están acotados" in record["markdown"]
+
+
+def test_approved_minutes_never_change(db, finished):
+    minutes.approve(db, finished)
+    with pytest.raises(MinutesStateError):
+        minutes.edit_draft(db, finished, "otro texto")
+    with pytest.raises(MinutesStateError):
+        minutes.decide(db, finished, "rejected")
+    with pytest.raises(reviews.ReviewStateError):
+        reviews.cast_person_vote(db, finished, 1, "for")
+    # The database refuses it too, whoever tries.
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute("UPDATE minutes SET markdown = 'x' WHERE review_id = ?", (finished,))
+
+
+def test_hand_edits_are_kept(db, finished):
+    minutes.edit_draft(db, finished, "# Mi acta")
+    minutes.decide(db, finished, "rejected", "No")
+    minutes.approve(db, finished)
+    assert minutes.get_minutes(db, finished)["markdown"] == "# Mi acta"
+
+
+def test_tasks_are_saved(db, finished):
+    count = db.execute("SELECT COUNT(*) FROM task WHERE review_id = ?", (finished,)).fetchone()[0]
+    assert count == 2

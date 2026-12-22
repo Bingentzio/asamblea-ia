@@ -1,0 +1,315 @@
+"""Everything known about a review, loaded from the database in one go.
+
+The runner, the moderator, the prompts and the minutes read this snapshot;
+only the runner and ``reviews`` write to the database.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+
+from pydantic import BaseModel
+
+from asamblea.engine.profiles import Profile
+
+
+class AgendaItem(BaseModel):
+    id: int
+    position: int
+    title: str
+    description: str = ""
+
+
+class EvidenceRecord(BaseModel):
+    id: int
+    basis: str
+    path: str | None = None
+    line: int | None = None
+    section: str | None = None
+    quote: str | None = None
+    check_status: str | None = None
+    found_path: str | None = None
+    found_line: int | None = None
+
+
+class AmendmentRecord(BaseModel):
+    id: int
+    agenda_item_id: int
+    round: int
+    proposer_id: str
+    old_text: str
+    new_text: str
+    reason: str = ""
+    status: str = "pending"
+    resolution: str | None = None
+    objected_by: list[str] = []
+
+
+class StanceRecord(BaseModel):
+    id: int
+    agenda_item_id: int
+    stance: str
+    target: str | None = None
+    reason: str
+    risks: list[str] = []
+    changed_position: bool = False
+    convinced_by: str | None = None
+    evidence: list[EvidenceRecord] = []
+    amendment: AmendmentRecord | None = None
+
+
+class StatementRecord(BaseModel):
+    id: int
+    round: int
+    turn: int
+    profile_id: str
+    stances: list[StanceRecord] = []
+
+    def stance_on(self, agenda_item_id: int) -> StanceRecord | None:
+        return next((s for s in self.stances if s.agenda_item_id == agenda_item_id), None)
+
+
+class VoteRecord(BaseModel):
+    agenda_item_id: int
+    voter_kind: str
+    voter_id: str
+    vote: str
+    reason: str = ""
+
+
+class PersonNote(BaseModel):
+    after_round: int
+    kind: str
+    text: str
+
+
+class ReviewState(BaseModel):
+    id: int
+    project_id: int
+    project_name: str
+    project_context: str
+    project_priorities: str
+    question: str
+    review_type: str
+    status: str
+    stop_reason: str | None
+    connection_id: int | None
+    language: str
+    rounds_planned: int
+    rounds_allowed: int
+    pause_between_rounds: bool
+    adjourned: bool
+    max_calls: int | None
+    calls_made: int
+    code_commits: dict[str, str]
+    items: list[AgendaItem]
+    speakers: list[Profile]
+    files: dict[str, str]
+    statements: list[StatementRecord]
+    proposals: dict[int, str]
+    proposal_versions: dict[int, int]
+    amendments: list[AmendmentRecord]
+    votes: list[VoteRecord]
+    notes: list[PersonNote]
+
+    # --- convenience -------------------------------------------------------
+
+    def speaker(self, profile_id: str) -> Profile | None:
+        return next((p for p in self.speakers if p.id == profile_id), None)
+
+    def statements_in(self, round_number: int) -> list[StatementRecord]:
+        return sorted((s for s in self.statements if s.round == round_number), key=lambda s: s.turn)
+
+    def statement_of(self, profile_id: str, round_number: int) -> StatementRecord | None:
+        return next(
+            (s for s in self.statements if s.profile_id == profile_id and s.round == round_number),
+            None,
+        )
+
+    @property
+    def last_completed_round(self) -> int:
+        """Highest debate round in which every speaker has spoken (0 when none)."""
+        done = 0
+        for number in range(1, self.rounds_planned + 1):
+            if len(self.statements_in(number)) == len(self.speakers):
+                done = number
+            else:
+                break
+        return done
+
+    @property
+    def final_round(self) -> int:
+        """The round in which speakers vote."""
+        return self.rounds_planned
+
+    def person_text(self) -> str:
+        """What the person has said: question, agenda and notes. Used to check citations."""
+        parts = [self.question, self.project_context]
+        parts += [f"{i.title} {i.description}" for i in self.items]
+        parts += [n.text for n in self.notes]
+        return "\n".join(parts)
+
+
+def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
+    row = conn.execute(
+        "SELECT r.*, p.name AS project_name, p.context AS project_context,"
+        " p.priorities AS project_priorities"
+        " FROM review r JOIN project p ON p.id = r.project_id WHERE r.id = ?",
+        (review_id,),
+    ).fetchone()
+    if row is None:
+        raise LookupError(review_id)
+
+    items = [
+        AgendaItem(id=r["id"], position=r["position"], title=r["title"], description=r["description"])
+        for r in conn.execute(
+            "SELECT * FROM agenda_item WHERE review_id = ? ORDER BY position", (review_id,)
+        )
+    ]
+    speakers = [
+        Profile.model_validate_json(r["profile_snapshot"])
+        for r in conn.execute(
+            "SELECT profile_snapshot FROM review_speaker WHERE review_id = ? ORDER BY position",
+            (review_id,),
+        )
+    ]
+    files = {
+        r["path"]: r["content"]
+        for r in conn.execute(
+            "SELECT path, content FROM review_file WHERE review_id = ? ORDER BY path", (review_id,)
+        )
+    }
+
+    objections: dict[int, list[str]] = {}
+    for r in conn.execute(
+        "SELECT o.amendment_id, s.profile_id FROM amendment_objection o"
+        " JOIN statement s ON s.id = o.statement_id WHERE s.review_id = ?",
+        (review_id,),
+    ):
+        objections.setdefault(r["amendment_id"], []).append(r["profile_id"])
+
+    amendments_by_stance: dict[int, AmendmentRecord] = {}
+    for r in conn.execute(
+        "SELECT a.*, s.profile_id FROM amendment a"
+        " JOIN stance st ON st.id = a.stance_id JOIN statement s ON s.id = st.statement_id"
+        " WHERE s.review_id = ? ORDER BY a.id",
+        (review_id,),
+    ):
+        amendments_by_stance[r["stance_id"]] = AmendmentRecord(
+            id=r["id"],
+            agenda_item_id=r["agenda_item_id"],
+            round=r["round"],
+            proposer_id=r["profile_id"],
+            old_text=r["old_text"],
+            new_text=r["new_text"],
+            reason=r["reason"],
+            status=r["status"],
+            resolution=r["resolution"],
+            objected_by=objections.get(r["id"], []),
+        )
+
+    evidence_by_stance: dict[int, list[EvidenceRecord]] = {}
+    for r in conn.execute(
+        "SELECT e.* FROM evidence e JOIN stance st ON st.id = e.stance_id"
+        " JOIN statement s ON s.id = st.statement_id WHERE s.review_id = ? ORDER BY e.id",
+        (review_id,),
+    ):
+        evidence_by_stance.setdefault(r["stance_id"], []).append(
+            EvidenceRecord(**{k: r[k] for k in EvidenceRecord.model_fields})
+        )
+
+    stances_by_statement: dict[int, list[StanceRecord]] = {}
+    for r in conn.execute(
+        "SELECT st.* FROM stance st JOIN statement s ON s.id = st.statement_id"
+        " WHERE s.review_id = ? ORDER BY st.id",
+        (review_id,),
+    ):
+        stances_by_statement.setdefault(r["statement_id"], []).append(
+            StanceRecord(
+                id=r["id"],
+                agenda_item_id=r["agenda_item_id"],
+                stance=r["stance"],
+                target=r["target_profile_id"],
+                reason=r["reason"],
+                risks=json.loads(r["risks"]),
+                changed_position=bool(r["changed_position"]),
+                convinced_by=r["convinced_by"],
+                evidence=evidence_by_stance.get(r["id"], []),
+                amendment=amendments_by_stance.get(r["id"]),
+            )
+        )
+
+    statements = [
+        StatementRecord(
+            id=r["id"],
+            round=r["round"],
+            turn=r["turn"],
+            profile_id=r["profile_id"],
+            stances=stances_by_statement.get(r["id"], []),
+        )
+        for r in conn.execute(
+            "SELECT * FROM statement WHERE review_id = ? ORDER BY round, turn", (review_id,)
+        )
+    ]
+
+    proposals: dict[int, str] = {}
+    versions: dict[int, int] = {}
+    for r in conn.execute(
+        "SELECT pv.* FROM proposal_version pv JOIN agenda_item a ON a.id = pv.agenda_item_id"
+        " WHERE a.review_id = ? ORDER BY pv.agenda_item_id, pv.version",
+        (review_id,),
+    ):
+        proposals[r["agenda_item_id"]] = r["text"]
+        versions[r["agenda_item_id"]] = r["version"]
+
+    votes = [
+        VoteRecord(
+            agenda_item_id=r["agenda_item_id"],
+            voter_kind=r["voter_kind"],
+            voter_id=r["voter_id"],
+            vote=r["vote"],
+            reason=r["reason"],
+        )
+        for r in conn.execute(
+            "SELECT v.* FROM vote v JOIN agenda_item a ON a.id = v.agenda_item_id"
+            " WHERE a.review_id = ? ORDER BY v.id",
+            (review_id,),
+        )
+    ]
+    notes = [
+        PersonNote(after_round=r["after_round"], kind=r["kind"], text=r["text"])
+        for r in conn.execute(
+            "SELECT * FROM person_note WHERE review_id = ? ORDER BY id", (review_id,)
+        )
+    ]
+
+    return ReviewState(
+        id=row["id"],
+        project_id=row["project_id"],
+        project_name=row["project_name"],
+        project_context=row["project_context"],
+        project_priorities=row["project_priorities"],
+        question=row["question"],
+        review_type=row["review_type"],
+        status=row["status"],
+        stop_reason=row["stop_reason"],
+        connection_id=row["connection_id"],
+        language=row["language"],
+        rounds_planned=row["rounds_planned"],
+        rounds_allowed=row["rounds_allowed"],
+        pause_between_rounds=bool(row["pause_between_rounds"]),
+        adjourned=bool(row["adjourned"]),
+        max_calls=row["max_calls"],
+        calls_made=row["calls_made"],
+        code_commits=json.loads(row["code_commits"]),
+        items=items,
+        speakers=speakers,
+        files=files,
+        statements=statements,
+        proposals=proposals,
+        proposal_versions=versions,
+        amendments=list(amendments_by_stance.values()),
+        votes=votes,
+        notes=notes,
+    )

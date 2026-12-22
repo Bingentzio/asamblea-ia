@@ -1,0 +1,68 @@
+import os
+
+import pytest
+
+from asamblea.engine.context import git_commit, is_secret_file, scan_folder, scan_folders
+
+
+def paths(files):
+    return [f.path for f in files]
+
+
+def test_reads_text_files_in_order(project_folder):
+    assert paths(scan_folder(project_folder)) == ["DECISIONS.md", "app.py"]
+
+
+def test_skips_secret_files(tmp_path):
+    for name in [".env", "server.pem", "id_ed25519", "credentials.json", "app.py", ".env.example"]:
+        (tmp_path / name).write_text("x = 1\n")
+    assert paths(scan_folder(tmp_path)) == [".env.example", "app.py"]
+
+
+@pytest.mark.parametrize("name", [".ENV", "prod.key", "my_secrets.yaml", "data.sqlite3"])
+def test_secret_names(name):
+    assert is_secret_file(name)
+
+
+def test_skips_binaries_big_files_and_tool_folders(tmp_path):
+    (tmp_path / "logo.png").write_bytes(b"\x89PNG\x00\x00")
+    (tmp_path / "big.txt").write_text("a" * 300_000)
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "lib.js").write_text("x")
+    (tmp_path / "ok.py").write_text("print('hola')\n")
+    assert paths(scan_folder(tmp_path)) == ["ok.py"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need admin rights on Windows")
+def test_never_follows_symlinks_out_of_the_folder(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "private.txt").write_text("secreto")
+    inside = tmp_path / "project"
+    inside.mkdir()
+    (inside / "main.py").write_text("pass\n")
+    (inside / "link.txt").symlink_to(outside / "private.txt")
+    (inside / "linked_dir").symlink_to(outside, target_is_directory=True)
+    assert paths(scan_folder(inside)) == ["main.py"]
+
+
+def test_ignore_patterns(project_folder):
+    assert paths(scan_folder(project_folder, ["*.md"])) == ["app.py"]
+
+
+def test_several_folders_get_a_prefix(tmp_path):
+    for name in ("front", "back"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "main.py").write_text("pass\n")
+    assert paths(scan_folders([tmp_path / "front", tmp_path / "back"])) == [
+        "front/main.py", "back/main.py",
+    ]
+
+
+def test_git_commit_is_read_without_running_git(tmp_path):
+    git = tmp_path / ".git"
+    (git / "refs" / "heads").mkdir(parents=True)
+    (git / "HEAD").write_text("ref: refs/heads/main\n")
+    (git / "refs" / "heads" / "main").write_text("abc123\n")
+    assert git_commit(tmp_path) == "abc123"
+    assert git_commit(tmp_path / "nothing") is None

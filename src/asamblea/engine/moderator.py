@@ -1,0 +1,156 @@
+"""The moderator: fixed rules, no AI.
+
+* Turns: the order rotates every round, and whoever was rebutted in the
+  previous round speaks first (they asked for a reply).
+* Amendments: one proposed in round N is incorporated after round N+1 if no
+  one objected in that round and its exact text is in the proposal. Otherwise
+  it stays as an alternative in the minutes. Amendments of the last round are
+  not debated, so they also stay as alternatives.
+* Outcome of an item: a rebuttal backed by a verified citation that nobody
+  answered keeps the item as a disagreement, even if the vote is won.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+from asamblea.engine.state import AmendmentRecord, ReviewState, StanceRecord
+
+Outcome = Literal["agreement", "rejected", "no_majority", "disagreement", "no_vote"]
+
+
+# --- turns -------------------------------------------------------------------------
+
+
+def replies_requested(state: ReviewState, round_number: int) -> list[str]:
+    """Speakers rebutted by someone else in ``round_number``, in seating order."""
+    rebutted = {
+        stance.target
+        for statement in state.statements_in(round_number)
+        for stance in statement.stances
+        if stance.stance == "rebut" and stance.target and stance.target != statement.profile_id
+    }
+    return [p.id for p in state.speakers if p.id in rebutted]
+
+
+def turn_order(state: ReviewState, round_number: int) -> list[str]:
+    seats = [p.id for p in state.speakers]
+    shift = (round_number - 1) % len(seats)
+    rotated = seats[shift:] + seats[:shift]
+    if round_number <= 1:
+        return rotated
+    first = replies_requested(state, round_number - 1)
+    return first + [p for p in rotated if p not in first]
+
+
+# --- amendments ----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class AmendmentDecision:
+    amendment_id: int
+    agenda_item_id: int
+    status: Literal["incorporated", "alternative"]
+    # objected, text_not_found or not_debated; None when incorporated.
+    resolution: str | None
+    proposal_after: str | None = None
+
+
+def resolve_amendments(state: ReviewState, debated_in_round: int) -> list[AmendmentDecision]:
+    """Decide the amendments proposed in the round before ``debated_in_round``."""
+    proposals = dict(state.proposals)
+    decisions: list[AmendmentDecision] = []
+    pending = [
+        a for a in state.amendments if a.status == "pending" and a.round == debated_in_round - 1
+    ]
+    for amendment in sorted(pending, key=lambda a: a.id):
+        current = proposals.get(amendment.agenda_item_id, "")
+        if amendment.objected_by:
+            decisions.append(_alternative(amendment, "objected"))
+        elif current.count(amendment.old_text) != 1:
+            decisions.append(_alternative(amendment, "text_not_found"))
+        else:
+            updated = current.replace(amendment.old_text, amendment.new_text, 1)
+            proposals[amendment.agenda_item_id] = updated
+            decisions.append(
+                AmendmentDecision(
+                    amendment.id, amendment.agenda_item_id, "incorporated", None, updated
+                )
+            )
+    return decisions
+
+
+def undebated_amendments(state: ReviewState) -> list[AmendmentDecision]:
+    """Amendments still pending when the debate ends: they stay as alternatives."""
+    return [_alternative(a, "not_debated") for a in state.amendments if a.status == "pending"]
+
+
+def _alternative(amendment: AmendmentRecord, why: str) -> AmendmentDecision:
+    return AmendmentDecision(amendment.id, amendment.agenda_item_id, "alternative", why)
+
+
+# --- votes and outcome -------------------------------------------------------------------
+
+
+def tally(state: ReviewState, agenda_item_id: int, voter_kind: str = "speaker") -> dict[str, int]:
+    """Votes of one kind of voter. Speakers, attendees and the person are never mixed."""
+    counts = {"for": 0, "against": 0, "abstain": 0}
+    for vote in state.votes:
+        if vote.agenda_item_id == agenda_item_id and vote.voter_kind == voter_kind:
+            counts[vote.vote] += 1
+    return counts
+
+
+@dataclass(frozen=True)
+class Objection:
+    profile_id: str
+    round: int
+    stance: StanceRecord
+
+
+def _timeline(state: ReviewState, agenda_item_id: int) -> list[tuple[int, int, str, StanceRecord]]:
+    entries = []
+    for statement in state.statements:
+        stance = statement.stance_on(agenda_item_id)
+        if stance:
+            entries.append((statement.round, statement.turn, statement.profile_id, stance))
+    return sorted(entries, key=lambda e: (e[0], e[1]))
+
+
+def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objection]:
+    """Rebuttals with a verified citation that no one has qualified or rebutted since.
+
+    Only each speaker's latest stance counts: an objection withdrawn later does not.
+    """
+    timeline = _timeline(state, agenda_item_id)
+    latest: dict[str, int] = {}
+    for index, (_, _, profile_id, _) in enumerate(timeline):
+        latest[profile_id] = index
+    found: list[Objection] = []
+    for profile_id, index in latest.items():
+        round_number, _, _, stance = timeline[index]
+        if stance.stance != "rebut":
+            continue
+        if not any(e.check_status == "verified" for e in stance.evidence):
+            continue
+        answered = any(
+            other != profile_id and later.target == profile_id and later.stance in ("qualify", "rebut")
+            for (_, _, other, later) in timeline[index + 1 :]
+        )
+        if not answered:
+            found.append(Objection(profile_id, round_number, stance))
+    return found
+
+
+def item_outcome(state: ReviewState, agenda_item_id: int) -> Outcome:
+    if unanswered_objections(state, agenda_item_id):
+        return "disagreement"
+    counts = tally(state, agenda_item_id)
+    if not any(counts.values()):
+        return "no_vote"
+    if counts["for"] > counts["against"]:
+        return "agreement"
+    if counts["against"] > counts["for"]:
+        return "rejected"
+    return "no_majority"

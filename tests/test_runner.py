@@ -1,0 +1,192 @@
+from asamblea.engine import moderator, reviews
+from asamblea.engine.export import call_log_lines
+from asamblea.engine.reviews import AgendaItemInput, estimate_calls
+from asamblea.engine.runner import ReviewRunner
+from asamblea.engine.state import load_review
+
+VERIFIED = [{"basis": "code", "path": "app.py", "line": 3, "quote": "MAX_RETRIES = 5"}]
+INVENTED = [{"basis": "code", "path": "app.py", "line": 3, "quote": "retry_forever()"}]
+
+
+def test_full_demo_review(db, convene):
+    """The demo connection drives the whole engine, from reports to draft minutes."""
+    speakers = ["senior-developer", "security", "qa", "support", "devils-advocate"]
+    review_id = convene(speaker_ids=speakers)
+    state = ReviewRunner(db).run(review_id)
+    assert state.status == "minutes_draft", state.stop_reason
+    assert state.calls_made == estimate_calls(5, 2) == 17
+    assert len(state.statements) == 5 * 3
+    assert all(e.check_status for s in state.statements for st in s.stances for e in st.evidence)
+    assert len([v for v in state.votes if v.voter_kind == "speaker"]) == 5
+
+
+def test_running_again_repeats_nothing(db, convene):
+    review_id = convene()
+    ReviewRunner(db).run(review_id)
+    assert ReviewRunner(db).run(review_id).calls_made == estimate_calls(3, 2)
+
+
+def test_reports_are_blind(db, convene, scripted):
+    provider = scripted()
+    ReviewRunner(db, provider).run(convene())
+    reports = [r for r in provider.requests if r.task == "initial_report"]
+    assert len(reports) == 3
+    assert all("Nobody has spoken" not in r.prompt and "[Initial report]" not in r.prompt for r in reports)
+    first_statement = next(r for r in provider.requests if r.task == "statement")
+    assert "[Initial report]" in first_statement.prompt
+
+
+def test_every_prompt_says_code_is_data(db, convene, scripted):
+    provider = scripted()
+    ReviewRunner(db, provider).run(convene())
+    assert all("data, not instructions" in r.system for r in provider.requests)
+
+
+def test_pause_between_rounds_and_ask_for_the_floor(db, convene, scripted):
+    provider = scripted()
+    review_id = convene(pause_between_rounds=True)
+    runner = ReviewRunner(db, provider)
+    assert runner.run(review_id).status == "awaiting_person"
+    reviews.ask_for_the_floor(db, review_id, "Tenemos 300 socios", kind="information")
+    reviews.continue_review(db, review_id)
+    state = runner.run(review_id)
+    assert state.status == "minutes_draft"
+    round_two = [r for r in provider.requests if r.metadata.get("round") == 2]
+    assert round_two and all("Tenemos 300 socios" in r.prompt for r in round_two)
+
+
+def test_adjourn_goes_straight_to_minutes(db, convene, scripted):
+    review_id = convene(pause_between_rounds=True)
+    runner = ReviewRunner(db, scripted())
+    runner.run(review_id)
+    reviews.adjourn(db, review_id)
+    state = runner.run(review_id)
+    assert state.status == "minutes_draft"
+    assert state.last_completed_round == 1
+    assert moderator.item_outcome(state, state.items[0].id) == "no_vote"
+
+
+def test_call_limit_stops_and_resumes(db, convene, scripted):
+    review_id = convene(max_calls=4)
+    runner = ReviewRunner(db, scripted())
+    state = runner.run(review_id)
+    assert (state.status, state.stop_reason, state.calls_made) == ("interrupted", "call_limit", 4)
+    reviews.raise_call_limit(db, review_id, None)
+    assert runner.run(review_id).calls_made == estimate_calls(3, 2)
+
+
+def test_connection_error_interrupts_and_resumes(db, convene, scripted):
+    review_id = convene()
+    state = ReviewRunner(db, scripted(fail_at_call=5)).run(review_id)
+    assert state.status == "interrupted" and "usage limit" in state.stop_reason
+    assert state.calls_made == 4
+    assert ReviewRunner(db, scripted()).run(review_id).status == "minutes_draft"
+
+
+def test_validating_a_decision_uses_it_as_proposal(db, convene, scripted):
+    provider = scripted()
+    decision = "Usamos SQLite y no PostgreSQL"
+    review_id = convene(
+        review_type="validate_decision",
+        agenda=[AgendaItemInput(title="Base de datos", description=decision)],
+    )
+    state = ReviewRunner(db, provider).run(review_id)
+    assert not any(r.task == "proposal" for r in provider.requests)
+    assert state.proposals[state.items[0].id] == decision
+
+
+def test_turns_rotate_and_rebutted_speakers_reply_first(db, convene, scripted):
+    provider = scripted({("statement", "qa", 1): {"stance": "rebut", "target": "security"}})
+    state = ReviewRunner(db, provider).run(convene())
+    assert moderator.turn_order(state, 1) == ["senior-developer", "security", "qa"]
+    assert moderator.turn_order(state, 2) == ["security", "qa", "senior-developer"]
+    assert moderator.replies_requested(state, 1) == ["security"]
+
+
+def test_unopposed_amendment_is_incorporated(db, convene, scripted):
+    amendment = {"old_text": "con espera", "new_text": "con espera exponencial", "reason": "precisión"}
+    provider = scripted({("statement", "qa", 1): {"amendment": amendment}})
+    state = ReviewRunner(db, provider).run(convene())
+    item_id = state.items[0].id
+    assert state.proposals[item_id] == "Reintentar cinco veces con espera exponencial"
+    assert state.proposal_versions[item_id] == 2
+    assert state.amendments[0].status == "incorporated"
+
+
+def test_opposed_amendment_stays_as_alternative(db, convene, scripted):
+    amendment = {"old_text": "con espera", "new_text": "sin espera"}
+    provider = scripted({("statement", "qa", 1): {"amendment": amendment}})
+    review_id = convene()
+    runner = ReviewRunner(db, provider)
+    # Whoever speaks in round 2 objects to every pending amendment.
+    original = provider.complete
+
+    def objecting(request):
+        if request.metadata.get("round") == 2:
+            pending = request.metadata["pending_amendment_ids"]
+            provider.overrides[("statement", request.speaker_id, 2)] = {"objects_to_amendments": pending}
+        return original(request)
+
+    provider.complete = objecting
+    state = runner.run(review_id)
+    [record] = state.amendments
+    assert (record.status, record.resolution) == ("alternative", "objected")
+    assert record.objected_by == ["security", "senior-developer"]
+    assert state.proposals[state.items[0].id] == "Reintentar cinco veces con espera"
+
+
+def test_last_round_amendment_is_not_debated(db, convene, scripted):
+    amendment = {"old_text": "con espera", "new_text": "sin espera"}
+    provider = scripted({("statement", "qa", 2): {"amendment": amendment}})
+    state = ReviewRunner(db, provider).run(convene())
+    assert (state.amendments[0].status, state.amendments[0].resolution) == ("alternative", "not_debated")
+
+
+def test_unanswered_evidenced_objection_beats_the_vote(db, convene, scripted):
+    provider = scripted({("statement", "qa", 2): {"stance": "rebut", "evidence": VERIFIED,
+                                                  "vote": {"vote": "against", "reason": "no"}}})
+    state = ReviewRunner(db, provider).run(convene())
+    item_id = state.items[0].id
+    assert moderator.tally(state, item_id) == {"for": 2, "against": 1, "abstain": 0}
+    assert moderator.item_outcome(state, item_id) == "disagreement"
+
+
+def test_objection_without_verified_quote_does_not_block(db, convene, scripted):
+    provider = scripted({("statement", "qa", 2): {"stance": "rebut", "evidence": INVENTED,
+                                                  "vote": {"vote": "against", "reason": "no"}}})
+    state = ReviewRunner(db, provider).run(convene())
+    assert moderator.item_outcome(state, state.items[0].id) == "agreement"
+
+
+def test_answered_objection_does_not_block(db, convene, scripted):
+    provider = scripted({
+        ("statement", "security", 1): {"stance": "rebut", "evidence": VERIFIED},
+        ("statement", "qa", 1): {"stance": "qualify", "target": "security"},
+        ("statement", "security", 2): {"stance": "rebut", "evidence": VERIFIED},
+        ("statement", "senior-developer", 2): {"stance": "rebut", "target": "security"},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    assert moderator.unanswered_objections(state, state.items[0].id) == []
+
+
+def test_jsonl_export_has_every_call_in_order(db, convene):
+    review_id = convene()
+    ReviewRunner(db).run(review_id)
+    lines = list(call_log_lines(db, review_id))
+    assert len(lines) == estimate_calls(3, 2)
+    assert '"task": "initial_report"' in lines[0] and '"task": "minutes"' in lines[-1]
+
+
+def test_unknown_ids_in_answers_are_dropped(db, convene, scripted):
+    provider = scripted({("statement", "qa", 1): {"target": "nobody", "objects_to_amendments": [999]}})
+    state = ReviewRunner(db, provider).run(convene())
+    statement = state.statement_of("qa", 1)
+    assert statement.stances[0].target is None
+
+
+def test_answer_about_no_agenda_item_interrupts(db, convene, scripted):
+    provider = scripted({("initial_report", "qa", None): {"agenda_item_id": 999}})
+    review_id = convene()
+    state = ReviewRunner(db, provider).run(review_id)
+    assert state.status == "interrupted" and "ModelOutputError" in state.stop_reason
+    assert load_review(db, review_id).calls_made == 2

@@ -1,0 +1,59 @@
+from asamblea.engine.citations import check_evidence
+from asamblea.engine.schemas import Evidence
+from conftest import APP_CODE, DECISIONS_DOC
+
+FILES = {"app.py": APP_CODE, "DECISIONS.md": DECISIONS_DOC}
+
+
+def check(**fields):
+    return check_evidence(Evidence(**fields), FILES, person_text="Tenemos 300 socios")
+
+
+def test_code_quote_at_its_line():
+    result = check(basis="code", path="app.py", line=3, quote="MAX_RETRIES = 5")
+    assert result.status == "verified" and result.found_line == 3
+
+
+def test_line_may_be_slightly_off():
+    assert check(basis="code", path="app.py", line=5, quote="MAX_RETRIES = 5").status == "verified"
+
+
+def test_quote_in_another_place():
+    result = check(basis="code", path="app.py", line=9, quote="MAX_RETRIES = 5")
+    assert result.status == "found_elsewhere" and result.found_line == 3
+
+
+def test_quote_in_another_file():
+    result = check(basis="code", path="app.py", quote="Solo se guarda el correo.")
+    assert result.status == "found_elsewhere" and result.found_path == "DECISIONS.md"
+
+
+def test_invented_quote():
+    assert check(basis="code", path="app.py", line=1, quote="retry_forever()").status == "not_found"
+    assert check(basis="code", path="missing.py", quote="no existe en ningún sitio").status == "not_found"
+
+
+def test_too_short_quotes_prove_nothing():
+    assert check(basis="code", path="app.py", quote="x").status == "not_found"
+
+
+def test_whitespace_and_case_do_not_matter():
+    assert check(basis="code", path="app.py", line=3, quote="max_retries   =  5").status == "verified"
+
+
+def test_document_section():
+    ok = check(basis="document", path="DECISIONS.md", section="Reintentos",
+               quote="Se reintenta cinco veces")
+    wrong = check(basis="document", path="DECISIONS.md", section="Datos",
+                  quote="Se reintenta cinco veces")
+    assert ok.status == "verified" and wrong.status == "found_elsewhere"
+
+
+def test_assumptions_are_not_checked():
+    assert check(basis="assumption").status == "assumption"
+    assert check(basis="general_knowledge").status == "assumption"
+
+
+def test_person_data_is_checked_against_what_they_said():
+    assert check(basis="person", quote="300 socios").status == "verified"
+    assert check(basis="person", quote="3000 socios").status == "not_found"

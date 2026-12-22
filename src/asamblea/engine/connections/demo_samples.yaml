@@ -1,6 +1,5 @@
-# Respuestas de ejemplo de la conexión demo, por tarea.
-# No son de ningún modelo: la interfaz las señala siempre como demo.
-# En la fase 2 se adaptan al formato que espera cada paso del motor.
+# Frases de la conexión demo. No son de ningún modelo: la interfaz las señala
+# siempre como demo. El código las combina para construir respuestas válidas.
 
 default:
   - "[Demo] Respuesta de ejemplo. Esta conexión no usa ningún modelo ni tiene coste."
@@ -8,12 +7,72 @@ default:
 connection_test:
   - "[Demo] La conexión de demostración funciona. No necesita cuenta ni tiene coste."
 
-initial_report:
-  - "[Demo] Veo la propuesta viable, pero falta comprobar qué pasa si el servicio externo no responde."
-  - "[Demo] Mi principal duda es el coste de mantenerlo dentro de dos años: no hay pruebas que lo cubran."
-  - "[Demo] Desde el punto de vista del usuario, el cambio añade un paso más sin explicar por qué."
+reasons:
+  support:
+    - "[Demo] Lo veo bien planteado y el riesgo principal está cubierto."
+    - "[Demo] Apoyo la propuesta: resuelve el problema sin añadir complejidad."
+    - "[Demo] Estoy de acuerdo; lo citado respalda que funciona como se espera."
+  qualify:
+    - "[Demo] De acuerdo en lo general, pero falta acotar qué pasa cuando falla."
+    - "[Demo] Lo apoyaría con una prueba pequeña antes de darlo por bueno."
+    - "[Demo] Matizo: el plan es razonable, pero el esfuerzo está infravalorado."
+  rebut:
+    - "[Demo] No lo veo: el argumento da por hecho un dato que nadie ha comprobado."
+    - "[Demo] Me opongo: lo citado muestra un caso que la propuesta no trata."
+    - "[Demo] Rebato: el coste de mantenerlo supera lo que aporta."
 
-statement:
-  - "[Demo] Apoyo lo dicho: el riesgo principal está bien identificado."
-  - "[Demo] Matizo: el riesgo existe, pero se puede acotar con una prueba pequeña antes de decidir."
-  - "[Demo] Rebato: el argumento da por hecho un dato que nadie ha comprobado."
+risks:
+  - "[Demo] No hay pruebas que cubran el caso de error."
+  - "[Demo] Depende de un servicio externo sin plan si no responde."
+  - "[Demo] Nadie del equipo actual conoce bien esta parte."
+  - "[Demo] El cambio genera trabajo de soporte que no se ha previsto."
+
+proposal:
+  - "[Demo] Aceptar «{title}» si antes se prueba con un caso real"
+  - "[Demo] Seguir adelante con «{title}» limitando el alcance a lo imprescindible"
+
+amendment_suffix:
+  - " y con una fecha para revisar el resultado"
+  - " y con una persona responsable de comprobarlo"
+  - " y dejando escrito cómo volver atrás"
+
+invented_quotes:
+  - "esta línea no existe en ningún fichero"
+  - "todo está cubierto por pruebas automáticas"
+
+convinced_by:
+  - "[Demo] La cita del código que aportó otro participante."
+  - "[Demo] El dato que añadió la persona entre rondas."
+
+vote_reasons:
+  for:
+    - "[Demo] Con las enmiendas queda bien acotado."
+    - "[Demo] Resuelve el problema principal."
+  against:
+    - "[Demo] Sigue sin responder a la objeción principal."
+    - "[Demo] El riesgo no compensa."
+  abstain:
+    - "[Demo] Me faltan datos para decidir."
+
+minutes:
+  summary:
+    - "[Demo] La asamblea trató {count} punto(s). Esta acta está hecha con respuestas de ejemplo."
+  confidence_reason:
+    - "[Demo] Respaldo de ejemplo: parte de las citas se comprobaron en el código y el resto son suposiciones."
+  agreement:
+    agreement: "[Demo] Se acuerda la propuesta tal y como quedó tras las enmiendas."
+    rejected: "[Demo] La mayoría de los ponentes se opone a la propuesta."
+    no_majority: "[Demo] No hay mayoría a favor ni en contra."
+    disagreement: "[Demo] Queda como desacuerdo: hay una objeción con pruebas sin responder."
+    no_vote: "[Demo] La sesión se levantó antes de votar."
+  what_would_change_minds:
+    - "[Demo] Una prueba con datos reales que muestre el caso de error."
+    - "[Demo] Una estimación de esfuerzo hecha por quien lo va a mantener."
+  disagreement:
+    - "[Demo] Hay quien considera que el riesgo no está bien acotado."
+  task:
+    - "[Demo] Preparar una prueba pequeña que confirme el supuesto principal."
+    - "[Demo] Escribir cómo deshacer el cambio si sale mal."
+  assumption:
+    - "[Demo] Que el volumen de uso no se multiplique en el próximo año."
+    - "[Demo] Que el equipo tenga tiempo para mantenerlo."

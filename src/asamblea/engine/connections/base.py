@@ -25,6 +25,9 @@ class CompletionRequest(BaseModel):
     prompt: str
     speaker_id: str | None = None
     expect_json: bool = False
+    # Structured facts about the call (agenda item ids, proposals, citable lines...).
+    # Real connections ignore it; the demo connection uses it to build valid answers.
+    metadata: dict = {}
 
 
 class CompletionResult(BaseModel):
@@ -41,6 +44,13 @@ class Provider(Protocol):
     kind: str
 
     def complete(self, request: CompletionRequest) -> CompletionResult: ...
+
+
+class ProviderError(Exception):
+    """The connection failed: network, usage limit, refused credentials...
+
+    Connectors raise it with the provider's message as is, so it can be shown.
+    """
 
 
 class ConnectionNotAvailable(Exception):

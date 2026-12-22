@@ -1,0 +1,258 @@
+"""Convening a review, and what the person can do while it runs.
+
+Convening fixes the question, type, agenda, speakers and the context that will
+be sent. After that the runner (``runner.py``) takes over.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Iterable
+from importlib import resources
+from pathlib import Path
+from typing import Literal, get_args
+
+import yaml
+from pydantic import BaseModel, Field
+
+from asamblea.engine.context import SourceFile, git_commit, scan_folders
+from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.minutes import refresh_markdown
+from asamblea.engine.profiles import Profile, get_profile
+from asamblea.engine.workspaces import get_project
+
+ReviewType = Literal["validate_decision", "code_review", "propose_changes", "assess_idea"]
+REVIEW_TYPES: tuple[str, ...] = get_args(ReviewType)
+
+MAX_AGENDA_ITEMS = 3
+MIN_SPEAKERS = 2
+MAX_SPEAKERS = 8  # Each speaker reads the others: the text read grows with the square.
+RECOMMENDED_SPEAKERS = (4, 6)
+DEFAULT_ROUNDS = 2
+MAX_ROUNDS = 4
+QUICK_MODE = {"speakers": 3, "rounds": 1}
+
+
+class ConveneError(ValueError):
+    """The review cannot be convened. ``code`` names the rule that failed."""
+
+    def __init__(self, code: str, detail: str = "") -> None:
+        super().__init__(f"{code}: {detail}" if detail else code)
+        self.code = code
+
+
+class ReviewStateError(RuntimeError):
+    """The action does not fit the current state of the review."""
+
+
+class AgendaItemInput(BaseModel):
+    title: str = Field(min_length=1)
+    # For "validate a decision" this is the decision itself, and becomes the proposal.
+    description: str = ""
+
+
+class ConveneRequest(BaseModel):
+    project_id: int
+    question: str = Field(min_length=1)
+    review_type: ReviewType
+    agenda: list[AgendaItemInput]
+    speaker_ids: list[str]
+    connection_id: int
+    rounds: int = DEFAULT_ROUNDS
+    pause_between_rounds: bool = True
+    max_calls: int | None = None
+    # Files the person unticked before launching.
+    excluded_paths: list[str] = []
+    language: str = "es"
+
+
+# --- before convening: what will be sent, how much it costs, who is missing ------
+
+
+def context_files(conn: sqlite3.Connection, project_id: int) -> list[SourceFile]:
+    """Files that would be sent for this project, so the person can untick some."""
+    project = get_project(conn, project_id)
+    if not project.folders:
+        return []
+    return scan_folders(project.folders, project.ignore_patterns)
+
+
+def needs_proposal_call(review_type: str) -> bool:
+    """When validating a decision, the decision itself is the proposal: no call needed."""
+    return review_type != "validate_decision"
+
+
+def estimate_calls(speakers: int, rounds: int, review_type: str = "code_review") -> int:
+    """Reports + proposal + one statement per speaker and round + minutes.
+
+    With 5 speakers and 2 rounds: 5 + 1 + 10 + 1 = 17.
+    """
+    return speakers + int(needs_proposal_call(review_type)) + speakers * rounds + 1
+
+
+def quorum_warnings(review_type: str, speakers: Iterable[Profile]) -> list[str]:
+    """Tags of important viewpoints that no speaker has. Computed without AI; never blocks."""
+    expected = yaml.safe_load(
+        (resources.files("asamblea.catalog") / "quorum.yaml").read_text(encoding="utf-8")
+    ).get(review_type, [])
+    present = {tag for profile in speakers for tag in profile.tags}
+    return [tag for tag in expected if tag not in present]
+
+
+# --- convening ---------------------------------------------------------------------
+
+
+def _validate(request: ConveneRequest) -> None:
+    if not 1 <= len(request.agenda) <= MAX_AGENDA_ITEMS:
+        raise ConveneError("agenda_size", f"1 to {MAX_AGENDA_ITEMS} items")
+    if len(set(request.speaker_ids)) != len(request.speaker_ids):
+        raise ConveneError("duplicate_speaker")
+    if not MIN_SPEAKERS <= len(request.speaker_ids) <= MAX_SPEAKERS:
+        raise ConveneError("speaker_count", f"{MIN_SPEAKERS} to {MAX_SPEAKERS} speakers")
+    if not 1 <= request.rounds <= MAX_ROUNDS:
+        raise ConveneError("round_count", f"1 to {MAX_ROUNDS} rounds")
+    if request.review_type == "validate_decision" and not all(
+        item.description.strip() for item in request.agenda
+    ):
+        raise ConveneError("decision_missing", "each item needs the decision to validate")
+    if request.max_calls is not None and request.max_calls < 1:
+        raise ConveneError("call_limit")
+
+
+def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
+    """Create the review and freeze its context. Returns the review id."""
+    _validate(request)
+    project = get_project(conn, request.project_id)
+    speakers = [get_profile(conn, pid) for pid in request.speaker_ids]
+    excluded = set(request.excluded_paths)
+    files = [f for f in context_files(conn, project.id) if f.path not in excluded]
+    commits = {
+        folder: commit for folder in project.folders if (commit := git_commit(Path(folder)))
+    }
+    now = utc_now()
+    with transaction(conn):
+        review_id = conn.execute(
+            "INSERT INTO review (project_id, question, review_type, connection_id, language,"
+            " rounds_planned, pause_between_rounds, max_calls, code_commits, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                project.id,
+                request.question,
+                request.review_type,
+                request.connection_id,
+                request.language,
+                request.rounds,
+                int(request.pause_between_rounds),
+                request.max_calls,
+                json.dumps(commits),
+                now,
+                now,
+            ),
+        ).lastrowid
+        conn.executemany(
+            "INSERT INTO agenda_item (review_id, position, title, description) VALUES (?, ?, ?, ?)",
+            [(review_id, n, i.title, i.description) for n, i in enumerate(request.agenda, start=1)],
+        )
+        conn.executemany(
+            "INSERT INTO review_speaker (review_id, profile_id, position, profile_snapshot)"
+            " VALUES (?, ?, ?, ?)",
+            [(review_id, p.id, n, p.model_dump_json()) for n, p in enumerate(speakers, start=1)],
+        )
+        conn.executemany(
+            "INSERT INTO review_file (review_id, path, content, sha256) VALUES (?, ?, ?, ?)",
+            [(review_id, f.path, f.content, f.sha256) for f in files],
+        )
+    return review_id
+
+
+# --- what the person does while the review runs --------------------------------------
+
+
+def _status(conn: sqlite3.Connection, review_id: int) -> sqlite3.Row:
+    row = conn.execute(
+        "SELECT status, rounds_allowed, rounds_planned FROM review WHERE id = ?", (review_id,)
+    ).fetchone()
+    if row is None:
+        raise LookupError(review_id)
+    return row
+
+
+def ask_for_the_floor(
+    conn: sqlite3.Connection,
+    review_id: int,
+    text: str,
+    kind: Literal["information", "correction"] = "information",
+) -> None:
+    """Add information or a correction between rounds. Speakers read it next round."""
+    row = _status(conn, review_id)
+    if row["status"] != "awaiting_person":
+        raise ReviewStateError("The floor can only be asked for between rounds")
+    with transaction(conn):
+        conn.execute(
+            "INSERT INTO person_note (review_id, after_round, kind, text, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (review_id, row["rounds_allowed"], kind, text, utc_now()),
+        )
+
+
+def continue_review(conn: sqlite3.Connection, review_id: int) -> None:
+    """Let the next round start."""
+    row = _status(conn, review_id)
+    if row["status"] != "awaiting_person":
+        raise ReviewStateError("The review is not waiting for the person")
+    with transaction(conn):
+        conn.execute(
+            "UPDATE review SET status = 'running', rounds_allowed = rounds_allowed + 1,"
+            " updated_at = ? WHERE id = ?",
+            (utc_now(), review_id),
+        )
+
+
+def adjourn(conn: sqlite3.Connection, review_id: int) -> None:
+    """End the debate now. The runner goes straight to the minutes."""
+    row = _status(conn, review_id)
+    if row["status"] in ("minutes_draft", "approved"):
+        raise ReviewStateError("The debate is already over")
+    with transaction(conn):
+        conn.execute(
+            "UPDATE review SET adjourned = 1, status = CASE WHEN status = 'awaiting_person'"
+            " THEN 'running' ELSE status END, updated_at = ? WHERE id = ?",
+            (utc_now(), review_id),
+        )
+
+
+def cast_person_vote(
+    conn: sqlite3.Connection,
+    review_id: int,
+    agenda_item_id: int,
+    vote: Literal["for", "against", "abstain"],
+    reason: str = "",
+) -> None:
+    """The person's own vote. It is shown apart and never added to the others."""
+    row = _status(conn, review_id)
+    if row["status"] == "approved":
+        raise ReviewStateError("The minutes are approved")
+    owner = conn.execute(
+        "SELECT review_id FROM agenda_item WHERE id = ?", (agenda_item_id,)
+    ).fetchone()
+    if owner is None or owner["review_id"] != review_id:
+        raise LookupError(agenda_item_id)
+    with transaction(conn):
+        conn.execute(
+            "INSERT INTO vote (agenda_item_id, voter_kind, voter_id, vote, reason, created_at)"
+            " VALUES (?, 'person', 'person', ?, ?, ?)"
+            " ON CONFLICT (agenda_item_id, voter_kind, voter_id)"
+            " DO UPDATE SET vote = excluded.vote, reason = excluded.reason",
+            (agenda_item_id, vote, reason, utc_now()),
+        )
+    refresh_markdown(conn, review_id)
+
+
+def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | None) -> None:
+    """Change the call cap, for example to resume a review stopped by it."""
+    with transaction(conn):
+        conn.execute(
+            "UPDATE review SET max_calls = ?, updated_at = ? WHERE id = ?",
+            (max_calls, utc_now(), review_id),
+        )
