@@ -57,6 +57,9 @@ errors:
   unknown_pack: "No existe el paquete de fichas {packs}."
   review_running: La asamblea está en marcha. Espera a que termine el turno.
   review_wrong_moment: Ahora no se puede hacer eso.
+  approved_stays: Un acta aprobada no se borra. Puedes archivarla.
+  project_has_running_review: Hay una asamblea en marcha en este proyecto. Espera a que termine o levanta la sesión.
+  project_name_mismatch: El nombre no coincide. Escríbelo tal cual para borrar el proyecto.
   minutes_not_ready: El acta todavía no está lista.
   minutes_approved: El acta está aprobada y ya no se puede cambiar.
   convene:
@@ -217,6 +220,7 @@ ui:
     connections: Conexiones
     later: más adelante
     my_projects: Mis proyectos
+    archived: "Archivados ({count})"
     new_project: + Nuevo proyecto
   project:
     edit: Editar proyecto
@@ -275,8 +279,15 @@ ui:
     convene: Convocar la asamblea
     missing_viewpoints: "Nadie va a mirar: {labels}."
     add_someone: Convocar a alguien
+    no_projects: "No tienes ningún proyecto activo. Crea uno con «Nuevo proyecto», en el menú."
+    archived_banner: "Proyecto archivado: no sale en el menú. Todo se guarda."
+    archived_badge: Archivado
+    unarchive: Recuperar
     recent: Últimas asambleas
     all_reviews: "Ver las {count}"
+    archived_reviews: Asambleas archivadas
+    show_archived: "Archivadas ({count})"
+    back_to_reviews: Volver a las asambleas
     fewer_reviews: Ver solo las últimas
     review_search: Buscar una asamblea
     no_reviews: Todavía no hay ninguna asamblea en este proyecto.
@@ -326,6 +337,12 @@ ui:
     selected: "{count} elegidos"
     limit_reached: "Como mucho, {max} ponentes."
     done: Listo
+  review_actions:
+    archive: Archivar
+    unarchive: Recuperar
+    archived: Archivada
+    delete: Borrar
+    delete_confirm: "¿Borrar esta asamblea? Se borran su debate y su borrador, y no se puede deshacer. Tus ficheros no se tocan."
   edit_project:
     title: Editar proyecto
     new_title: Nuevo proyecto
@@ -348,6 +365,13 @@ ui:
     packs_hint: Las fichas de software (desarrollo, seguridad, producto…) están siempre. Estas solo aparecen en los proyectos que las activan.
     pack_warehouse: "Almacén: responsable de almacén y operaria."
     pack_games: "Juegos: jugador del género, diseño de juego, aficionada al tema y desarrollo móvil."
+    archive_or_delete: Archivar o borrar el proyecto
+    archive_hint: "Archivado, sale del menú pero se guarda todo y puedes recuperarlo cuando quieras."
+    archive: Archivar el proyecto
+    unarchive: Recuperar el proyecto
+    delete_hint: "Borrar el proyecto borra también todas sus asambleas y actas, incluidas las aprobadas, y no se puede deshacer. Tus ficheros no se tocan."
+    delete_type: "Para borrarlo, escribe su nombre: {name}"
+    delete: Borrar el proyecto
   person:
     concerns: "Le preocupa:"
     reviews: "Revisa:"

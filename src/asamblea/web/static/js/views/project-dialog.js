@@ -1,10 +1,12 @@
 // Create or edit a project. In sight, what every project needs: name, what it is
 // about and the folders read. Folded under "More options": priorities, ignored
 // files and extra profiles; open when editing a project that uses any of them.
+// When editing, folded at the end: archive the project, or delete it by typing
+// its name. Neither touches the folders it reads.
 import { api } from "../api.js";
 import { errorBox } from "../components.js";
 import { h } from "../dom.js";
-import { app } from "../main.js";
+import { app, reloadProjects } from "../main.js";
 import { t } from "../texts.js";
 
 const PACKS = ["warehouse", "games"];
@@ -49,6 +51,8 @@ export function openProjectDialog(project, onSaved) {
   const field = (label, input, hint) =>
     h("label", { class: "field" }, h("span", {}, label), input, hint ? h("small", { class: "muted" }, hint) : null);
 
+  // The dialog, for the pieces built inside it before it exists.
+  const dialog_ = () => dialog;
   const dialog = h(
     "dialog",
     { class: "dialog" },
@@ -96,6 +100,7 @@ export function openProjectDialog(project, onSaved) {
           packs.map((box) => h("label", { class: "check" }, box, t(`ui.edit_project.pack_${box.value}`))),
         ),
       ),
+      project ? archiveOrDelete(project, dialog_, errorSlot, onSaved) : null,
       errorSlot,
       h(
         "div",
@@ -109,4 +114,66 @@ export function openProjectDialog(project, onSaved) {
   document.body.append(dialog);
   dialog.showModal();
   fields.name.focus();
+}
+
+/**
+ * Archive (or bring back) the project; or delete it, with everything the app keeps
+ * about it, once its exact name is typed. dialog is a function: it does not exist yet.
+ */
+function archiveOrDelete(project, dialog, errorSlot, onSaved) {
+  const attempt = async (action) => {
+    try {
+      await action();
+    } catch (error) {
+      errorSlot.replaceChildren(errorBox(error));
+    }
+  };
+  const archive = h(
+    "button",
+    {
+      type: "button",
+      class: "secondary",
+      onClick: () =>
+        attempt(async () => {
+          const saved = await api.post(`/api/projects/${project.id}/archive`, { archived: !project.archived });
+          dialog().close();
+          onSaved(saved);
+        }),
+    },
+    project.archived ? t("ui.edit_project.unarchive") : t("ui.edit_project.archive"),
+  );
+  const typed = h("input", {
+    type: "text",
+    autocomplete: "off",
+    "aria-label": t("ui.edit_project.delete_type", { name: project.name }),
+    onInput: () => {
+      remove.disabled = typed.value.trim() !== project.name;
+    },
+  });
+  const remove = h(
+    "button",
+    {
+      type: "button",
+      class: "danger",
+      disabled: true,
+      onClick: () =>
+        attempt(async () => {
+          await api.delete(`/api/projects/${project.id}`, { name: typed.value.trim() });
+          dialog().close();
+          await reloadProjects();
+          location.hash = "#/";
+        }),
+    },
+    t("ui.edit_project.delete"),
+  );
+  return h(
+    "details",
+    { class: "more-options" },
+    h("summary", {}, t("ui.edit_project.archive_or_delete")),
+    h("p", { class: "small muted" }, t("ui.edit_project.archive_hint")),
+    archive,
+    h("p", { class: "small notice warning" }, t("ui.edit_project.delete_hint")),
+    h("label", { class: "field" }, h("span", {}, t("ui.edit_project.delete_type", { name: project.name })), typed),
+    remove,
+  );
 }

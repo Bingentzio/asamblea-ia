@@ -6,6 +6,7 @@ import { setCurrentProject } from "../../main.js";
 import { createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { minutesDocument } from "./document.js";
+import { reviewActions } from "../review-actions.js";
 import { decisionCard, yourVoteCard } from "./your-say.js";
 
 export function showMinutes(main, reviewId) {
@@ -69,6 +70,16 @@ export function showMinutes(main, reviewId) {
     });
   }
 
+  function shown(view) {
+    state.view = view;
+    render();
+  }
+
+  function failed(error) {
+    state.actionError = error;
+    render();
+  }
+
   async function attempt(action) {
     state.actionError = null;
     try {
@@ -90,7 +101,7 @@ export function showMinutes(main, reviewId) {
     }
     const approved = minutes.status === "approved";
     screen.draw(
-      header(reviewId, approved),
+      header(reviewId, approved, state.view ? reviewActions(state.view, { onChanged: shown, onError: failed }) : null),
       state.actionError ? errorBox(state.actionError) : null,
       h(
         "div",
@@ -102,7 +113,7 @@ export function showMinutes(main, reviewId) {
   }
 }
 
-function header(reviewId, approved) {
+function header(reviewId, approved, actions) {
   const link = (href, label, download = false) => h("a", { href, class: "button secondary", download }, label);
   return h(
     "header",
@@ -120,6 +131,7 @@ function header(reviewId, approved) {
     h(
       "div",
       { class: "actions" },
+      actions,
       link(`#/revision/${reviewId}`, t("ui.minutes.back_to_room")),
       link(`/api/reviews/${reviewId}/minutes.md`, t("ui.minutes.download"), true),
       link(`/api/reviews/${reviewId}/log.jsonl`, t("ui.minutes.download_log"), true),

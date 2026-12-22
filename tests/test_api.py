@@ -500,3 +500,39 @@ def test_convening_remembers_the_connection_in_the_project(client, sample, fake_
     view = convene(client, project, connection_id=connection["id"]).json()
     assert view["max_calls"] is not None
     assert client.get(f"/api/projects/{project['id']}").json()["default_connection_id"] == connection["id"]
+
+
+def test_reviews_are_archived_and_deleted_but_approved_minutes_stay(client, sample):
+    _, project = sample
+    first = convene(client, project).json()["id"]
+    second = convene(client, project).json()["id"]
+    run_to_stop(client, first)
+    run_to_stop(client, second)
+
+    archived = client.post(f"/api/reviews/{first}/archive", json={"archived": True}, headers=WRITE)
+    assert archived.json()["archived"] is True
+    listed = client.get(f"/api/projects/{project['id']}/reviews").json()
+    assert [r["archived"] for r in listed] == [False, True]
+
+    assert client.delete(f"/api/reviews/{second}", headers=WRITE).status_code == 204
+    assert client.get(f"/api/reviews/{second}").status_code == 404
+
+    client.post(f"/api/reviews/{first}/approve", headers=WRITE)
+    refused = client.delete(f"/api/reviews/{first}", headers=WRITE)
+    assert refused.status_code == 409 and "archivarla" in refused.json()["detail"]
+
+
+def test_a_project_is_deleted_only_with_its_name(client, sample, tmp_path):
+    _, project = sample
+    review_id = convene(client, project).json()["id"]
+    run_to_stop(client, review_id)
+    client.post(f"/api/reviews/{review_id}/approve", headers=WRITE)
+    url = f"/api/projects/{project['id']}"
+
+    assert client.post(f"{url}/archive", json={"archived": True}, headers=WRITE).json()["archived"]
+    wrong = client.request("DELETE", url, json={"name": "otro"}, headers=WRITE)
+    assert wrong.status_code == 422 and "no coincide" in wrong.json()["detail"]
+    right = client.request("DELETE", url, json={"name": project["name"]}, headers=WRITE)
+    assert right.status_code == 204
+    assert client.get(url).status_code == 404
+    assert client.get(f"/api/reviews/{review_id}").status_code == 404

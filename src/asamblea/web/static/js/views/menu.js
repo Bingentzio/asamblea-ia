@@ -13,6 +13,8 @@ export function renderMenu() {
   const nav = document.getElementById("menu");
   if (!nav || !app.workspace) return;
   const projectHref = app.projectId ? `#/proyecto/${app.projectId}` : "#/";
+  const active = app.projects.filter((p) => !p.archived);
+  const archived = app.projects.filter((p) => p.archived);
   const href = (key) => (key === "project" ? projectHref : ADDRESSES[key]);
   const link = (key) => {
     const current = key === app.section;
@@ -38,25 +40,7 @@ export function renderMenu() {
       ),
     ),
     h("div", { class: "menu-title" }, t("ui.menu.my_projects")),
-    h(
-      "ul",
-      { class: "projects" },
-      app.projects.map((project) =>
-        h(
-          "li",
-          {},
-          h(
-            "a",
-            {
-              href: `#/proyecto/${project.id}`,
-              class: project.id === app.projectId ? "current" : null,
-              "aria-current": project.id === app.projectId ? "true" : null,
-            },
-            project.name,
-          ),
-        ),
-      ),
-    ),
+    h("ul", { class: "projects" }, active.map(projectLink)),
     h(
       "button",
       {
@@ -70,5 +54,23 @@ export function renderMenu() {
       },
       t("ui.menu.new_project"),
     ),
+    // Archived projects, apart and folded; open while one of them is on screen.
+    archived.length
+      ? h(
+          "details",
+          { class: "archived-projects", open: archived.some((p) => p.id === app.projectId) },
+          h("summary", {}, t("ui.menu.archived", { count: archived.length })),
+          h("ul", { class: "projects" }, archived.map(projectLink)),
+        )
+      : null,
+  );
+}
+
+function projectLink(project) {
+  const current = project.id === app.projectId;
+  return h(
+    "li",
+    {},
+    h("a", { href: `#/proyecto/${project.id}`, class: current ? "current" : null, "aria-current": current ? "true" : null }, project.name),
   );
 }

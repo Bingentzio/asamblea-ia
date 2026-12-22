@@ -405,14 +405,44 @@ class ReviewSummary(BaseModel):
     status: str
     decision: str | None
     created_at: str
+    archived: bool = False
 
 
 def list_reviews(conn: sqlite3.Connection, project_id: int) -> list[ReviewSummary]:
-    """The project's reviews, newest first, with the decision of their minutes."""
+    """The project's reviews, newest first, with the decision of their minutes.
+
+    Archived ones are included and say so; the interface lists them apart.
+    """
     rows = conn.execute(
-        "SELECT r.id, r.question, r.review_type, r.status, r.created_at, m.decision"
+        "SELECT r.id, r.question, r.review_type, r.status, r.created_at, m.decision,"
+        " r.archived_at IS NOT NULL AS archived"
         " FROM review r LEFT JOIN minutes m ON m.review_id = r.id"
         " WHERE r.project_id = ? ORDER BY r.id DESC",
         (project_id,),
     )
     return [ReviewSummary(**dict(row)) for row in rows]
+
+
+# --- archiving and deleting -------------------------------------------------------------------
+
+
+def archive_review(conn: sqlite3.Connection, review_id: int, archived: bool = True) -> None:
+    """Hide the review from the project's list, or bring it back. Nothing is deleted."""
+    _status(conn, review_id)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE review SET archived_at = ? WHERE id = ?",
+            (utc_now() if archived else None, review_id),
+        )
+
+
+def delete_review(conn: sqlite3.Connection, review_id: int) -> None:
+    """Delete a review whose minutes are not approved: a test, a stopped one, a draft.
+
+    Approved minutes belong to the minutes book and are never deleted one by
+    one (only with their whole project). Who calls this checks it is not running.
+    """
+    if _status(conn, review_id)["status"] == "approved":
+        raise ReviewStateError("Approved minutes are never deleted; archive them instead")
+    with transaction(conn):
+        conn.execute("DELETE FROM review WHERE id = ?", (review_id,))

@@ -9,6 +9,7 @@ import { h } from "../../dom.js";
 import { setCurrentProject } from "../../main.js";
 import { createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
+import { reviewActions } from "../review-actions.js";
 import { agendaAndProposal } from "./agenda.js";
 import { hall } from "./hall.js";
 import { minutesLink, personPanel } from "./person-panel.js";
@@ -79,6 +80,16 @@ export function showRoom(main, reviewId) {
   }
 
   /** Something the person does (take the floor, continue...). True if it worked. */
+  function shown(view) {
+    state.view = view;
+    render();
+  }
+
+  function failed(error) {
+    state.actionError = error;
+    render();
+  }
+
   async function act(path, body) {
     state.actionError = null;
     try {
@@ -110,6 +121,7 @@ export function showRoom(main, reviewId) {
           "div",
           { class: "header-actions" },
           view.connection_kind === "demo" ? h("span", { class: "badge demo" }, t("ui.common.demo_badge")) : null,
+          reviewActions(view, { onChanged: shown, onError: failed }),
           minutesLink(view),
         ),
       ),

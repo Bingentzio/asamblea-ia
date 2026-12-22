@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, StringConstraints
 
 from asamblea.engine import reviews, workspaces
 from asamblea.engine.connections import list_connections
 from asamblea.engine.context import MAX_CONTEXT_BUDGET, MAX_CONTEXT_CHARS, MIN_CONTEXT_BUDGET
 from asamblea.texts import text
-from asamblea.web.deps import Db, not_found
+from asamblea.web.deps import Db, Jobs, conflict, not_found
 
 router = APIRouter(prefix="/api")
 
@@ -100,3 +100,33 @@ def project_files(db: Db, project_id: int) -> ProjectFiles:
 @router.get("/projects/{project_id}/reviews")
 def list_reviews(db: Db, project_id: int) -> list[reviews.ReviewSummary]:
     return reviews.list_reviews(db, project_id)
+
+
+# --- archiving and deleting -------------------------------------------------------------------
+
+
+class ArchiveInput(BaseModel):
+    archived: bool = True
+
+
+class DeleteInput(BaseModel):
+    # The project's name, typed by the person to confirm.
+    name: str
+
+
+@router.post("/projects/{project_id}/archive")
+def archive_project(db: Db, project_id: int, data: ArchiveInput) -> workspaces.Project:
+    get_project(db, project_id)
+    return workspaces.archive_project(db, project_id, data.archived)
+
+
+@router.delete("/projects/{project_id}", status_code=204, response_class=Response)
+def delete_project(db: Db, jobs: Jobs, project_id: int, data: DeleteInput) -> None:
+    """Delete the project and everything in the app about it. Its folders are not touched."""
+    get_project(db, project_id)
+    if any(jobs.is_running(r.id) for r in reviews.list_reviews(db, project_id)):
+        raise conflict("errors.project_has_running_review")
+    try:
+        workspaces.delete_project(db, project_id, data.name)
+    except workspaces.ProjectNameMismatch:
+        raise HTTPException(422, detail=text("errors.project_name_mismatch")) from None

@@ -57,6 +57,8 @@ class ReviewView(BaseModel):
     connection_kind: str | None
     status: str
     stop_reason: str | None
+    # Hidden from the project's list; nothing deleted.
+    archived: bool
     adjourned: bool
     is_running: bool
     phase: Phase
@@ -134,6 +136,7 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         connection_kind=connection_kind,
         status=state.status,
         stop_reason=state.stop_reason,
+        archived=state.archived,
         adjourned=state.adjourned,
         is_running=is_running,
         phase=phase,

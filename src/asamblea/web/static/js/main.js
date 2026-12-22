@@ -6,7 +6,7 @@
 //   #/conexiones          connections to the AI
 import { api } from "./api.js";
 import { errorBox } from "./components.js";
-import { mount } from "./dom.js";
+import { h, mount } from "./dom.js";
 import { loadTexts, t } from "./texts.js";
 import { showConnections } from "./views/connections.js";
 import { renderMenu } from "./views/menu.js";
@@ -50,8 +50,15 @@ function route() {
   } else if ((match = hash.match(/^#\/proyecto\/(\d+)$/))) {
     setCurrentProject(Number(match[1]));
     app.cleanup = showProject(main, Number(match[1]));
-  } else if (app.projects.length) {
-    location.replace(`#/proyecto/${app.projects[0].id}`);
+  } else {
+    // No project in the address: the first one not archived, or an invitation to create one.
+    const first = app.projects.find((p) => !p.archived);
+    if (first) location.replace(`#/proyecto/${first.id}`);
+    else {
+      app.projectId = null;
+      renderMenu();
+      mount(main, h("div", { class: "notice" }, t("ui.project.no_projects")));
+    }
   }
   main.focus({ preventScroll: true });
 }

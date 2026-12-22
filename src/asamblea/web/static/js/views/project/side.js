@@ -14,10 +14,15 @@ const LATEST = 5;
 // With more than this many, the full list gets a filter.
 const FILTER_FROM = 8;
 
-/** ctx: { state, redraw }. state.allReviews says whether the full list is open. */
+/**
+ * ctx: { state, redraw }. state.allReviews says whether the full list is open;
+ * state.archivedReviews, whether the archived ones are shown instead.
+ */
 export function recentReviews({ state, redraw }) {
-  const { reviews } = state;
-  const all = state.allReviews || reviews.length <= LATEST;
+  const archived = state.reviews.filter((r) => r.archived);
+  const showingArchived = state.archivedReviews && archived.length > 0;
+  const reviews = showingArchived ? archived : state.reviews.filter((r) => !r.archived);
+  const all = showingArchived || state.allReviews || reviews.length <= LATEST;
   const shown = all ? reviews : reviews.slice(0, LATEST);
   const list = h("ul", { class: all && reviews.length > LATEST ? "review-list scroll" : "review-list" }, shown.map(reviewLink));
   return h(
@@ -26,8 +31,8 @@ export function recentReviews({ state, redraw }) {
     h(
       "div",
       { class: "row-between" },
-      h("h2", {}, t("ui.project.recent")),
-      reviews.length > LATEST
+      h("h2", {}, showingArchived ? t("ui.project.archived_reviews") : t("ui.project.recent")),
+      !showingArchived && reviews.length > LATEST
         ? h(
             "button",
             {
@@ -45,6 +50,20 @@ export function recentReviews({ state, redraw }) {
     reviews.length ? null : h("p", { class: "muted" }, t("ui.project.no_reviews")),
     all && reviews.length > FILTER_FROM ? filter(list) : null,
     reviews.length ? list : null,
+    archived.length
+      ? h(
+          "button",
+          {
+            type: "button",
+            class: "link small",
+            onClick: () => {
+              state.archivedReviews = !showingArchived;
+              redraw();
+            },
+          },
+          showingArchived ? t("ui.project.back_to_reviews") : t("ui.project.show_archived", { count: archived.length }),
+        )
+      : null,
   );
 }
 

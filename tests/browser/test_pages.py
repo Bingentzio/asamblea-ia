@@ -397,3 +397,55 @@ def test_many_reviews_keep_the_project_screen_short(app_page, server):
     expect(rows).to_have_count(7)
     page.get_by_role("button", name="Ver solo las últimas").click()
     expect(rows).to_have_count(5)
+
+
+def test_archive_and_delete_reviews_and_projects(app_page, server, tmp_path):
+    page = app_page
+    kept = convene_by_api(page, server, question="Una para archivar")
+    gone = convene_by_api(page, server, question="Una de prueba")
+    wait_until_stopped(page, server, kept)
+    wait_until_stopped(page, server, gone)
+
+    # Archived: out of the list, apart, and back with one click.
+    page.goto(f"{server.url}/#/revision/{kept}/acta")
+    page.get_by_role("button", name="Archivar").click()
+    expect(page.locator(".badge.archived")).to_have_text("Archivada")
+    page.goto(f"{server.url}/#/proyecto/1")
+    expect(page.locator(".review-list")).not_to_contain_text("Una para archivar")
+    page.get_by_role("button", name="Archivadas (1)").click()
+    expect(page.locator(".review-list")).to_contain_text("Una para archivar")
+
+    # A draft is deleted, after confirming.
+    page.goto(f"{server.url}/#/revision/{gone}")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Borrar").click()
+    expect(page).to_have_url(re.compile(r"#/proyecto/1$"))
+    expect(page.get_by_text("Una de prueba")).to_have_count(0)
+
+    # A whole project goes only once its name is typed.
+    created = page.request.post(
+        f"{server.url}/api/workspaces/1/projects",
+        data={"name": "Para borrar", "folders": [str(tmp_path)]},
+        headers=WRITE,
+    ).json()
+    page.goto(f"{server.url}/#/proyecto/{created['id']}")
+    page.get_by_role("button", name="Editar proyecto").click()
+    page.get_by_text("Archivar o borrar el proyecto").click()
+    delete = page.get_by_role("button", name="Borrar el proyecto")
+    expect(delete).to_be_disabled()
+    page.get_by_label("Para borrarlo, escribe su nombre: Para borrar").fill("Para borrar")
+    delete.click()
+    expect(page).to_have_url(re.compile(r"#/proyecto/1$"))
+    expect(page.locator("#menu")).not_to_contain_text("Para borrar")
+
+
+def test_an_archived_project_leaves_the_menu_and_comes_back(app_page, server):
+    page = app_page
+    page.get_by_role("button", name="Editar proyecto").click()
+    page.get_by_text("Archivar o borrar el proyecto").click()
+    page.get_by_role("button", name="Archivar el proyecto").click()
+    expect(page.get_by_text(re.compile(r"^Proyecto archivado"))).to_be_visible()
+    expect(page.locator("#menu .archived-projects summary")).to_have_text("Archivados (1)")
+    page.get_by_role("button", name="Recuperar").click()
+    expect(page.get_by_text(re.compile(r"^Proyecto archivado"))).to_have_count(0)
+    expect(page.locator("#menu .archived-projects")).to_have_count(0)

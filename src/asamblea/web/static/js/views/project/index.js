@@ -45,6 +45,7 @@ export function showProject(main, projectId) {
     optionsOpen: false,
     speakersTouched: false, // Once the person picks speakers, the defaults no longer apply.
     allReviews: false, // Every review listed, not only the latest.
+    archivedReviews: false, // The archived reviews listed instead.
   };
   const form = {
     review_type: "code_review",
@@ -227,6 +228,17 @@ export function showProject(main, projectId) {
     });
   }
 
+  async function unarchive() {
+    try {
+      await api.post(`/api/projects/${projectId}/archive`, { archived: false });
+      await reloadProjects();
+      await load();
+    } catch (error) {
+      state.error = error;
+      render();
+    }
+  }
+
   function editProject() {
     openProjectDialog(state.project, async () => {
       await reloadProjects();
@@ -245,10 +257,28 @@ export function showProject(main, projectId) {
     screen.draw(
       h(
         "header",
-        { class: "page-header" },
-        h("div", {}, h("div", { class: "strong" }, project.name), h("div", { class: "muted" }, project.context)),
-        h("button", { type: "button", class: "secondary", onClick: editProject }, t("ui.project.edit")),
+        { class: "page-header project-header" },
+        h(
+          "div",
+          { class: "grow" },
+          h("h1", {}, project.name, project.archived ? h("span", { class: "badge archived" }, t("ui.project.archived_badge")) : null),
+          project.context ? h("p", { class: "muted project-context", title: project.context }, project.context) : null,
+        ),
+        h(
+          "div",
+          { class: "actions" },
+          projectSwitcher(project),
+          h("button", { type: "button", class: "secondary", onClick: editProject }, t("ui.project.edit")),
+        ),
       ),
+      project.archived
+        ? h(
+            "p",
+            { class: "notice" },
+            h("span", {}, t("ui.project.archived_banner")),
+            h("button", { type: "button", class: "link", onClick: unarchive }, t("ui.project.unarchive")),
+          )
+        : null,
       h(
         "div",
         { class: "columns" },
@@ -270,4 +300,31 @@ export function showProject(main, projectId) {
       search?.setSelectionRange(search.value.length, search.value.length);
     }
   }
+}
+
+/**
+ * On narrow screens the menu has no room for the projects: this list takes its
+ * place, with a way to create one. Hidden on wide screens.
+ */
+function projectSwitcher(current) {
+  const NEW = "new";
+  const shown = app.projects.filter((p) => !p.archived || p.id === current.id);
+  return h(
+    "select",
+    {
+      class: "narrow-only project-switcher",
+      "aria-label": t("ui.menu.my_projects"),
+      onChange: (event) => {
+        if (event.target.value === NEW) {
+          event.target.value = String(current.id);
+          openProjectDialog(null, async (created) => {
+            await reloadProjects();
+            location.hash = `#/proyecto/${created.id}`;
+          });
+        } else location.hash = `#/proyecto/${event.target.value}`;
+      },
+    },
+    shown.map((p) => h("option", { value: p.id, selected: p.id === current.id }, p.name)),
+    h("option", { value: NEW }, t("ui.menu.new_project")),
+  );
 }

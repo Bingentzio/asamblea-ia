@@ -98,6 +98,7 @@ class ReviewState(BaseModel):
     review_type: str
     status: str
     stop_reason: str | None
+    archived: bool
     connection_id: int | None
     language: str
     rounds_planned: int
@@ -328,6 +329,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
         review_type=row["review_type"],
         status=row["status"],
         stop_reason=row["stop_reason"],
+        archived=row["archived_at"] is not None,
         connection_id=row["connection_id"],
         language=row["language"],
         rounds_planned=row["rounds_planned"],

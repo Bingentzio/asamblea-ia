@@ -6,7 +6,7 @@ import asyncio
 import json
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -192,6 +192,34 @@ def adjourn(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
     view = _person_action(db, jobs, review_id, lambda: reviews.adjourn(db, review_id))
     jobs.start(review_id)
     return view
+
+
+# --- archiving and deleting -------------------------------------------------------------------
+
+
+class ArchiveInput(BaseModel):
+    archived: bool = True
+
+
+@router.post("/reviews/{review_id}/archive")
+def archive_review(db: Db, jobs: Jobs, review_id: int, data: ArchiveInput) -> ReviewView:
+    """Hide it from the project's list, or bring it back. Possible at any moment."""
+    _require(db, review_id)
+    reviews.archive_review(db, review_id, data.archived)
+    return _view(db, jobs, review_id)
+
+
+@router.delete("/reviews/{review_id}", status_code=204, response_class=Response)
+def delete_review(db: Db, jobs: Jobs, review_id: int) -> None:
+    """Delete a review that has no approved minutes. Never while it runs."""
+    _require(db, review_id)
+    try:
+        with jobs.idle(review_id):
+            reviews.delete_review(db, review_id)
+    except ReviewBusy:
+        raise conflict("errors.review_running") from None
+    except reviews.ReviewStateError:
+        raise conflict("errors.approved_stays") from None
 
 
 class LimitInput(BaseModel):
