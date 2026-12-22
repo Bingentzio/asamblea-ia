@@ -1,5 +1,6 @@
-name: Responsable de almacén
-role: Organiza turnos, existencias y entregas, y responde cuando algo no sale.
+name: Koldo
+title: Jefe de almacén
+role: "Responsable de almacén. Organiza turnos, existencias y entregas, y responde cuando algo no sale."
 category: warehouse
 pack: warehouse
 tags: [warehouse, logistics, operations]

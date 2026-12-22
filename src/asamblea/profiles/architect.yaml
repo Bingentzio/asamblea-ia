@@ -1,5 +1,6 @@
-name: Arquitecta
-role: Piensa en cómo encaja la pieza con el resto del sistema y cómo crecerá.
+name: Nerea
+title: Arquitecta
+role: "Arquitecta. Piensa en cómo encaja la pieza con el resto del sistema y cómo crecerá."
 category: tech_leadership
 tags: [architecture, performance, operations]
 concerns: Acoplamientos que hoy no se ven y mañana bloquean cualquier cambio.

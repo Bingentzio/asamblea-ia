@@ -7,7 +7,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 ## Qué funciona ya
 
 - La base de datos local, que se crea y se actualiza sola al arrancar.
-- El catálogo de 21 fichas de serie y sus etiquetas. Las fichas de serie no se editan: se duplican, y la copia es tuya.
+- El catálogo de 21 fichas de serie y sus etiquetas. Cada una tiene un nombre de pila inventado, en euskera, y su rol en una o dos palabras (Edurne, Seguridad). Al pasar el ratón por su cara o pulsarla se ve qué es, qué le preocupa y qué revisa. Las fichas de serie no se editan: se duplican, y la copia es tuya.
 - Los paquetes de fichas por proyecto (almacén, juegos): una ficha de un paquete solo aparece en los proyectos que lo activan.
 - **El motor completo de una revisión, de momento solo con la conexión demo:**
   - Convocatoria con orden del día (de uno a tres puntos), ponentes (de 2 a 8), estimación de llamadas y aviso de quórum si falta un punto de vista.

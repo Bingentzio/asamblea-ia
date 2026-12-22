@@ -1,23 +1,37 @@
-// Below the room: every statement, grouped by round.
+// Below the room: every statement, grouped by round. Each round is folded so the
+// room fits on the screen; while the debate goes on, the round in progress is open.
+// What the person opens or closes is remembered in `folds` across redraws.
 import { avatar, evidenceLine, speakerOf, stanceBadge, voteLabel } from "../../components.js";
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 
-export function statementsList(view) {
+export function statementsList(view, folds) {
   if (!view.statements.length) return null;
   const rounds = [...new Set(view.statements.map((s) => s.round))];
+  const latest = rounds.at(-1);
   return h(
     "section",
     { class: "statements" },
     h("h2", {}, t("ui.room.statements")),
-    rounds.map((round) =>
-      h(
-        "div",
-        { class: "round" },
-        h("h3", {}, roundTitle(round)),
-        view.statements.filter((s) => s.round === round).map((s) => statementCard(view, s)),
-      ),
-    ),
+    rounds.map((round) => {
+      const said = view.statements.filter((s) => s.round === round);
+      return h(
+        "details",
+        {
+          class: "round",
+          open: folds.get(round) ?? (view.is_running && round === latest),
+        },
+        // Only the person's clicks are remembered: drawing a round open is not a choice.
+        h(
+          "summary",
+          { onClick: (event) => folds.set(round, !event.currentTarget.parentElement.open) },
+          h("strong", {}, roundTitle(round)),
+          " ",
+          h("span", { class: "muted" }, t("ui.room.statement_count", { n: said.length })),
+        ),
+        said.map((s) => statementCard(view, s)),
+      );
+    }),
   );
 }
 
@@ -33,7 +47,12 @@ function statementCard(view, statement) {
     h(
       "div",
       { class: "statement-body" },
-      h("header", {}, h("strong", {}, speaker.name), h("span", { class: "muted" }, roundTitle(statement.round))),
+      h(
+        "header",
+        {},
+        h("strong", {}, speaker.name),
+        speaker.title ? h("span", { class: "muted" }, speaker.title) : null,
+      ),
       statement.stances.map((stance) => stanceBlock(view, statement, stance)),
     ),
   );

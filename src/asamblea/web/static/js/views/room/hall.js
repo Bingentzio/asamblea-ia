@@ -1,6 +1,6 @@
 // The hall: seats in a semicircle, the lectern in the middle and the chairing
 // table at the front. Whoever speaks leaves an empty seat behind.
-import { avatar, speakerOf, stanceBadge } from "../../components.js";
+import { avatar, person, speakerOf, stanceBadge } from "../../components.js";
 import { h } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { t } from "../../texts.js";
@@ -60,15 +60,16 @@ function seatFor(view, seat, index, count, lectern) {
   }
   const away = lectern?.speaker?.id === seat.id;
   const mood = lastStanceOf(view, seat.id);
-  return h(
-    "li",
-    { class: `seat${away ? " empty" : ""}`, style: position },
-    away
-      ? h("span", { class: "avatar ghost", style: `--size:${SEAT_SIZE}px`, "aria-hidden": "true" })
-      : avatar(seat, { size: SEAT_SIZE, mood }),
-    h("span", { class: "seat-name" }, away ? `${seat.name}, ${t("ui.room.at_lectern")}` : seat.name),
-    mood ? h("span", { class: `seat-mood stance-${mood}` }, icon(mood, 13), t(`stances.${mood}`)) : null,
-  );
+  if (away) {
+    return h(
+      "li",
+      { class: "seat empty", style: position },
+      h("span", { class: "avatar ghost", style: `--size:${SEAT_SIZE}px`, "aria-hidden": "true" }),
+      h("span", { class: "seat-name" }, `${seat.name}, ${t("ui.room.at_lectern")}`),
+    );
+  }
+  const moodBadge = mood ? h("span", { class: `seat-mood stance-${mood}` }, icon(mood, 13), t(`stances.${mood}`)) : null;
+  return h("li", { class: "seat", style: position }, person(seat, { size: SEAT_SIZE, mood, extra: moodBadge }));
 }
 
 /** Supports, qualifies or rebuts, in the speaker's last statement (first agenda item). */

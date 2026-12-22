@@ -1,5 +1,6 @@
-name: Quien lo mantendrá en dos años
-role: Heredará el sistema cuando nadie del equipo actual recuerde por qué se hizo así.
+name: Leire
+title: Mantenimiento
+role: "Quien lo mantendrá en dos años. Heredará el sistema cuando nadie del equipo actual recuerde por qué se hizo así."
 category: development
 tags: [maintainability, testing]
 concerns: Encontrarse decisiones sin explicar y sin pruebas que avisen al romper algo.

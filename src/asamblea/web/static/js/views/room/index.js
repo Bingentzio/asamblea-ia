@@ -11,7 +11,7 @@ import { createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { agendaAndProposal } from "./agenda.js";
 import { hall } from "./hall.js";
-import { personPanel } from "./person-panel.js";
+import { minutesLink, personPanel } from "./person-panel.js";
 import { phases } from "./phases.js";
 import { statementsList } from "./statements.js";
 
@@ -37,6 +37,7 @@ export function showRoom(main, reviewId) {
     error: null,
     actionError: null,
     floor: { text: "", kind: "information" }, // What the person is typing between rounds.
+    folds: new Map(), // Rounds of statements the person opened or closed.
   };
 
   const events = new EventSource(`/api/reviews/${reviewId}/events`);
@@ -104,7 +105,12 @@ export function showRoom(main, reviewId) {
           h("div", { class: "muted" }, t("ui.room.of_project", { name: project?.name ?? "" })),
           h("h1", {}, view.question),
         ),
-        view.connection_kind === "demo" ? h("span", { class: "badge demo" }, t("ui.common.demo_badge")) : null,
+        h(
+          "div",
+          { class: "header-actions" },
+          view.connection_kind === "demo" ? h("span", { class: "badge demo" }, t("ui.common.demo_badge")) : null,
+          minutesLink(view),
+        ),
       ),
       phases(view),
       state.error ? errorBox(state.error, reload) : null,
@@ -112,7 +118,7 @@ export function showRoom(main, reviewId) {
       personPanel(view, { act, floor: state.floor, redraw: render }),
       agendaAndProposal(view),
       hall(view, state.current),
-      statementsList(view),
+      statementsList(view, state.folds),
     );
   }
 }

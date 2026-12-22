@@ -16,7 +16,7 @@ export function minutesSummary(view, minutes) {
     secretary.idea ? ideaBlock(secretary.idea) : null,
     agreements(items),
     tasks(secretary.tasks),
-    items.map((item) => ballot(view, item)),
+    ballot(view, items),
     disagreements(view, minutes.payload),
     assumptions(secretary.assumptions_to_check),
     backing(minutes.payload.evidence_basis),
@@ -104,25 +104,49 @@ function tasks(taskList) {
   );
 }
 
-/** One item's votes: each speaker, then speakers and the person as separate bars. */
-function ballot(view, item) {
-  const mine = view.votes.find((v) => v.voter_kind === "person" && v.agenda_item_id === item.id);
-  const several = view.items.length > 1;
+/**
+ * Every item's votes in one table: a row per speaker, a column per item. Under it,
+ * speakers and the person as separate bars, never added together.
+ */
+function ballot(view, items) {
+  const voteOf = (kind, voterId, itemId) =>
+    view.votes.find((v) => v.voter_kind === kind && v.agenda_item_id === itemId && (!voterId || v.voter_id === voterId));
+  const several = items.length > 1;
+  const itemName = (item) => (several ? t("ui.room.item_number", { n: item.position }) : t("ui.minutes.vote"));
   return section(
-    several ? t("ui.minutes.ballot_item", { n: item.position }) : t("minutes.ballot"),
+    t("minutes.ballot"),
     h("p", { class: "small muted" }, t("ui.minutes.ballot_note")),
     h(
-      "ul",
-      { class: "speaker-votes" },
-      item.votes.map((vote) =>
-        h("li", {}, h("span", { class: "small" }, speakerOf(view, vote.voter_id).name), voteLabel(vote.vote)),
+      "table",
+      { class: "ballot" },
+      h("thead", {}, h("tr", {}, h("th", {}), items.map((item) => h("th", { title: item.title }, itemName(item))))),
+      h(
+        "tbody",
+        {},
+        view.speakers.map((speaker) =>
+          h(
+            "tr",
+            {},
+            h("th", { scope: "row" }, speaker.name, speaker.title ? h("span", { class: "muted small" }, ` · ${speaker.title}`) : null),
+            items.map((item) => {
+              const vote = voteOf("speaker", speaker.id, item.id);
+              return h("td", {}, vote ? voteLabel(vote.vote) : "—");
+            }),
+          ),
+        ),
       ),
     ),
     h(
       "div",
       { class: "vote-bars" },
-      voteBar(t("ui.minutes.group_speakers"), item.speaker_votes),
-      voteBar(t("ui.minutes.group_you"), mine ? { [mine.vote]: 1 } : {}),
+      items.map((item) => {
+        const mine = voteOf("person", null, item.id);
+        return [
+          several ? h("div", { class: "label" }, t("minutes.item_heading", { position: item.position, title: item.title })) : null,
+          voteBar(t("ui.minutes.group_speakers"), item.speaker_votes),
+          voteBar(t("ui.minutes.group_you"), mine ? { [mine.vote]: 1 } : {}),
+        ];
+      }),
     ),
   );
 }

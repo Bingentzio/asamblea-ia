@@ -1,5 +1,6 @@
-name: Aficionada al tema del juego
-role: Conoce a fondo el tema que trata el juego y detecta lo que no es creíble.
+name: Garazi
+title: Aficionada
+role: "Aficionada al tema del juego. Conoce a fondo el tema que trata el juego y detecta lo que no es creíble."
 category: games
 pack: games
 tags: [games, end_user]

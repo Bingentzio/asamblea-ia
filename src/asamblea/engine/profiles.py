@@ -55,6 +55,8 @@ class ProfileData(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1)
+    # The role in a word or two, shown under the name: "Seguridad", "SAT".
+    title: str = ""
     role: str = ""
     category: Category = "general"
     pack: Pack | None = None
@@ -74,6 +76,11 @@ class Profile(ProfileData):
     is_builtin: bool = False
     is_retired: bool = False
     source_profile_id: str | None = None
+
+    @property
+    def label(self) -> str:
+        """Name and short role, as written in the minutes: "Edurne (Seguridad)"."""
+        return f"{self.name} ({self.title})" if self.title else self.name
 
 
 def _builtin_folder() -> Traversable:
@@ -114,12 +121,13 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
     conn.execute(
         """
         INSERT INTO profile (
-            id, name, role, category, pack, concerns, review_focus, experience,
+            id, name, title, role, category, pack, concerns, review_focus, experience,
             stubbornness, sources, face_seed, image_path, is_builtin, is_retired,
             source_profile_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET
-            name = excluded.name, role = excluded.role, category = excluded.category,
+            name = excluded.name, title = excluded.title, role = excluded.role,
+            category = excluded.category,
             pack = excluded.pack, concerns = excluded.concerns,
             review_focus = excluded.review_focus, experience = excluded.experience,
             stubbornness = excluded.stubbornness, sources = excluded.sources,
@@ -129,6 +137,7 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
         (
             profile.id,
             profile.name,
+            profile.title,
             profile.role,
             profile.category,
             profile.pack,
@@ -183,6 +192,7 @@ def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
     return Profile(
         id=row["id"],
         name=row["name"],
+        title=row["title"],
         role=row["role"],
         category=row["category"],
         pack=row["pack"],

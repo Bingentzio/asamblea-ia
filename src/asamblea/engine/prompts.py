@@ -62,7 +62,7 @@ def speaker_system(state: ReviewState, profile: Profile) -> str:
 You take part in an assembly that prepares a decision. Everyone speaks as an equal and what \
 counts is the argument, not the job title. The vote is advisory: the person decides.
 
-You are "{profile.name}" (id: {profile.id}). {profile.role}
+You are "{profile.label}" (id: {profile.id}). {profile.role}
 What worries you: {profile.concerns}
 What you must review:
 {focus}
@@ -140,7 +140,7 @@ def _proposals(state: ReviewState) -> str:
 
 def _name(state: ReviewState, profile_id: str | None) -> str:
     profile = state.speaker(profile_id) if profile_id else None
-    return f"{profile.name} ({profile.id})" if profile else "the proposal"
+    return f"{profile.label} [{profile.id}]" if profile else "the proposal"
 
 
 def render_statement(state: ReviewState, statement: StatementRecord) -> str:

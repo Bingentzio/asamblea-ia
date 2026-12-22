@@ -16,7 +16,6 @@ const STOPPED = ["interrupted", "running", "convened"];
  */
 export function personPanel(view, { act, floor, redraw }) {
   if (view.is_running) return liveNotice(view);
-  if (FINISHED.includes(view.status)) return toTheMinutes(view);
   if (view.status === "awaiting_person") return takeTheFloor(view, { act, floor, redraw });
   if (STOPPED.includes(view.status)) return stoppedNotice(view, act);
   return null;
@@ -37,12 +36,10 @@ function liveNotice(view) {
   );
 }
 
-function toTheMinutes(view) {
-  return h(
-    "div",
-    { class: "notice" },
-    h("a", { href: `#/revision/${view.id}/acta`, class: "button primary big" }, t("ui.room.see_minutes")),
-  );
+/** Once the minutes exist, the way to them goes in the header, beside the question. */
+export function minutesLink(view) {
+  if (!FINISHED.includes(view.status)) return null;
+  return h("a", { href: `#/revision/${view.id}/acta`, class: "button primary big" }, t("ui.room.see_minutes"));
 }
 
 function stoppedNotice(view, act) {

@@ -1,5 +1,6 @@
-name: Desarrollador júnior
-role: Lleva poco tiempo en el equipo y será quien tenga que entender y tocar esto.
+name: Aitor
+title: Júnior
+role: "Desarrollador júnior. Lleva poco tiempo en el equipo y será quien tenga que entender y tocar esto."
 category: development
 tags: [learning_curve, maintainability]
 concerns: No entender el código ni saber por dónde empezar a cambiarlo.

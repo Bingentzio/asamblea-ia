@@ -1,5 +1,6 @@
-name: Jugador habitual del género
-role: Ha jugado a muchos juegos parecidos y compara con todos.
+name: Unai
+title: Jugador
+role: "Jugador habitual del género. Ha jugado a muchos juegos parecidos y compara con todos."
 category: games
 pack: games
 tags: [games, end_user]

@@ -259,6 +259,9 @@ ui:
     ignore: Ficheros que no se envían, uno por línea
     ignore_hint: Por ejemplo, *.lock o docs/antiguo/*
     packs: Paquetes de fichas
+  person:
+    concerns: "Le preocupa:"
+    reviews: "Revisa:"
   room:
     of_project: "Asamblea de {name}"
     phases_label: Fases
@@ -287,6 +290,7 @@ ui:
     adjourn: Levantar la sesión
     adjourn_confirm: ¿Levantar la sesión? La secretaria redactará el acta con lo hablado hasta ahora.
     statements: Intervenciones
+    statement_count: "· {n} intervenciones"
     nobody_yet: Todavía no ha hablado nadie.
     report: Informe previo
     round: "Ronda {n}"
@@ -334,7 +338,7 @@ ui:
     confidence: "Confianza {level}"
     agreements: Acuerdos
     would_change: "Cambiaría si: {text}"
-    ballot_item: "Votación del punto {n}"
+    vote: Voto
     ballot_note: Es consultiva. La decisión es tuya.
     group_speakers: Ponentes
     group_you: Tú

@@ -1,5 +1,6 @@
-name: Ciberseguridad
-role: Busca por dónde puede entrar alguien que no debería o salir algo que no debería.
+name: Edurne
+title: Seguridad
+role: "Ciberseguridad. Busca por dónde puede entrar alguien que no debería o salir algo que no debería."
 category: risk
 tags: [security, privacy]
 concerns: Que una entrada sin validar o un secreto mal guardado abra la puerta a todo lo demás.

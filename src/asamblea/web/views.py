@@ -30,7 +30,11 @@ class SpeakerView(BaseModel):
     id: str
     name: str
     role: str
+    title: str
     category: str
+    # Shown when the person points at or taps a face.
+    concerns: str
+    review_focus: list[str]
     # Only to draw the face in the browser; never sent to a model.
     face_seed: str
 
@@ -136,8 +140,7 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         estimated_calls=estimate_calls(len(state.speakers), state.rounds_planned, state.review_type),
         items=items,
         speakers=[
-            SpeakerView(id=p.id, name=p.name, role=p.role, category=p.category, face_seed=p.face_seed)
-            for p in state.speakers
+            SpeakerView(**p.model_dump(include=set(SpeakerView.model_fields))) for p in state.speakers
         ],
         statements=state.statements,
         amendments=state.amendments,

@@ -1,5 +1,6 @@
-name: Product manager
-role: Defiende el problema del usuario y el valor que aporta cada cambio.
+name: Asier
+title: Producto
+role: "Product manager. Defiende el problema del usuario y el valor que aporta cada cambio."
 category: product
 tags: [product, end_user, delivery]
 concerns: Construir algo correcto que no resuelve el problema que importa.

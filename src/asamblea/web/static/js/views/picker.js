@@ -73,7 +73,7 @@ export function openPicker({ profiles, selected, max, highlightTags = [], onDone
                 h(
                   "span",
                   {},
-                  h("strong", {}, profile.name),
+                  h("strong", {}, profile.title ? `${profile.name} · ${profile.title}` : profile.name),
                   h("span", { class: "small muted" }, profile.role),
                 ),
               ),

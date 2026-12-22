@@ -48,6 +48,20 @@ def test_first_screen_is_the_sample_project(app_page):
     expect(app_page.get_by_text("Unas 17 llamadas a la IA")).to_be_visible()
 
 
+def test_a_participant_shows_their_card(app_page):
+    edurne = app_page.locator(".people .participant", has_text="Edurne")
+    expect(edurne).to_contain_text("Seguridad")
+    card = edurne.locator(".participant-card")
+    expect(card).to_be_hidden()
+    edurne.hover()
+    expect(card).to_be_visible()
+    expect(card).to_contain_text("Le preocupa:")
+    # A tap (focus) opens it too, for touch screens and the keyboard.
+    app_page.mouse.move(0, 0)
+    edurne.focus()
+    expect(card).to_be_visible()
+
+
 def test_faces_are_drawn_from_the_seed(app_page):
     faces = app_page.locator(".people .avatar")
     expect(faces.first.locator("svg")).to_be_visible()

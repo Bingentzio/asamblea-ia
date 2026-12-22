@@ -1,5 +1,6 @@
-name: Desarrolladora sénior
-role: Ha mantenido varios sistemas en producción y desconfía de lo que funciona solo en la demo.
+name: Miren
+title: Sénior
+role: "Desarrolladora sénior. Ha mantenido varios sistemas en producción y desconfía de lo que funciona solo en la demo."
 category: development
 tags: [code_quality, maintainability, performance]
 concerns: Que el código funcione hoy y sea imposible de cambiar mañana.

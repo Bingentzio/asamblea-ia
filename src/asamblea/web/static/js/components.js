@@ -13,6 +13,38 @@ export function avatar(speaker, { size = 64, mood = null } = {}) {
   );
 }
 
+/**
+ * A participant: face, name and short role. Pointing at it or tapping it (it takes
+ * the focus) opens their card: what they are, what worries them and what they review.
+ * `extra` goes under the name, such as their stance in the room.
+ */
+export function person(speaker, { size = 64, mood = null, extra = null, label = null } = {}) {
+  return h(
+    "span",
+    { class: "participant", tabindex: "0", "aria-label": `${speaker.name}${speaker.title ? `, ${speaker.title}` : ""}` },
+    avatar(speaker, { size, mood }),
+    h("span", { class: "participant-name" }, label ?? speaker.name),
+    speaker.title ? h("span", { class: "participant-title" }, speaker.title) : null,
+    extra,
+    personCard(speaker),
+  );
+}
+
+function personCard(speaker) {
+  if (!speaker.role && !speaker.concerns) return null;
+  const focus = speaker.review_focus ?? [];
+  return h(
+    "span",
+    { class: "participant-card", role: "tooltip" },
+    h("strong", {}, [speaker.name, speaker.title].filter(Boolean).join(" · ")),
+    speaker.role ? h("span", {}, speaker.role) : null,
+    speaker.concerns ? h("span", {}, h("b", {}, t("ui.person.concerns")), " ", speaker.concerns) : null,
+    focus.length
+      ? h("span", {}, h("b", {}, t("ui.person.reviews")), h("ul", {}, focus.map((item) => h("li", {}, item))))
+      : null,
+  );
+}
+
 /** Supports, qualifies or rebuts: colour, icon and text together. */
 export function stanceBadge(stance, targetName = null) {
   const label = t(`stances.${stance}`);

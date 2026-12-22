@@ -3,7 +3,7 @@
 // ctx (from index.js): { state, form, redraw, changed, convene, choosePeople,
 // setReviewType, chooseSpeakers }. Typing only updates `form`; choices that
 // change the estimate call `changed`, which redraws.
-import { avatar, errorBox } from "../../components.js";
+import { errorBox, person } from "../../components.js";
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 import { options } from "./options.js";
@@ -26,10 +26,10 @@ export function conveneForm(ctx) {
     state.error ? errorBox(state.error) : null,
     h(
       "div",
-      { class: "row-between" },
+      { class: "row-between convene-footer" },
       h(
         "span",
-        { class: "muted" },
+        { class: "muted small" },
         t("ui.project.estimate", { calls: state.preview?.estimated_calls ?? "…" }),
         " · ",
         t("ui.common.demo_note"),
@@ -64,7 +64,7 @@ function typeChooser({ form, setReviewType }) {
 
 function questionField({ form }) {
   const question = h("textarea", {
-    rows: 4,
+    rows: 3,
     value: form.question,
     placeholder: t("ui.project.question_placeholder"),
     onInput: (event) => {
@@ -149,7 +149,7 @@ function speakers({ state, form, choosePeople }) {
       linkButton(t("ui.project.change_speakers"), () => choosePeople()),
     ),
     chosen.length
-      ? h("ul", { class: "people" }, chosen.map((p) => h("li", {}, avatar(p, { size: 64 }), h("span", {}, p.name))))
+      ? h("ul", { class: "people" }, chosen.map((p) => h("li", {}, person(p, { size: 56 }))))
       : h("p", { class: "muted" }, t("ui.project.no_speakers")),
     h("small", { class: "muted" }, t("ui.project.speakers_hint", { min, max, limit })),
   );
