@@ -180,7 +180,7 @@ asamblea demo                      # sobre un proyecto de ejemplo inventado
 asamblea demo --folder ruta/a/tu/código --question "¿Está bien resuelto el login?"
 ```
 
-Para pasar las pruebas: `pytest`. Para revisar el estilo: `ruff check src tests`. GitHub Actions hace las dos cosas en Linux, Windows y macOS con cada cambio en `main` y en cada pull request (`.github/workflows/tests.yml`).
+Para pasar las pruebas: `pytest`. Para revisar el estilo: `ruff check src tests`. GitHub Actions hace las dos cosas en Linux, Windows y macOS en cada pull request (`.github/workflows/tests.yml`). No las repite al fusionar, porque `main` solo recibe cambios por pull request; se pueden lanzar a mano desde la pestaña Actions.
 
 Las pruebas en el navegador (`tests/browser/`) abren la app de verdad en un Chromium sin ventana: convocan, siguen el debate, piden la palabra y aprueban el acta. Se saltan si no está instalado Playwright. Para activarlas:
 
