@@ -183,16 +183,20 @@ class DemoProvider:
 
     def _on_findings(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> list:
         """A stance on a few findings of others, first those only one speaker saw."""
+        if review.votes_only(request.round):
+            return []
         others = [f for f in review.findings if request.speaker_id not in f.raised_by]
         others.sort(key=lambda f: len(f.raised_by))
         said = []
         for finding in others[:2]:
             stance = rng.choices(["support", "qualify", "rebut"], (4, 2, 1))[0]
+            # A confirmation is its citation, without words.
+            reason = "" if stance == "support" else rng.choice(self.samples["finding_reasons"][stance])
             said.append(
                 {
                     "number": finding.number,
                     "stance": stance,
-                    "reason": rng.choice(self.samples["finding_reasons"][stance]),
+                    "reason": reason,
                     "evidence": self._evidence(rng, review),
                 }
             )

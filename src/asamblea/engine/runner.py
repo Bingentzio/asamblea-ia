@@ -20,6 +20,7 @@ only what is missing.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections.abc import Callable
 from typing import TypeVar
@@ -321,6 +322,21 @@ class ReviewRunner:
             (state.id, round_number, turn, profile_id, call_id, utc_now()),
         ).lastrowid
 
+    def _with_names(self, statement_id: int, said: str) -> str:
+        """Models name other speakers by their identifier ("senior-developer"); the person
+        reads names."""
+        rows = self.conn.execute(
+            "SELECT rs.profile_id, rs.profile_snapshot FROM review_speaker rs JOIN statement s"
+            " ON s.review_id = rs.review_id WHERE s.id = ?",
+            (statement_id,),
+        ).fetchall()
+        # Longest first: one identifier can be the start of another.
+        for row in sorted(rows, key=lambda r: -len(r["profile_id"])):
+            name = json.loads(row["profile_snapshot"]).get("name")
+            if name:
+                said = re.sub(rf"(?<![\w-]){re.escape(row['profile_id'])}(?![\w-])", name, said)
+        return said
+
     def _insert_stance(
         self,
         statement_id: int,
@@ -333,6 +349,8 @@ class ReviewRunner:
         # Initial reports have no position changes; debate statements may have.
         changed = isinstance(item, StatementItem) and item.changed_position
         convinced_by = item.convinced_by if isinstance(item, StatementItem) else None
+        if convinced_by:
+            convinced_by = self._with_names(statement_id, convinced_by)
         stance_id = self.conn.execute(
             "INSERT INTO stance (statement_id, agenda_item_id, stance, target_profile_id, reason,"
             " risks, changed_position, convinced_by, finding_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -435,10 +453,15 @@ class ReviewRunner:
         answer: StatementAnswer,
     ) -> None:
         """What a statement says about findings, and the new ones it raises. In a transaction."""
+        if state.votes_only(round_number):
+            return  # Only the final word and the vote: nobody could answer anything else.
         seen: set[int] = set()
         for said in answer.findings:
             finding = state.finding_numbered(said.number)
             if finding is None or finding.number in seen:
+                continue
+            # Agreeing is not checking: a confirmation counts only with where it was seen.
+            if said.stance == "support" and not any(e.basis != "assumption" for e in said.evidence):
                 continue
             seen.add(finding.number)
             self._insert_stance(statement_id, finding.agenda_item_id, said, None, [], finding.id)

@@ -221,9 +221,11 @@ def test_last_round_is_blind(db, convene, scripted):
 def test_minutes_say_what_the_debate_added(db, convene, scripted):
     amendment = {"old_text": "cinco veces", "new_text": "tres veces"}
     provider = scripted({
-        ("initial_report", "qa", 0): {"stance": "rebut"},
-        ("statement", "qa", 1): {"stance": "support", "changed_position": True,
-                                 "convinced_by": "el dato de los reintentos", "amendment": amendment},
+        # The report answers the question, not the proposal: this is not a change of mind.
+        ("initial_report", "qa", 0): {"stance": "qualify"},
+        ("statement", "qa", 1): {"stance": "rebut", "amendment": amendment},
+        ("statement", "qa", 2): {"stance": "support", "changed_position": True,
+                                 "convinced_by": "el dato de security sobre los reintentos"},
     })
     ReviewRunner(db, provider).run(convene())
     row = db.execute("SELECT payload, markdown FROM minutes").fetchone()
@@ -232,7 +234,7 @@ def test_minutes_say_what_the_debate_added(db, convene, scripted):
     [change] = added["position_changes"]
     assert (change["profile_id"], change["before"], change["after"]) == ("qa", "rebut", "support")
     assert "## Qué aportó el debate" in row["markdown"]
-    assert "de «Rebate» a «Apoya». Le convenció: el dato de los reintentos" in row["markdown"]
+    assert "de «Rebate» a «Apoya». Le convenció: el dato de Edurne sobre los reintentos" in row["markdown"]
 
 
 def test_minutes_say_so_when_the_debate_added_nothing(db, convene, scripted):

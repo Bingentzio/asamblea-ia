@@ -435,8 +435,9 @@ def _evidence_note(stance) -> str:
     return f" [citations: {', '.join(checked)}]" if checked else ""
 
 
-def _findings(state: ReviewState) -> str:
-    """The findings, each once, with who raised it and what the others said about it."""
+def _findings(state: ReviewState, brief: bool = False) -> str:
+    """The findings, each once, with who raised it and what the others said about it.
+    ``brief``: who confirmed, qualified or rebutted each, without their words."""
     lines = ["Findings (each claim once; name them by their number):"]
     for finding in state.findings:
         status = moderator.finding_status(state, finding)
@@ -447,10 +448,22 @@ def _findings(state: ReviewState) -> str:
         )
         if status["seen_by_one"] and not status["disputed"]:
             line += " [only one speaker saw it; nobody has checked it]"
+        if brief:
+            said = [
+                f"{label} by {_names(state, status[key])}"
+                for key, label in (
+                    ("confirmed_by", "confirmed"), ("qualified_by", "qualified"), ("rebutted_by", "rebutted")
+                )
+                if status[key]
+            ]
+            lines.append(line + (f" [{'; '.join(said)}]" if said else ""))
+            continue
         lines.append(line)
         for profile_id, stance in status["said"].items():
             verb = {"support": "confirms", "qualify": "qualifies", "rebut": "rebuts"}[stance.stance]
-            lines.append(f"    {_names(state, [profile_id])} {verb}: {stance.reason}{_evidence_note(stance)}")
+            # A confirmation is its citation: it needs no words.
+            reason = f": {stance.reason}" if stance.reason else ""
+            lines.append(f"    {_names(state, [profile_id])} {verb}{reason}{_evidence_note(stance)}")
     return "\n".join(lines)
 
 
@@ -467,12 +480,15 @@ def _report_stances(state: ReviewState) -> str:
     return "\n".join(lines)
 
 
-def _debate_in_rounds(state: ReviewState) -> str:
+def _debate_in_rounds(state: ReviewState, votes_only: bool = False) -> str:
     """What a speaker reads of the debate in a round: the findings and what the rounds
-    said, not every report. Without findings (older reviews), the whole debate."""
+    said, not every report. Without findings (older reviews), the whole debate. To vote,
+    the findings come without what each one said about them."""
     if not state.findings:
         return _debate(state)
-    return "\n\n".join([_findings(state), _report_stances(state), _debate(state, include_reports=False)])
+    return "\n\n".join(
+        [_findings(state, brief=votes_only), _report_stances(state), _debate(state, include_reports=False)]
+    )
 
 
 # --- one builder per step ------------------------------------------------------------
@@ -573,7 +589,8 @@ AMENDMENT_RULES = (
 
 FINAL_ROUND_RULES = (
     "This is the last round, and it is blind: everyone answers at the same time, so you do not "
-    "see what the others say in it and they do not see you. Give your final word on your own. "
+    "see what the others say in it and they do not see you. Give your final word on your own, "
+    "briefly: the debate is over and nobody can answer you. "
     "Do not present new amendments: they would not be debated and "
     "would only be recorded as alternatives. Support or object to the pending ones. Vote on "
     "every item. Your vote is on the text that will remain: the proposal on the table plus the "
@@ -584,10 +601,12 @@ FINAL_ROUND_RULES = (
 
 FINDING_RULES = (
     "Findings. In \"findings\", take a stance on the findings you can judge from your role and "
-    "your material, first those only one speaker saw: support one only if you checked it "
-    "yourself (say how, with evidence), rebut one that is wrong (with evidence) or qualify one "
-    "that is only partly right. Agreeing is not checking. Leave out the ones you cannot judge "
-    "and the ones you already answered, unless you changed your mind."
+    "your material, first those only one speaker saw. Support one only if you checked it "
+    "yourself: give the evidence where you saw it and leave \"reason\" empty; a support without "
+    "evidence is not recorded, because agreeing is not checking. Rebut one that is wrong or "
+    "qualify one that is only partly right, with evidence and a reason of at most two "
+    "sentences. Leave out the ones you cannot judge and the ones you already answered, unless "
+    "you changed your mind."
 )
 
 NEW_FINDING_RULES = (
@@ -619,7 +638,8 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
     )
     answer: dict = {"items": [example]}
     on_findings = ""
-    if state.findings:
+    votes_only = state.votes_only(round_number)
+    if state.findings and not votes_only:
         answer["findings"] = [
             {"number": 1, "stance": "support | qualify | rebut", "reason": "...", "evidence": []}
         ]
@@ -631,7 +651,7 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
     prompt = f"""\
 {_summons(state)}
 
-{_debate_in_rounds(state)}
+{_debate_in_rounds(state, votes_only)}
 
 {_material_in_rounds(state, profile)}
 

@@ -203,6 +203,12 @@ class ReviewState(BaseModel):
         """The round in which speakers vote."""
         return self.rounds_planned
 
+    def votes_only(self, round_number: int) -> bool:
+        """Whether a round is only for the final word and the vote. The last round is blind,
+        so what it said about a finding could not be answered; with a single round it is
+        also the only one in which findings can be checked."""
+        return round_number == self.final_round and round_number > 1
+
     def person_text(self) -> str:
         """What the person has said: question, agenda and notes. Used to check citations."""
         parts = [self.question, self.project_context]

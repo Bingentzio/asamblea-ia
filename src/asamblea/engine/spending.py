@@ -2,7 +2,7 @@
 
 Every call is logged as soon as it returns, unusable answers included, so the
 log is the true count. Tokens read include those served from the provider's
-cache, which are also counted apart: they cost far less.
+cache, which are also counted apart: they cost far less, so they are shown apart.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 
 
 class Spending(BaseModel):
@@ -26,6 +26,13 @@ class Spending(BaseModel):
     minutes: int
     # Every answer came from the demo (and there was at least one).
     is_demo: bool = False
+
+    @computed_field
+    @property
+    def new_input_tokens(self) -> int:
+        """Tokens read for the first time: without those reread from the cache, which is
+        the same text read again when a speaker opens a file in the middle of a turn."""
+        return max(self.input_tokens - self.cache_read_tokens, 0)
 
 
 def review_spending(conn: sqlite3.Connection, review_id: int) -> Spending:

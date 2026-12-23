@@ -2,7 +2,7 @@
 
 import json
 
-from asamblea.engine import moderator
+from asamblea.engine import moderator, reviews
 from asamblea.engine.reviews import estimate_calls
 from asamblea.engine.runner import ReviewRunner
 from asamblea.engine.schemas import StatementAnswer, parse_answer
@@ -53,8 +53,10 @@ def test_speakers_confirm_rebut_and_raise_findings(db, convene, scripted):
             ],
             "new_findings": [{"item": 1, "text": "No se registra el fallo", "evidence": VERIFIED}],
         }},
-        ("statement", "senior-developer", 2): {"_top": {
+        ("statement", "senior-developer", 1): {"_top": {
             "findings": [{"number": 2, "stance": "rebut", "reason": "sí hay espera"}],
+        }},
+        ("statement", "senior-developer", 2): {"_top": {
             # The last round is blind: a finding raised in it could not be answered.
             "new_findings": [{"item": 1, "text": "Demasiado tarde"}],
         }},
@@ -76,6 +78,8 @@ def test_speakers_confirm_rebut_and_raise_findings(db, convene, scripted):
     added = json.loads(row["payload"])["contribution"]
     assert added["findings_in_rounds"] == [3]
     assert added["findings_confirmed"] == 1 and added["findings_rebutted"] == 1
+    assert added["confirmed_numbers"] == [1] and added["rebutted_numbers"] == [2]
+    assert "Hallazgos que otro ponente comprobó: 1." in row["markdown"]
     assert "## Lo que solo vio uno" in row["markdown"]
     assert "Hallazgo 3 (punto 1): No se registra el fallo Lo señaló: " in row["markdown"]
     assert "Hallazgos que nacieron en las rondas, no en los informes: 3." in row["markdown"]
@@ -135,3 +139,104 @@ def test_closing_early_is_decided_once_and_survives_a_resume(db, convene, script
     state = ReviewRunner(db, scripted()).run(review_id)
     assert state.status == "minutes_draft" and state.rounds_planned == 1
     assert len([v for v in state.votes if v.voter_kind == "speaker"]) == 3
+
+
+def test_a_qualified_finding_was_not_seen_by_one_alone(db, convene, scripted):
+    provider = scripted({
+        ("proposal", None, None): LISTED,
+        ("statement", "security", 1): {"_top": {
+            "new_findings": [{"item": 1, "text": "No se registra el fallo"}],
+        }},
+        ("statement", "qa", 1): {"_top": {
+            "findings": [{"number": 3, "stance": "qualify", "reason": "solo en el último intento"}],
+        }},
+    })
+    state = ReviewRunner(db, provider).run(convene(rounds=3))
+    summary = {f["number"]: f for f in moderator.findings_summary(state)}
+    # Someone else answered it: it no longer rests on one reading.
+    assert summary[3]["qualified_by"] == ["qa"] and not summary[3]["seen_by_one"]
+
+
+def test_refining_your_own_finding_is_not_an_answer(db, convene, scripted):
+    provider = scripted({
+        ("proposal", None, None): LISTED,
+        ("statement", "security", 1): {"_top": {
+            "new_findings": [{"item": 1, "text": "No se registra el fallo"}],
+        }},
+        ("statement", "security", 2): {"_top": {
+            "findings": [{"number": 3, "stance": "qualify", "reason": "lo afino"}],
+        }},
+    })
+    state = ReviewRunner(db, provider).run(convene(rounds=3))
+    summary = {f["number"]: f for f in moderator.findings_summary(state)}
+    assert summary[3]["qualified_by"] == [] and summary[3]["seen_by_one"]
+
+
+def test_going_from_the_report_to_the_proposal_is_not_a_change_of_position(db, convene, scripted):
+    provider = scripted({
+        ("initial_report", "qa", 0): {"stance": "rebut"},
+        ("statement", "qa", 1): {"stance": "qualify", "changed_position": True},
+        ("statement", "qa", 2): {"stance": "qualify"},
+    })
+    state = ReviewRunner(db, provider).run(convene(close_early=True, rounds=4))
+    assert moderator.position_changes(state) == []
+    # Nor does it keep the debate open.
+    assert (state.rounds_planned, state.closed_early) == (2, "nothing_new")
+
+
+def test_validating_a_decision_the_report_is_already_about_the_proposal(db, convene, scripted):
+    provider = scripted({
+        ("initial_report", "qa", 0): {"stance": "rebut"},
+        ("statement", "qa", 1): {"stance": "support"},
+    })
+    state = ReviewRunner(db, provider).run(convene(
+        review_type="validate_decision",
+        agenda=[reviews.AgendaItemInput(title="Reintentos", description="Reintentar cinco veces")],
+    ))
+    [change] = moderator.position_changes(state)
+    assert (change["profile_id"], change["before"], change["after"]) == ("qa", "rebut", "support")
+
+
+def test_the_last_round_is_only_for_the_vote(db, convene, scripted):
+    provider = scripted({
+        ("proposal", None, None): LISTED,
+        ("statement", "security", 1): {"_top": {
+            "findings": [{"number": 1, "stance": "qualify", "reason": "solo a veces"}],
+        }},
+        ("statement", "qa", 2): {"_top": {
+            "findings": [{"number": 2, "stance": "rebut", "reason": "dicho sin que nadie pueda contestar"}],
+        }},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    final = next(r for r in provider.requests if r.task == "statement" and r.round == 2)
+    # The findings are listed with who answered them, without their words, and not asked about.
+    assert "qualified by" in final.prompt and "solo a veces" not in final.prompt
+    assert '"findings"' not in final.prompt
+    assert state.statement_of("qa", 2).findings == []
+    summary = {f["number"]: f for f in moderator.findings_summary(state)}
+    assert summary[2]["rebutted_by"] == []
+
+
+def test_with_a_single_round_findings_are_still_checked(db, convene, scripted):
+    provider = scripted({
+        ("proposal", None, None): LISTED,
+        ("statement", "security", 1): {"_top": {
+            "findings": [{"number": 1, "stance": "support", "evidence": VERIFIED}],
+        }},
+    })
+    state = ReviewRunner(db, provider).run(convene(rounds=1))
+    only = next(r for r in provider.requests if r.task == "statement")
+    assert '"findings"' in only.prompt
+    assert moderator.findings_summary(state)[0]["confirmed_by"] == ["security"]
+
+
+def test_a_confirmation_without_evidence_is_not_recorded(db, convene, scripted):
+    provider = scripted({
+        ("proposal", None, None): LISTED,
+        ("statement", "security", 1): {"_top": {"findings": [
+            {"number": 1, "stance": "support", "reason": "estoy de acuerdo"},
+            {"number": 2, "stance": "support", "evidence": [{"basis": "assumption"}]},
+        ]}},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    assert state.statement_of("security", 1).findings == []
