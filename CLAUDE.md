@@ -255,6 +255,7 @@ La capa de Claude compatible con OpenAI rechaza `response_format: json_object`. 
 - No salir de las carpetas del proyecto, tampoco mediante enlaces simbólicos.
 - Excluir ficheros con secretos en todos los conectores.
 - Comprobar la cabecera Host y proteger las peticiones que cambian datos.
+- La API no responde a peticiones que vienen de otra web, tampoco a las de lectura (`Sec-Fetch-Site`), y ninguna página puede incrustar la app en un marco (`Content-Security-Policy` y `X-Frame-Options`).
 - Mostrar siempre como texto, sin ejecutar HTML, lo que devuelvan los modelos.
 - Tope por revisión, que la detiene al alcanzarlo: en euros o dólares con API, y en número de llamadas con suscripción, porque ahí no se paga por uso.
 - Copia de seguridad: exportar e importar un espacio completo, sin claves.

@@ -228,9 +228,10 @@ def ask_for_the_floor(db: Db, jobs: Jobs, review_id: int, data: FloorInput) -> R
 
 @router.post("/reviews/{review_id}/continue")
 def continue_review(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
-    view = _person_action(db, jobs, review_id, lambda: reviews.continue_review(db, review_id))
+    _person_action(db, jobs, review_id, lambda: reviews.continue_review(db, review_id))
     jobs.start(review_id)
-    return view
+    # Built once it runs: the room draws what this says, and must not offer the buttons again.
+    return _view(db, jobs, review_id)
 
 
 @router.post("/reviews/{review_id}/keep-reading")
@@ -247,9 +248,9 @@ def keep_reading(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
 
 @router.post("/reviews/{review_id}/adjourn")
 def adjourn(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
-    view = _person_action(db, jobs, review_id, lambda: reviews.adjourn(db, review_id))
+    _person_action(db, jobs, review_id, lambda: reviews.adjourn(db, review_id))
     jobs.start(review_id)
-    return view
+    return _view(db, jobs, review_id)
 
 
 # --- archiving and deleting -------------------------------------------------------------------
@@ -268,7 +269,9 @@ def delete_review(db: Db, jobs: Jobs, review_id: int) -> None:
     """Delete a review that has no approved minutes. Never while it runs."""
     _require(db, review_id)
     try:
-        with jobs.idle(review_id):
+        # Nor while a question about it is being answered: that call would be paid for
+        # and its answer written on rows that are gone.
+        with jobs.idle(review_id, no_questions=True):
             reviews.delete_review(db, review_id)
     except ReviewBusy:
         raise conflict("errors.review_running") from None
@@ -387,5 +390,5 @@ def ask_question(db: Db, jobs: Jobs, review_id: int, data: QuestionInput) -> lis
     """Store the question and answer it in the background: a real model can take a while."""
     _require(db, review_id)
     question_id = questions.add_question(db, review_id, data.target, data.text)
-    jobs.ask(question_id)
+    jobs.ask(question_id, review_id)
     return questions.list_questions(db, review_id)

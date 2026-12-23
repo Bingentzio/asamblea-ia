@@ -47,6 +47,9 @@ export function openProjectDialog(project, onSaved) {
     h("input", { type: "checkbox", value: pack, checked: project?.packs?.includes(pack) }),
   );
   const errorSlot = h("div");
+  const saveButton = h("button", { type: "submit", class: "primary" }, t("ui.common.save"));
+  let existing = project;
+  let sending = false;
   // Libraries of the workspace, each one ticked if the project uses it (whole).
   const libraryBoxes = h("div", { class: "library-choice" }, h("small", { class: "muted" }, t("ui.common.loading")));
   let libraryInputs = null; // null until they are read: then the project's choice is not touched.
@@ -149,11 +152,17 @@ export function openProjectDialog(project, onSaved) {
             ignore_patterns: lines(fields.ignore.value),
             packs: packs.filter((box) => box.checked).map((box) => box.value),
           };
+          // One save at a time: a second click while it is sent would create it twice.
+          if (sending) return;
+          sending = true;
+          saveButton.disabled = true;
           let saved;
           try {
-            saved = project
-              ? await api.put(`/api/projects/${project.id}`, body)
+            // A project created by a save whose later steps failed is the one saved again.
+            saved = existing
+              ? await api.put(`/api/projects/${existing.id}`, body)
               : await api.post(`/api/workspaces/${app.workspace.id}/projects`, body);
+            existing = saved;
             await Promise.all([saveLibraries(saved.id), saveTeams(saved.id)]);
             // Saved: whatever fails afterwards (reloading the lists) shows on the screen, not
             // in a dialog that is already closed.
@@ -161,6 +170,9 @@ export function openProjectDialog(project, onSaved) {
           } catch (error) {
             errorSlot.replaceChildren(errorBox(error));
             return;
+          } finally {
+            sending = false;
+            saveButton.disabled = false;
           }
           await onSaved(saved);
         },
@@ -204,7 +216,7 @@ export function openProjectDialog(project, onSaved) {
         "div",
         { class: "actions" },
         h("button", { type: "button", class: "secondary", onClick: () => dialog.close() }, t("ui.common.cancel")),
-        h("button", { type: "submit", class: "primary" }, t("ui.common.save")),
+        saveButton,
       ),
     ),
   );

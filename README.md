@@ -252,7 +252,7 @@ La web (`src/asamblea/web/`) solo llama al motor:
 | `jobs.py` | Ejecuta cada revisión en segundo plano, una sola vez a la vez |
 | `events.py` | Pasa lo que ocurre en la revisión a las páginas que la siguen en directo (SSE) |
 | `views.py` | Lo que la página necesita para dibujar una revisión |
-| `security.py` | Solo atiende en este equipo y exige una cabecera propia en lo que cambia datos |
+| `security.py` | Solo atiende en este equipo, exige una cabecera propia en lo que cambia datos, no responde a peticiones de otra web (tampoco de lectura) y no deja que otra página la incruste en un marco |
 | `static/` | La página: HTML, CSS y JavaScript sin compilar |
 
 En `static/js/`, `main.js` elige la pantalla según la dirección y `app.js` guarda lo que comparten todas (el espacio, sus proyectos y el actual). Cada pantalla es una carpeta o un fichero, con una pieza por parte de la pantalla: `views/project/` (convocar), `views/connections.js`, `views/room/` (la sala: fases, orden del día, asientos y atril, tu turno, intervenciones), `views/map/` (el mapa del debate: `links.js` saca quién responde a quién y `graph.js` lo dibuja) y `views/minutes/` (el acta); `views/menu.js` es el menú. `theme.js` aplica el modo claro u oscuro antes de pintar la página, `faces.js` dibuja las caras y `dom.js` construye la página sin `innerHTML`, así que el texto de los modelos se muestra siempre como texto, y `screen.js` hace que una pantalla deje de dibujarse cuando sales de ella.

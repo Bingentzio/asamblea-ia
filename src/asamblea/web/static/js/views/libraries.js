@@ -43,7 +43,13 @@ export function showLibraries(main) {
       state.open = null;
       return;
     }
-    state.open = await api.get(`/api/libraries/${state.openId}`);
+    try {
+      state.open = await api.get(`/api/libraries/${state.openId}`);
+    } catch (error) {
+      // What stays on the screen is the one that did load: it is the open one again.
+      state.openId = state.open?.library.id ?? null;
+      throw error;
+    }
   }
 
   // A change, then the libraries read again (also when it fails: something may have changed).
@@ -72,14 +78,15 @@ export function showLibraries(main) {
   function addFolder(event) {
     event.preventDefault();
     act(async () => {
-      await api.post(`/api/libraries/${state.openId}/folders`, { path: form.folder });
+      // The library on the screen, not the one last clicked: its page may have failed to load.
+      await api.post(`/api/libraries/${state.open.library.id}/folders`, { path: form.folder });
       form.folder = "";
     });
   }
 
   function removeFolder(path) {
     if (!confirm(t("ui.libraries.remove_folder_confirm", { path }))) return;
-    act(() => api.post(`/api/libraries/${state.openId}/folders/remove`, { path }));
+    act(() => api.post(`/api/libraries/${state.open.library.id}/folders/remove`, { path }));
   }
 
   function removeLibrary(library) {

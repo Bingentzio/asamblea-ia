@@ -761,3 +761,71 @@ def test_questions_after_the_debate_are_answered_in_the_background(client, sampl
     assert question["status"] == "answered" and len(question["answers"]) == 3
     wrong = client.post(url, json={"target": "nobody", "text": "¿Hola?"}, headers=WRITE)
     assert wrong.status_code == 422 and wrong.json()["detail"]["message"]
+
+
+# --- what the reading of the web layer found --------------------------------------------
+
+
+def test_every_answer_forbids_framing_and_outside_content(client):
+    for url in ("/", "/api/workspaces", "/static/css/app.css"):
+        headers = client.get(url).headers
+        assert headers["x-frame-options"] == "DENY"
+        assert "frame-ancestors 'none'" in headers["content-security-policy"]
+        assert headers["x-content-type-options"] == "nosniff"
+    rejected = client.get("/api/workspaces", headers={"Host": "evil.example"})
+    assert rejected.status_code == 400 and rejected.headers["x-frame-options"] == "DENY"
+
+
+def test_the_api_answers_nothing_to_another_site_not_even_a_read(client):
+    for site in ("cross-site", "same-site"):
+        response = client.get("/api/workspaces", headers={"Sec-Fetch-Site": site})
+        assert response.status_code == 403
+    for site in ("same-origin", "none"):
+        assert client.get("/api/workspaces", headers={"Sec-Fetch-Site": site}).status_code == 200
+    # A tool that says nothing about where it comes from is not a browser on another page.
+    assert client.get("/api/workspaces").status_code == 200
+    # The page itself can be opened from a link on another site.
+    assert client.get("/", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200
+
+
+def test_continuing_and_adjourning_answer_that_the_review_is_running(client, sample):
+    _, project = sample
+    jobs = client.app.state.jobs
+    jobs.demo_delay = 0.2
+    try:
+        review_id = convene(client, project, rounds=3, pause_between_rounds=True).json()["id"]
+        run_to_stop(client, review_id)
+        url = f"/api/reviews/{review_id}"
+        assert client.post(f"{url}/continue", headers=WRITE).json()["is_running"] is True
+        run_to_stop(client, review_id)
+        assert client.post(f"{url}/adjourn", headers=WRITE).json()["is_running"] is True
+    finally:
+        jobs.demo_delay = 0
+        run_to_stop(client, review_id)
+
+
+def test_a_review_is_not_deleted_while_a_question_about_it_is_answered(client, sample):
+    _, project = sample
+    review_id = convene(client, project).json()["id"]
+    run_to_stop(client, review_id)
+    jobs = client.app.state.jobs
+    jobs.demo_delay = 0.3
+    try:
+        asked = client.post(
+            f"/api/reviews/{review_id}/questions",
+            json={"target": "secretary", "text": "¿Cuál fue el mayor desacuerdo?"},
+            headers=WRITE,
+        )
+        assert client.delete(f"/api/reviews/{review_id}", headers=WRITE).status_code == 409
+    finally:
+        jobs.demo_delay = 0
+        jobs.wait_question(asked.json()[-1]["id"], timeout=10)
+    assert client.delete(f"/api/reviews/{review_id}", headers=WRITE).status_code in (200, 204)
+
+
+def test_the_room_shows_what_each_speaker_reads_and_their_model(client, sample):
+    _, project = sample
+    review_id = convene(client, project, speaker_ids=["senior-developer", "end-user", "qa"]).json()["id"]
+    speakers = {s["id"]: s for s in run_to_stop(client, review_id)["speakers"]}
+    assert speakers["senior-developer"]["reads"] == ["all"]
+    assert speakers["end-user"]["reads"] == [] and speakers["end-user"]["model"]

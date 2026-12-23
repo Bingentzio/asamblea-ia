@@ -39,6 +39,11 @@ class SpeakerView(BaseModel):
     review_focus: list[str]
     # Only to draw the face in the browser; never sent to a model.
     face_seed: str
+    face_style: str = ""
+    # What the speaker's card says they consult and speak with: as frozen when convened.
+    reads: list[str] = ["all"]
+    web: bool = False
+    model: str = ""
 
 
 class ItemView(AgendaItem):
