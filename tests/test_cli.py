@@ -143,3 +143,30 @@ def test_restore_waits_for_the_app_to_be_closed(tmp_path, capsys):
     finally:
         lock.close()
     assert "Ciérrala" in capsys.readouterr().err
+
+
+def test_starting_again_opens_the_app_that_is_already_running(tmp_path, monkeypatch, capsys):
+    from asamblea import cli
+    from asamblea.data_lock import lock_data_folder
+
+    opened = []
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    monkeypatch.setattr(cli, "_answers", lambda url: True)
+    first = lock_data_folder(tmp_path)
+    try:
+        assert main(["--data-dir", str(tmp_path)]) == 0
+        assert len(opened) == 1 and opened[0].startswith("http://127.0.0.1:")
+        # Without a browser to open, or nobody answering, it is the old message.
+        monkeypatch.setattr(cli, "_answers", lambda url: False)
+        assert main(["--data-dir", str(tmp_path)]) == 2
+    finally:
+        first.close()
+
+
+def test_the_shortcut_command(tmp_path, monkeypatch, capsys):
+    from asamblea import shortcut
+
+    monkeypatch.setattr(shortcut.Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("XDG_DESKTOP_DIR", raising=False)
+    assert main(["shortcut"]) == 0
+    assert "Acceso directo creado" in capsys.readouterr().out

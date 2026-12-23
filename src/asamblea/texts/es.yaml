@@ -27,6 +27,10 @@ cli:
     La app está abierta con los datos de {path}. Ciérrala (Ctrl+C en su terminal)
     y vuelve a restaurar.
   not_a_backup: "{path} no es una copia de seguridad de Asamblea."
+  shortcut_help: Pone en el escritorio un acceso directo que arranca la app
+  shortcut_done: "Acceso directo creado: {path}"
+  shortcut_exists: "Ya hay un fichero que no es de la app en {path}: no se toca."
+  already_open: "La app ya estaba abierta: se abre en el navegador {url}"
   restore_done: "Restaurada la copia {path}. Arranca la app para verla."
   restore_kept: "Los datos que había se guardan en {path}, por si los necesitas."
   network_refused: >-

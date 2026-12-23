@@ -130,6 +130,8 @@ En Debian y Ubuntu, pipx se instala con `sudo apt install pipx` y, la primera ve
 
 Al arrancar se abre la app en el navegador, en `http://127.0.0.1:8000`. Para que no se abra: `asamblea --no-browser`. Para pararla: Ctrl+C. Las opciones van antes de la orden: `asamblea --port 8001 serve`. Con la conexión demo, cada respuesta tarda un poco a propósito, para que se pueda seguir el debate.
 
+Para abrirla sin terminal, `asamblea shortcut` pone un acceso directo: en Linux, en el menú de aplicaciones y en el escritorio; en macOS, `Asamblea.command` en el escritorio; en Windows, `Asamblea.bat` en el escritorio. Si la app ya está abierta, el acceso directo solo abre el navegador. Probado en Linux; en macOS y Windows todavía no.
+
 Para actualizarla después de traer cambios del repositorio: `pipx install --force ruta/a/asamblea-ia`.
 
 Los datos se guardan en la carpeta de datos de tu usuario, o en la que indiques con `--data-dir` o con la variable `ASAMBLEA_DATA_DIR`. Solo puede haber una Asamblea abierta por carpeta de datos.

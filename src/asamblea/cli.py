@@ -6,6 +6,7 @@
   prints the minutes. Nothing is saved.
 * ``asamblea backup [file or folder]`` copies all the app's data, without keys.
 * ``asamblea restore <file>`` puts a backup back; the app must be closed.
+* ``asamblea shortcut`` puts a shortcut on the desktop that starts the app.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     restore = commands.add_parser("restore", help=text("cli.restore_help"))
     restore.add_argument("source", type=Path)
+    commands.add_parser("shortcut", help=text("cli.shortcut_help"))
     return parser
 
 
@@ -65,9 +67,16 @@ def serve(settings: Settings, open_browser: bool = True) -> int:
         print(text("cli.network_refused", port=settings.port), file=sys.stderr)
         return 2
 
+    host = f"[{settings.host}]" if ":" in settings.host else settings.host  # IPv6
+    url = f"http://{host}:{settings.port}"
     try:
         lock = lock_data_folder(settings.data_dir)
     except DataFolderInUse:
+        # Started again (a second click on the shortcut): open the one that is running.
+        if open_browser and _answers(url):
+            print(text("cli.already_open", url=url), flush=True)
+            webbrowser.open(url)
+            return 0
         print(text("cli.data_dir_in_use", path=settings.data_dir), file=sys.stderr)
         return 2
 
@@ -75,8 +84,6 @@ def serve(settings: Settings, open_browser: bool = True) -> int:
 
     from asamblea.web.app import SHUTDOWN_GRACE_SECONDS, create_app
 
-    host = f"[{settings.host}]" if ":" in settings.host else settings.host  # IPv6
-    url = f"http://{host}:{settings.port}"
     print(text("cli.starting", url=url), flush=True)
     print(text("cli.data_dir", path=settings.data_dir), flush=True)
     server = uvicorn.Server(
@@ -94,6 +101,30 @@ def serve(settings: Settings, open_browser: bool = True) -> int:
         server.run()
     finally:
         lock.close()
+    return 0
+
+
+def _answers(url: str) -> bool:
+    """Whether the app answers at this address (only on this computer)."""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"{url}/api/health", timeout=2) as response:
+            return response.status == 200
+    except OSError:
+        return False
+
+
+def shortcut() -> int:
+    from asamblea.shortcut import create_shortcut
+
+    try:
+        written = create_shortcut()
+    except FileExistsError as error:
+        print(text("cli.shortcut_exists", path=error.args[0]), file=sys.stderr)
+        return 2
+    for path in written:
+        print(text("cli.shortcut_done", path=path))
     return 0
 
 
@@ -162,4 +193,6 @@ def main(argv: list[str] | None = None) -> int:
         return backup(args, settings)
     if args.command == "restore":
         return restore(args, settings)
+    if args.command == "shortcut":
+        return shortcut()
     return serve(settings, open_browser=not args.no_browser)
