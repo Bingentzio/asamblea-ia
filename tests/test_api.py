@@ -691,3 +691,17 @@ def test_a_team_is_saved_and_listed(client):
     assert changed["profile_ids"] == ["qa"]
     assert client.delete(url, headers=WRITE).status_code == 204
     assert client.delete(url, headers=WRITE).status_code == 404
+
+
+def test_questions_after_the_debate_are_answered_in_the_background(client, sample):
+    _, project = sample
+    review_id = convene(client, project).json()["id"]
+    run_to_stop(client, review_id)
+    url = f"/api/reviews/{review_id}/questions"
+    asked = client.post(url, json={"target": "all", "text": "¿Qué haríais primero?"}, headers=WRITE)
+    assert asked.status_code == 202
+    client.app.state.jobs.wait_question(asked.json()[-1]["id"], timeout=10)
+    [question] = client.get(url).json()
+    assert question["status"] == "answered" and len(question["answers"]) == 3
+    wrong = client.post(url, json={"target": "nobody", "text": "¿Hola?"}, headers=WRITE)
+    assert wrong.status_code == 422 and wrong.json()["detail"]["message"]

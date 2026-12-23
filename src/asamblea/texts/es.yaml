@@ -101,6 +101,12 @@ errors:
   project_name_mismatch: El nombre no coincide. Escríbelo tal cual para borrar el proyecto.
   minutes_not_ready: El acta todavía no está lista.
   minutes_approved: El acta está aprobada y ya no se puede cambiar.
+  question:
+    empty: Escribe la pregunta.
+    too_long: "La pregunta es demasiado larga: como mucho {detail} caracteres."
+    not_yet: Las preguntas se hacen cuando el debate ha terminado.
+    unknown_target: Esa persona no participó en esta asamblea.
+    too_many: "Ya se han hecho {detail} preguntas en esta asamblea, el máximo."
   template:
     name_required: Ponle un nombre a la plantilla.
     empty: Escribe antes la pregunta o el orden del día que quieres guardar.
@@ -510,6 +516,22 @@ ui:
     remove: Quitar
     remove_confirm: "¿Quitar la plantilla «{name}»?"
     saved: "Plantilla «{name}» guardada."
+  questions:
+    title: Ruegos y preguntas
+    intro: "Pregunta a la secretaria, que conoce todo el debate («¿cuál fue el mayor desacuerdo?»), a un participante, que responde en su papel y con lo que dijo, o a todos a la vez. Las respuestas no cambian el acta."
+    to: Pregunta a
+    to_secretary: La secretaria
+    to_all: Todos los ponentes
+    secretary: Secretaria
+    question: Tu pregunta
+    placeholder: "Por ejemplo: ¿quién cambió de opinión y por qué?"
+    ask: Preguntar
+    waiting: Esperando la respuesta…
+    failed: No se pudo responder.
+    asked_to: "A {target}:"
+    asked_all: "A todos los ponentes:"
+    asked_secretary: "A la secretaria:"
+    cost: Cada pregunta es una llamada, también si preguntas a todos.
   teams:
     label: "Equipos:"
     save: + Guardar estos ponentes como equipo

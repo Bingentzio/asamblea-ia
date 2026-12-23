@@ -16,6 +16,7 @@ from asamblea import __version__
 from asamblea.config import Settings
 from asamblea.engine.bootstrap import initialise
 from asamblea.engine.db import connect
+from asamblea.engine.questions import mark_abandoned_questions
 from asamblea.engine.reviews import mark_abandoned
 from asamblea.web.events import EventBroker
 from asamblea.web.jobs import ReviewJobs
@@ -62,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # Nothing runs yet (the command line holds the data folder's lock, so no other
             # server uses it): a review marked as running was cut off when the app closed.
             mark_abandoned(conn)
+            mark_abandoned_questions(conn)
         finally:
             conn.close()
         # Linked library folders are checked when the app opens, without delaying it.

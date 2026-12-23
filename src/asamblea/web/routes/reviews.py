@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from asamblea.engine import minutes, profiles, reviews, tags
+from asamblea.engine import minutes, profiles, questions, reviews, tags
 from asamblea.engine.connections import kind_of
 from asamblea.engine.export import export_call_log
 from asamblea.engine.materials import reads_file
@@ -340,3 +340,30 @@ def download_log(db: Db, review_id: int) -> PlainTextResponse:
         media_type="application/x-ndjson; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="registro-{review_id}.jsonl"'},
     )
+
+
+# --- ruegos y preguntas ------------------------------------------------------------------
+
+
+class QuestionInput(BaseModel):
+    target: str  # a speaker's profile id, "all" or "secretary"
+    text: str
+
+
+@router.get("/reviews/{review_id}/questions")
+def list_questions(db: Db, review_id: int) -> list[questions.Question]:
+    _require(db, review_id)
+    return questions.list_questions(db, review_id)
+
+
+@router.post("/reviews/{review_id}/questions", status_code=202)
+def ask_question(db: Db, jobs: Jobs, review_id: int, data: QuestionInput) -> list[questions.Question]:
+    """Store the question and answer it in the background: a real model can take a while."""
+    _require(db, review_id)
+    try:
+        question_id = questions.add_question(db, review_id, data.target, data.text)
+    except questions.QuestionError as error:
+        message = text(f"errors.question.{error.code}", detail=error.detail)
+        raise HTTPException(422, detail={"code": error.code, "message": message}) from None
+    jobs.ask(question_id)
+    return questions.list_questions(db, review_id)

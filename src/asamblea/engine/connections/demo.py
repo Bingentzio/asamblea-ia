@@ -73,6 +73,9 @@ class DemoProvider:
             "proposal": self._proposal,
             "statement": self._statement,
             "minutes": self._minutes,
+            "question_speaker": self._answer,
+            "question_secretary": self._answer,
+            "question_all": self._answers,
         }.get(request.task)
         if builder and request.review is not None:
             text = json.dumps(builder(rng, request, request.review), ensure_ascii=False)
@@ -126,6 +129,16 @@ class DemoProvider:
         return rng.choice(self.samples["reasons"][stance])
 
     # --- one builder per task ---------------------------------------------------------
+
+    def _answer(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
+        return {"answer": rng.choice(self.samples["answers"])}
+
+    def _answers(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
+        return {
+            "answers": [
+                {"speaker_id": p.id, "answer": rng.choice(self.samples["answers"])} for p in review.speakers
+            ]
+        }
 
     def _initial_report(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
         items = []

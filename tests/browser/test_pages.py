@@ -711,3 +711,16 @@ def test_a_question_is_saved_as_a_template_and_used_again(app_page):
     expect(app_page.locator(".main-card textarea").first).to_have_value("¿Añadimos la librería X?")
     validate = app_page.get_by_role("button", name="Validar una decisión")
     expect(validate).to_have_attribute("aria-pressed", "true")
+
+
+def test_after_the_debate_everyone_answers_a_question_side_by_side(app_page, server):
+    review_id = convene_by_api(app_page, server)
+    app_page.goto(f"{server.url}#/revision/{review_id}")
+    expect(app_page.get_by_role("link", name="Ver el acta")).to_be_visible(timeout=60_000)
+    app_page.get_by_role("link", name="Ver el acta").click()
+    app_page.get_by_label("Pregunta a").select_option("all")
+    app_page.get_by_label("Tu pregunta").fill("¿Qué haríais primero?")
+    app_page.get_by_role("button", name="Preguntar").click()
+    question = app_page.locator(".question").filter(has_text="¿Qué haríais primero?")
+    expect(question.locator(".answer")).to_have_count(3, timeout=20_000)
+    expect(question.get_by_text("A todos los ponentes:")).to_be_visible()

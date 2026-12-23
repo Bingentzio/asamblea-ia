@@ -947,3 +947,18 @@ table.ballot tbody th { font-weight: 700; }
 .templates-row .field.inline select { max-width: 280px; }
 .templates-manage summary { cursor: pointer; }
 .templates-manage .plain-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+
+/* --- Ruegos y preguntas, under the minutes ----------------------------------------------- */
+.minutes-main { display: grid; gap: 22px; min-width: 0; }
+.questions { display: grid; gap: 14px; }
+.questions h2 { margin: 0; }
+.question { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--soft-line); }
+.question-text { margin: 0; font-weight: 600; }
+.answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.answers.side-by-side { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.answer { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
+.answers.side-by-side .answer { grid-template-columns: 1fr; justify-items: start; padding: 10px;
+  border: 1px solid var(--soft-line); border-radius: 10px; }
+.answer p { margin: 0; white-space: pre-wrap; }
+.question-form { display: grid; gap: 10px; }
+.question-form .field.inline select { max-width: 320px; }

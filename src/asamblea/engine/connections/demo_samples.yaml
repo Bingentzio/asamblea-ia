@@ -4,6 +4,12 @@
 default:
   - "[Demo] Respuesta de ejemplo. Esta conexión no usa ningún modelo ni tiene coste."
 
+answers:
+  - "[Demo] Mantengo lo que dije: el riesgo principal sigue siendo el mismo, y lo comprobaría antes de decidir."
+  - "[Demo] Cambié de postura en la segunda ronda porque la cita del código me convenció."
+  - "[Demo] El mayor desacuerdo fue sobre el coste: unos lo veían asumible y otros no."
+  - "[Demo] No lo sé con lo que se dijo en el debate; habría que preguntarlo a quien lo mantiene."
+
 connection_test:
   - "[Demo] La conexión de demostración funciona. No necesita cuenta ni tiene coste."
 

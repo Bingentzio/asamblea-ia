@@ -76,6 +76,11 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Tres formas de crear una ficha, sin IA:** duplicar una del catálogo, rellenar el formulario o escribir solo un texto libre.
 - **Exportar e importar** cada ficha como un fichero YAML, con el mismo formato que las de serie.
 
+### Ruegos y preguntas
+
+- **Después del debate,** en la pantalla del acta, se pregunta a la secretaria, que conoce todo el debate y el acta («¿cuál fue el mayor desacuerdo?», «¿quién cambió de opinión y por qué?»), a un participante, que responde en su papel y con lo que dijo, o a todos los ponentes a la vez, con las respuestas una al lado de otra.
+- **Una llamada por pregunta,** también al preguntar a todos. No leen los ficheros otra vez: responden con el debate. Cuentan en el gasto de la asamblea, como mucho 20 por asamblea, y nunca cambian el acta.
+
 ### El libro de actas
 
 - **Todas las actas del proyecto,** de la más reciente a la más antigua, con su número, la primera frase del resultado y su estado: sin aprobar, aceptada, rechazada o pendiente.
@@ -216,7 +221,7 @@ Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de
 
 - **Conexiones por API** con Claude y OpenAI, con tope en dinero, y varios espacios (por ejemplo, Personal y Trabajo).
 - **Asistentes:** muchos perfiles que escuchan y votan sin debatir, sin disparar el gasto.
-- **Más formas de participar:** preguntas previas, ruegos y preguntas a un participante, a todos o a la secretaria, y continuar una asamblea.
+- **Más formas de participar:** preguntas previas y continuar una asamblea.
 - **Listas** de comprobaciones que se asignan a fichas.
 - **Más gráficos:** vista por argumento, evolución de posturas, matriz de riesgos y respaldo de las conclusiones.
 
