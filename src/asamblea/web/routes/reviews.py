@@ -45,6 +45,7 @@ class PreviewInput(BaseModel):
     review_type: reviews.ReviewType
     speaker_ids: list[str]
     rounds: int = Field(reviews.DEFAULT_ROUNDS, ge=1, le=reviews.MAX_ROUNDS)
+    deep_reading: bool = True
     # The files that would be sent (ticked and fitting), to estimate tokens and see who reads what.
     files: list[SentFile] = []
     connection_id: int | None = None
@@ -56,7 +57,10 @@ class MissingViewpoint(BaseModel):
 
 
 class Preview(BaseModel):
+    # With a deep reading first: the calls if its proposal is taken to the assembly.
     estimated_calls: int
+    # The calls made before the person decides whether the assembly meets (0: no reading).
+    reading_calls: int = 0
     estimated_tokens: int
     # The cap a review gets if the person sets none (None: no cap, as in the demo).
     default_max_calls: int | None = None
@@ -83,13 +87,14 @@ def preview(db: Db, data: PreviewInput) -> Preview:
         except profiles.ProfileNotFound:
             continue
     labels = {t.slug: t.label for t in tags.list_tags(db)}
-    calls = reviews.estimate_calls(len(found), data.rounds, data.review_type)
+    calls = reviews.estimate_calls(len(found), data.rounds, data.review_type, data.deep_reading)
     kind = kind_of(db, data.connection_id) or "demo"
     sent = data.files
     reading = {p.id: [f for f in sent if reads_file(p.reads, f.path)] for p in found}
     deep = [p.name for p in found if "all" in p.reads]
     return Preview(
         estimated_calls=calls,
+        reading_calls=reviews.READING_CALLS if data.deep_reading else 0,
         estimated_tokens=reviews.estimate_tokens(
             len(found),
             data.rounds,
@@ -200,6 +205,18 @@ def continue_review(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
     view = _person_action(db, jobs, review_id, lambda: reviews.continue_review(db, review_id))
     jobs.start(review_id)
     return view
+
+
+@router.post("/reviews/{review_id}/keep-reading")
+def keep_reading(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
+    """Keep the deep reading as the result, without the assembly: no more calls."""
+    def keep() -> None:
+        try:
+            minutes.keep_reading(db, review_id)
+        except minutes.MinutesStateError as error:
+            raise reviews.ReviewStateError(str(error)) from None
+
+    return _person_action(db, jobs, review_id, keep)
 
 
 @router.post("/reviews/{review_id}/adjourn")

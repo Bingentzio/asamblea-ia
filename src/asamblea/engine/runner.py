@@ -39,6 +39,7 @@ from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.minutes import save_draft
 from asamblea.engine.reviews import needs_proposal_call
 from asamblea.engine.schemas import (
+    DeepReading,
     Evidence,
     FindingStance,
     InitialReport,
@@ -120,15 +121,19 @@ class ReviewRunner:
     def _advance(self, review_id: int) -> None:
         state = self._load(review_id)
 
-        for seat, profile in enumerate(state.speakers, start=1):
-            if not state.statement_of(profile.id, 0):
-                call_id, result = self._call(state, prompts.initial_report(state, profile))
-                answer = parse_answer(result.text, InitialReport)
-                self._save_report(state, profile.id, seat, call_id, answer)
+        if state.deep_reading:
+            if state.reading is None:
+                self._deep_reading(state)
+        else:
+            for seat, profile in enumerate(state.speakers, start=1):
+                if not state.statement_of(profile.id, 0):
+                    call_id, result = self._call(state, prompts.initial_report(state, profile))
+                    answer = parse_answer(result.text, InitialReport)
+                    self._save_report(state, profile.id, seat, call_id, answer)
 
-        state = self._load(review_id)
-        if not state.proposals:
-            self._first_proposals(state)
+            state = self._load(review_id)
+            if not state.proposals:
+                self._first_proposals(state)
 
         for round_number in range(1, state.rounds_planned + 1):
             state = self._load(review_id)
@@ -137,7 +142,8 @@ class ReviewRunner:
             self._close_early(state, round_number)
             state = self._load(review_id)
             if round_number > state.rounds_allowed:
-                if state.pause_between_rounds:
+                # After a deep reading the person always decides whether the assembly meets.
+                if state.pause_between_rounds or (state.deep_reading and round_number == 1):
                     self._set_status(review_id, "awaiting_person")
                     self._emit("awaiting_person", review_id, after_round=round_number - 1)
                     return
@@ -147,6 +153,43 @@ class ReviewRunner:
         state = self._load(review_id)
         self._apply_amendments(moderator.undebated_amendments(state))
         self._write_minutes(review_id)
+
+    def _deep_reading(self, state: ReviewState) -> None:
+        """One call that reads everything: its findings, the proposal for each item and
+        the order of work. When validating, the decision as taken stays as the first text
+        and the reading's proposal comes after it."""
+        _, result = self._call(state, prompts.deep_reading(state))
+        answer = parse_answer(result.text, DeepReading)
+        known = dict(_known_items(state, answer.items))
+        missing = {i.position for i in state.items if i.id not in known}
+        if missing:
+            raise ModelOutputError(f"No proposal for items {sorted(missing)}")
+        reading = {
+            "summary": answer.summary,
+            "verdicts": [
+                {"item": state.position_of(item_id), "verdict": read.verdict}
+                for item_id, read in known.items()
+            ],
+            "plan": [step.model_dump() for step in answer.plan],
+            "assumptions": answer.assumptions,
+        }
+        with transaction(self.conn):
+            version = 1
+            if state.review_type == "validate_decision":
+                self._save_proposals({item.id: item.description for item in state.items}, "decision")
+                version = 2
+            proposed = {item_id: read.proposal for item_id, read in known.items()}
+            self._save_proposals(proposed, "secretary", version)
+            for finding in answer.findings[: prompts.MAX_FINDINGS]:
+                agenda = state.item_at(finding.item)
+                if agenda:
+                    # Nobody on the assembly raised it: it is there to be checked.
+                    self._insert_finding(state.id, agenda.id, finding.text, 0, [])
+            self.conn.execute(
+                "UPDATE review SET reading = ?, updated_at = ? WHERE id = ?",
+                (json.dumps(reading, ensure_ascii=False), utc_now(), state.id),
+            )
+        self._emit("reading_ready", state.id)
 
     def _first_proposals(self, state: ReviewState) -> None:
         """One secretary call: the findings of the reports and the first proposals. When
@@ -414,9 +457,9 @@ class ReviewRunner:
                 if item.amendment:
                     self.conn.execute(
                         "INSERT INTO amendment (stance_id, agenda_item_id, round, old_text,"
-                        " new_text, reason) VALUES (?, ?, ?, ?, ?, ?)",
+                        " new_text, reason, effort) VALUES (?, ?, ?, ?, ?, ?, ?)",
                         (stance_id, item_id, round_number, item.amendment.old_text,
-                         item.amendment.new_text, item.amendment.reason),
+                         item.amendment.new_text, item.amendment.reason, item.amendment.effort),
                     )
                 objected = {n for n in item.objects_to_amendments if n in pending}
                 # Objecting wins over supporting the same amendment.
@@ -439,13 +482,13 @@ class ReviewRunner:
         self._check_citations(state.id)
         self._emit("statement_added", state.id, round=round_number, profile_id=profile_id)
 
-    def _save_proposals(self, texts: dict[int, str], source: str) -> None:
+    def _save_proposals(self, texts: dict[int, str], source: str, version: int = 1) -> None:
         """Runs inside a transaction."""
         for item_id, text in texts.items():
             self.conn.execute(
                 "INSERT INTO proposal_version (agenda_item_id, version, text, source, created_at)"
-                " VALUES (?, 1, ?, ?, ?)",
-                (item_id, text, source, utc_now()),
+                " VALUES (?, ?, ?, ?, ?)",
+                (item_id, version, text, source, utc_now()),
             )
 
     def _save_findings(

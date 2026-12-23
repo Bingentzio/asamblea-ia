@@ -80,6 +80,11 @@ class ConveneRequest(BaseModel):
     pause_between_rounds: bool = True
     # Go to the last round as soon as nothing is left to debate.
     close_early: bool = True
+    # Start with a deep reading (one call) and stop there, so the person decides whether
+    # to take its proposal to the assembly.
+    deep_reading: bool = True
+    # Go on to the assembly without asking: for scripts and tests.
+    assembly_after_reading: bool = False
     max_calls: int | None = None
     # Files the person ticked before launching; None sends every file (as many as fit).
     included_paths: list[str] | None = None
@@ -127,13 +132,20 @@ def needs_proposal_call(review_type: str) -> bool:
     return review_type != "validate_decision"
 
 
-def estimate_calls(speakers: int, rounds: int, review_type: str = "code_review") -> int:
+READING_CALLS = 1
+
+
+def estimate_calls(
+    speakers: int, rounds: int, review_type: str = "code_review", deep_reading: bool = False
+) -> int:
     """Reports + findings and proposal + one statement per speaker and round + minutes.
 
     With 5 speakers and 2 rounds: 5 + 1 + 10 + 1 = 17. It is the most: rounds with nothing
-    left to debate are skipped.
+    left to debate are skipped. With a deep reading first, that single call replaces the
+    reports and the secretary's: 1 + 10 + 1 = 12, and only 1 if the person stops there.
     """
-    return speakers + 1 + speakers * rounds + 1
+    before = READING_CALLS if deep_reading else speakers + 1
+    return before + speakers * rounds + 1
 
 
 # Rough sizes, in tokens, to estimate a review before convening it. Measured on
@@ -236,7 +248,7 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     }
     max_calls = request.max_calls or default_call_cap(
         connection.kind,
-        estimate_calls(len(speakers), request.rounds, request.review_type),
+        estimate_calls(len(speakers), request.rounds, request.review_type, request.deep_reading),
     )
     fragments = _library_fragments(conn, project.id, request, speakers)
     now = utc_now()
@@ -244,7 +256,8 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
         review_id = conn.execute(
             "INSERT INTO review (project_id, question, review_type, connection_id, language,"
             " rounds_planned, pause_between_rounds, close_early, max_calls, code_commits,"
-            " context_left_out, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " context_left_out, created_at, updated_at, deep_reading, rounds_allowed)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 project.id,
                 request.question,
@@ -259,6 +272,9 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
                 json.dumps(context.left_out),
                 now,
                 now,
+                int(request.deep_reading),
+                # After the reading the person decides: no round is allowed until then.
+                0 if request.deep_reading and not request.assembly_after_reading else 1,
             ),
         ).lastrowid
         # The project remembers the connection it last convened with.

@@ -70,6 +70,7 @@ class DemoProvider:
         rng = random.Random(self._seed(request))
         builder = {
             "initial_report": self._initial_report,
+            "deep_reading": self._deep_reading,
             "proposal": self._proposal,
             "findings": self._proposal,
             "statement": self._statement,
@@ -155,6 +156,29 @@ class DemoProvider:
                 }
             )
         return {"items": items}
+
+    def _deep_reading(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
+        """The reading before the assembly: a few findings, a proposal per item and an
+        order of work."""
+        read = self.samples["reading"]
+        risks = rng.sample(self.samples["risks"], k=min(4, len(self.samples["risks"])))
+        return {
+            "summary": rng.choice(read["summary"]),
+            "items": [
+                {
+                    "item": item.position,
+                    "verdict": rng.choice(read["verdict"]),
+                    "proposal": rng.choice(self.samples["proposal"]).format(title=item.title),
+                }
+                for item in review.items
+            ],
+            "findings": [
+                {"item": review.items[i % len(review.items)].position, "text": risk}
+                for i, risk in enumerate(risks)
+            ],
+            "plan": read["plan"],
+            "assumptions": rng.sample(read["assumptions"], k=1),
+        }
 
     def _proposal(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
         """The secretary after the reports: each risk the reports named, once, with who

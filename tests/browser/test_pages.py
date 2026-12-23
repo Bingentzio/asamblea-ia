@@ -23,6 +23,7 @@ def convene_by_api(page, server, **overrides):
         "connection_id": 1,
         "rounds": 1,
         "pause_between_rounds": False,
+        "deep_reading": False,
         **overrides,
     }
     response = page.request.post(f"{server.url}/api/reviews", data=body, headers=WRITE)
@@ -45,7 +46,10 @@ def test_first_screen_is_the_sample_project(app_page):
     expect(app_page.get_by_role("heading", name="¿Qué llevas a la asamblea?")).to_be_visible()
     expect(app_page.get_by_text("notifications.py", exact=True)).to_be_visible()
     expect(app_page.get_by_text("Solo se leen. Tus ficheros no se tocan.")).to_be_visible()
-    expect(app_page.get_by_text(re.compile(r"Unas 17 llamadas \(unos \d+ mil tokens\)"))).to_be_visible()
+    # A deep reading comes first: one call, and the rest only if it goes to the assembly.
+    estimate = "1 llamada para la lectura; unas 12 en total si después va a la asamblea"
+    expect(app_page.get_by_text(estimate)).to_be_visible()
+    expect(app_page.get_by_text("Primero se hace una lectura a fondo, que es una llamada.")).to_be_visible()
 
 
 def test_a_participant_shows_their_card(app_page):
@@ -89,6 +93,12 @@ def test_a_whole_review_from_the_page(app_page):
     page = app_page
     convene_from_the_form(page)
 
+    # First the deep reading, one call; then the person decides whether the assembly meets.
+    expect(page.get_by_role("heading", name="La lectura a fondo está hecha. Tú decides.")).to_be_visible()
+    expect(page.locator(".card.reading")).to_contain_text("Orden de trabajo")
+    expect(page.locator(".finding .badge.alone").first).to_have_text("Nadie lo ha comprobado")
+    page.get_by_role("button", name=re.compile("Llevar a la asamblea")).click()
+
     # The form pauses between rounds by default: the person gets the floor.
     expect(page.get_by_text("Ronda 1 terminada. Tienes la palabra.")).to_be_visible()
     # A pending amendment shows in place: the old text struck through, the new one beside it.
@@ -98,8 +108,8 @@ def test_a_whole_review_from_the_page(app_page):
     # The assembly waits for the person: their seat lights up and they are at the lectern.
     expect(page.locator(".seat.you.turn")).to_be_visible()
     expect(page.locator(".lectern.your-turn")).to_contain_text("Tienes la palabra")
-    # Statements are folded by round: the initial reports and round 1 so far.
-    expect(page.locator("details.round")).to_have_count(2)
+    # Statements are folded by round: round 1 so far, and no initial reports.
+    expect(page.locator("details.round")).to_have_count(1)
     page.get_by_label("Añade un dato o corrige algo antes de seguir").fill("Somos 300 socios.")
     page.get_by_role("button", name="Pedir la palabra").click()
     expect(page.get_by_text("Somos 300 socios.")).to_be_visible()
@@ -127,6 +137,27 @@ def test_a_whole_review_from_the_page(app_page):
     expect(page.locator(".stamp.approved")).to_have_text("Aprobada")
     page.get_by_text("El acta completa").click()
     expect(page.get_by_text("Me convence").first).to_be_visible()
+
+
+def test_the_reading_can_be_kept_without_the_assembly(app_page):
+    page = app_page
+    convene_from_the_form(page)
+    page.get_by_role("button", name="Quedarme con la lectura").click()
+    page.get_by_role("link", name="Ver el acta").click()
+    expect(page.locator(".section-reading .notice")).to_contain_text("No se llevó a la asamblea")
+    # Nobody voted: there is no ballot of speakers, and nothing the debate added.
+    expect(page.get_by_role("heading", name="Votación", exact=True)).to_have_count(0)
+    expect(page.get_by_role("heading", name="Qué aportó el debate")).to_have_count(0)
+
+
+def test_the_form_can_still_convene_with_initial_reports(app_page):
+    page = app_page
+    page.locator(".options summary").click()
+    page.get_by_label("Empezar con una lectura a fondo").uncheck()
+    expect(page.get_by_text(re.compile(r"Unas 17 llamadas \(unos \d+ mil tokens\)"))).to_be_visible()
+    convene_from_the_form(page)
+    expect(page.get_by_text("Ronda 1 terminada. Tienes la palabra.")).to_be_visible()
+    expect(page.locator("details.round")).to_have_count(2)
 
 
 def test_model_and_person_text_is_never_html(app_page, server):
@@ -263,7 +294,7 @@ def test_connections_from_the_menu_to_the_convene_form(app_page, fake_claude):
     page.get_by_role("link", name="Asambleas", exact=True).click()
     page.locator(".connection-picker select").select_option(label="Claude personal (Claude Code)")
     expect(page.get_by_text("Cuenta: ane@example.org · Personal")).to_be_visible()
-    expect(page.locator(".options summary")).to_contain_text("tope de 20 llamadas")
+    expect(page.locator(".options summary")).to_contain_text("tope de 15 llamadas")
 
     page.get_by_role("link", name="Conexiones").click()
     page.once("dialog", lambda dialog: dialog.accept())

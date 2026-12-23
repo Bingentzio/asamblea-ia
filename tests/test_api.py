@@ -36,6 +36,7 @@ def convene(client, project, **overrides):
         "connection_id": project["default_connection_id"],
         "rounds": 1,
         "pause_between_rounds": False,
+        "deep_reading": False,
         "close_early": False,
         **overrides,
     }
@@ -104,12 +105,46 @@ def test_project_files_are_listed_and_only_the_ticked_ones_are_sent(client, samp
 def test_preview_estimates_calls_and_missing_viewpoints(client):
     body = client.post(
         "/api/reviews/preview",
-        json={"review_type": "code_review", "speaker_ids": ["senior-developer", "qa"], "rounds": 2},
+        json={"review_type": "code_review", "speaker_ids": ["senior-developer", "qa"], "rounds": 2,
+              "deep_reading": False},
         headers=WRITE,
     ).json()
     assert body["estimated_calls"] == 2 + 1 + 4 + 1
     labels = [m["label"] for m in body["missing_viewpoints"]]
     assert labels and all(isinstance(label, str) for label in labels)
+
+
+def test_preview_with_a_deep_reading_counts_one_call_instead_of_the_reports(client):
+    body = client.post(
+        "/api/reviews/preview",
+        json={"review_type": "code_review", "speaker_ids": ["senior-developer", "qa"], "rounds": 2},
+        headers=WRITE,
+    ).json()
+    assert (body["reading_calls"], body["estimated_calls"]) == (1, 1 + 4 + 1)
+
+
+def test_keeping_the_reading_goes_to_the_minutes(client, sample):
+    _, project = sample
+    review_id = convene(client, project, deep_reading=True).json()["id"]
+    view = run_to_stop(client, review_id)
+    assert (view["status"], view["phase"], view["calls_made"]) == ("awaiting_person", "read", 1)
+    assert view["reading"]["summary"]
+    url = f"/api/reviews/{review_id}"
+    kept = client.post(f"{url}/keep-reading", headers=WRITE).json()
+    assert (kept["status"], kept["calls_made"]) == ("minutes_draft", 1)
+    # Once kept, it cannot be taken to the assembly.
+    assert client.post(f"{url}/continue", headers=WRITE).status_code == 409
+
+
+def test_taking_the_reading_to_the_assembly_runs_the_rounds(client, sample):
+    _, project = sample
+    review_id = convene(client, project, deep_reading=True).json()["id"]
+    run_to_stop(client, review_id)
+    client.post(f"/api/reviews/{review_id}/continue", headers=WRITE)
+    view = run_to_stop(client, review_id)
+    assert view["status"] == "minutes_draft", view["stop_reason"]
+    assert view["calls_made"] == 1 + 3 + 1  # The reading, one round and the minutes.
+    assert all(s["round"] > 0 for s in view["statements"])  # Nobody wrote a report.
 
 
 CODE_AND_DOCS = [

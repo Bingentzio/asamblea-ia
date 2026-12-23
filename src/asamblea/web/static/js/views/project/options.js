@@ -33,6 +33,14 @@ export function options({ state, form, redraw, changed }) {
       form.pause_between_rounds = event.target.checked;
     },
   });
+  const deepReading = h("input", {
+    type: "checkbox",
+    checked: form.deep_reading,
+    onChange: (event) => {
+      form.deep_reading = event.target.checked;
+      changed();
+    },
+  });
   const closeEarly = h("input", {
     type: "checkbox",
     checked: form.close_early,
@@ -95,6 +103,7 @@ export function options({ state, form, redraw, changed }) {
       "div",
       { class: "options-body" },
       h("label", { class: "field inline" }, h("span", {}, t("ui.project.rounds")), rounds),
+      h("label", { class: "check" }, deepReading, t("ui.project.deep_reading")),
       h("label", { class: "check" }, pause, t("ui.project.pause")),
       h("label", { class: "check" }, closeEarly, t("ui.project.close_early")),
       h(

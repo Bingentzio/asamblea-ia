@@ -488,14 +488,16 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(
 
 /* Your turn: your seat lights up and you are called to the lectern. */
 .seat.you.turn .avatar { box-shadow: 0 0 0 5px var(--yellow), 0 0 0 8px var(--face-line); }
-.seat.you.turn .seat-name { font-weight: 800; }
+.seat.you.turn .seat-name { font-weight: 800; margin-top: 10px; } /* Clear of the ring around the avatar. */
 
 /* The lectern, in the middle, with a wooden stand beside it. */
 .lectern { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); width: min(460px, 58%);
   background: var(--surface); border: var(--border); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); }
 .lectern-speaker { display: flex; gap: 14px; align-items: flex-start; }
 .lectern-speaker p { margin: 4px 0 8px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-.lectern.your-turn { border-color: var(--line); background: var(--surface); box-shadow: 6px 6px 0 var(--yellow); }
+/* Narrower and lower than a speaker's card: it has little text, and must not cover the seats beside it. */
+.lectern.your-turn { border-color: var(--line); background: var(--surface); box-shadow: 6px 6px 0 var(--yellow);
+  width: min(380px, 44%); top: 55%; }
 /* The result, lower than a statement, so it does not cover the votes under the top seats. */
 .lectern.results { width: min(620px, 70%); top: 60%; padding: 12px 16px; }
 .results ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
@@ -1006,6 +1008,9 @@ a.book-task-text:hover { text-decoration: underline; }
 
 /* The findings: what the reports and the debate claim, each once. */
 .findings { margin: 18px 0; }
+/* The deep reading: a card of its own between the person's panel and the proposal. */
+.card.reading { margin-bottom: 20px; }
+.card.reading ul, .card.reading ol { margin: 6px 0 14px; }
 .findings > details > summary { cursor: pointer; padding: 12px 16px; background: var(--surface);
   border: 2px solid var(--ink); border-radius: 12px; }
 .finding-list { margin: 12px 0 0; padding-left: 28px; display: grid; gap: 10px; }

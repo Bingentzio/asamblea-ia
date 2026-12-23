@@ -19,7 +19,7 @@ from typing import Literal
 from asamblea.engine import moderator
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.errors import NotFound
-from asamblea.engine.schemas import MinutesDraft
+from asamblea.engine.schemas import MinutesDraft, MinutesItem, TaskInput
 from asamblea.engine.spending import Spending, review_spending
 from asamblea.engine.state import ReviewState, load_review
 from asamblea.texts import text
@@ -42,7 +42,8 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
         objections = moderator.unanswered_objections(state, item.id)
         secretary = by_item.get(item.id)
         outcome = outcomes.get(item.id, moderator.item_outcome(state, item.id))
-        validating = state.review_type == "validate_decision"
+        # A verdict comes from the vote: a reading nobody debated has none.
+        validating = state.review_type == "validate_decision" and bool(state.statements)
         items.append(
             {
                 "id": item.id,
@@ -84,6 +85,9 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
         "citation_status": dict(Counter(e.check_status for e in evidence if e.check_status)),
         "findings": moderator.findings_summary(state),
         "contribution": moderator.debate_contribution(state),
+        # The deep reading the review started with, and whether nobody debated it.
+        "reading": state.reading,
+        "read_only": bool(state.reading) and not state.statements,
         "speakers": {p.id: p.label for p in state.speakers},
         "files_sent": len(state.files),
         "files_on_request": len(state.files_on_request),
@@ -137,6 +141,44 @@ def save_draft(
         )
 
 
+def draft_from_reading(state: ReviewState) -> MinutesDraft:
+    """The minutes of a deep reading that did not go to the assembly: what the reading
+    said, as it said it. No AI: nothing is rewritten."""
+    read = state.reading or {}
+    verdicts = {v["item"]: v.get("verdict", "") for v in read.get("verdicts", [])}
+    return MinutesDraft(
+        summary=read.get("summary", ""),
+        confidence="medium",
+        confidence_reason=text("minutes.read_only_confidence"),
+        items=[
+            MinutesItem(item=item.position, agreement=verdicts.get(item.position, ""))
+            for item in state.items
+        ],
+        tasks=[
+            TaskInput(
+                description=step["step"] + (f" ({step['effort']})" if step.get("effort") else "")
+            )
+            for step in read.get("plan", [])
+        ],
+        assumptions_to_check=list(read.get("assumptions", [])),
+    )
+
+
+def keep_reading(conn: sqlite3.Connection, review_id: int) -> None:
+    """The person keeps the deep reading and does not take it to the assembly: its minutes
+    are written from the reading alone, without another call."""
+    with transaction(conn):
+        state = load_review(conn, review_id)
+        if not (state.status == "awaiting_person" and state.reading and not state.statements):
+            raise MinutesStateError("There is no deep reading waiting for the person")
+        outcomes = {item.id: moderator.item_outcome(state, item.id) for item in state.items}
+        save_draft(conn, state, draft_from_reading(state), outcomes)
+        conn.execute(
+            "UPDATE review SET status = 'minutes_draft', updated_at = ? WHERE id = ?",
+            (utc_now(), review_id),
+        )
+
+
 # --- Markdown -------------------------------------------------------------------------------
 
 
@@ -156,7 +198,8 @@ def _thousands(tokens: int) -> str:
 def spending_line(spending: Spending) -> str:
     """Calls and time first: with a subscription that is what is spent. Then the cost, if
     it is paid per use, and the tokens, with those reread from the cache apart."""
-    line = text("minutes.spending", calls=spending.calls, minutes=spending.minutes)
+    key = "minutes.spending_one" if spending.calls == 1 else "minutes.spending"
+    line = text(key, calls=spending.calls, minutes=spending.minutes)
     if spending.cost is not None:
         line += " · " + text("minutes.spending_cost", cost=_decimal(spending.cost, 2))
     line += " · " + text(
@@ -176,8 +219,10 @@ def owner_name(owner: str, names: dict[str, str]) -> str:
     return names.get(owner, owner)
 
 
-def _final_proposal(item: dict) -> str:
-    key = "minutes.final_proposal" if item["incorporated"] else "minutes.final_proposal_unchanged"
+def _final_proposal(item: dict, read_only: bool = False) -> str:
+    # Without a debate there were no amendments to prosper or not.
+    amended = item["incorporated"] or read_only
+    key = "minutes.final_proposal" if amended else "minutes.final_proposal_unchanged"
     return text(key, text=item["final_proposal"])
 
 
@@ -188,6 +233,7 @@ def render_markdown(
     minutes have a number."""
     out = _heading(state, payload, decision, number)
     out += _result(payload)
+    out += _reading(payload)
     if state.review_type == "assess_idea" and payload["secretary"].get("idea"):
         out += _idea(payload["secretary"]["idea"])
     if state.review_type == "explore_options" and payload["secretary"].get("options"):
@@ -260,7 +306,9 @@ def _result(payload: dict) -> list[str]:
     out = ["", f"## {text('minutes.result')}", "", secretary["summary"], ""]
     for item in payload["items"]:
         line = f"- **{_item_heading(item)}**: "
-        if item.get("verdict"):
+        if payload.get("read_only"):
+            line += item["agreement"] or text("minutes.read_only_outcome")
+        elif item.get("verdict"):
             line += f"{text('verdicts.' + item['verdict'])} ({outcome_label(item)})"
         else:
             line += outcome_label(item)
@@ -275,6 +323,28 @@ def _result(payload: dict) -> list[str]:
             reason=secretary["confidence_reason"],
         ),
     ]
+    return out
+
+
+def _reading(payload: dict) -> list[str]:
+    """The deep reading the review started with: its order of work, and whether the
+    assembly put it to the test."""
+    read = payload.get("reading")
+    if not read:
+        return []
+    note = "reading_alone" if payload.get("read_only") else "reading_debated"
+    out = ["", f"## {text('minutes.reading')}", "", text(f"minutes.{note}")]
+    if not payload.get("read_only"):
+        out += ["", read.get("summary", "")]
+        out += [
+            f"- **{text('minutes.item_short', position=v['item'])}**: {v['verdict']}"
+            for v in read.get("verdicts", []) if v.get("verdict")
+        ]
+    if read.get("plan"):
+        out += ["", f"**{text('minutes.reading_plan')}**", ""]
+        for number, step in enumerate(read["plan"], start=1):
+            effort = f" ({step['effort']})" if step.get("effort") else ""
+            out.append(f"{number}. {step['step']}{effort}")
     return out
 
 
@@ -340,7 +410,7 @@ def _agreements(payload: dict) -> list[str]:
             "",
             text("minutes.outcome", outcome=outcome_label(item)),
             "",
-            _final_proposal(item),
+            _final_proposal(item, bool(payload.get("read_only"))),
         ]
         if item["agreement"]:
             out += ["", item["agreement"]]
@@ -369,15 +439,12 @@ def _ballot(state: ReviewState, payload: dict) -> list[str]:
     out = ["", f"## {text('minutes.ballot')}", "", text("minutes.ballot_note")]
     for item in payload["items"]:
         counts = item["speaker_votes"]
-        out += [
-            "",
-            f"**{_item_heading(item)}**",
-            "",
-            "- " + text(
+        out += ["", f"**{_item_heading(item)}**", ""]
+        if not payload.get("read_only"):  # With the reading alone, no speaker voted.
+            out.append("- " + text(
                 "minutes.speaker_votes",
                 for_=counts["for"], against=counts["against"], abstain=counts["abstain"],
-            ),
-        ]
+            ))
         for vote in item["votes"]:
             line = (
                 f"  - {names.get(vote['voter_id'], vote['voter_id'])}: "
@@ -432,6 +499,8 @@ def finding_line(finding: dict, names: dict[str, str]) -> str:
     )
     if finding["raised_by"]:
         line += " " + text("minutes.finding_raised_by", names=_who(finding["raised_by"], names))
+    elif finding["round"] == 0:
+        line += " " + text("minutes.finding_from_reading")  # Nobody on the assembly raised it.
     for key in ("confirmed_by", "qualified_by", "rebutted_by"):
         if finding[key]:
             line += " " + text(f"minutes.finding_{key}", names=_who(finding[key], names))
@@ -445,9 +514,11 @@ def _findings(payload: dict) -> list[str]:
     if not findings:
         return []
     names = payload["speakers"]
-    alone = [f for f in findings if f["seen_by_one"] and not f["rebutted_by"]]
-    out = ["", f"## {text('minutes.seen_by_one')}", "", text("minutes.seen_by_one_note"), ""]
-    out += _bullets([finding_line(f, names) for f in alone])
+    out = []
+    if not payload.get("read_only"):  # With the reading alone, nobody checked any of them.
+        alone = [f for f in findings if f["seen_by_one"] and not f["rebutted_by"]]
+        out += ["", f"## {text('minutes.seen_by_one')}", "", text("minutes.seen_by_one_note"), ""]
+        out += _bullets([finding_line(f, names) for f in alone])
     out += ["", f"## {text('minutes.findings')}", ""]
     return out + _bullets([finding_line(f, names) for f in findings])
 
@@ -455,13 +526,15 @@ def _findings(payload: dict) -> list[str]:
 def _contribution(payload: dict) -> list[str]:
     """What the rounds added to the initial reports. Older minutes do not have it."""
     added = payload.get("contribution")
-    if added is None:
-        return []
+    if added is None or payload.get("read_only"):
+        return []  # With the reading alone there was no debate.
     names = payload["speakers"]
+    # After a deep reading there are no reports: the rounds are compared with the reading.
+    after = "_reading" if payload.get("reading") else ""
     lines = []
     if added.get("findings_in_rounds"):
         numbers = ", ".join(str(n) for n in added["findings_in_rounds"])
-        lines.append(text("minutes.contribution_new_findings", numbers=numbers))
+        lines.append(text("minutes.contribution_new_findings" + after, numbers=numbers))
     # Minutes written before the numbers were kept only have how many.
     for kind in ("confirmed", "rebutted"):
         if added.get(f"{kind}_numbers"):
@@ -489,7 +562,7 @@ def _contribution(payload: dict) -> list[str]:
         lines = [text("minutes.contribution_nothing")]
     if added.get("closed_early"):
         lines.append(text("minutes.closed_early_" + added["closed_early"]))
-    return ["", f"## {text('minutes.contribution')}", "", text("minutes.contribution_note"), "",
+    return ["", f"## {text('minutes.contribution')}", "", text("minutes.contribution_note" + after), "",
             *[f"- {line}" for line in lines]]
 
 
@@ -535,13 +608,16 @@ def amendment_line(amendment: dict, names: dict[str, str]) -> str:
         return ", ".join(names.get(i, i) for i in ids)
 
     line = text(
-        "minutes.alternative",
+        # Without a text to change, the amendment adds its text at the end.
+        "minutes.alternative" if amendment["old_text"] else "minutes.addition",
         number=amendment["number"],
         name=names.get(amendment["proposer_id"], amendment["proposer_id"]),
         old=amendment["old_text"],
         new=amendment["new_text"],
         why=text("amendment_resolution." + _resolution(amendment)),
     )
+    if amendment.get("effort"):
+        line += " " + text("minutes.amendment_effort", effort=amendment["effort"])
     if amendment.get("supported_by"):
         line += " " + text("minutes.supported_by", names=who(amendment["supported_by"]))
     if amendment.get("objected_by"):
