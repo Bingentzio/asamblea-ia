@@ -239,3 +239,21 @@ def test_tools_and_files_follow_what_the_profile_reads(fake_claude, db, convene)
     assert structure[structure.index("--tools") + 1] == ""
     assert "--allowedTools" not in structure
     assert question[question.index("--tools") + 1] == "WebSearch,WebFetch"
+
+
+def test_the_secretary_writes_with_a_mid_range_model_unless_the_connection_names_one(
+    db, convene, project, scripted
+):
+    from asamblea.engine.connections import create_claude_code_connection
+
+    usual = create_claude_code_connection(db, project.workspace_id, "Claude")
+    provider = scripted()
+    ReviewRunner(db, provider).run(convene(connection_id=usual.id, rounds=1))
+    assert {r.model for r in provider.requests if r.speaker_id is None} == {"sonnet"}
+    # Speakers keep the model of their profile.
+    assert {r.model for r in provider.requests if r.speaker_id == "senior-developer"} == {"opus"}
+
+    named = create_claude_code_connection(db, project.workspace_id, "Claude Opus", model="opus")
+    provider = scripted()
+    ReviewRunner(db, provider).run(convene(connection_id=named.id, rounds=1))
+    assert {r.model for r in provider.requests if r.speaker_id is None} == {""}

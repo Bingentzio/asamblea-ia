@@ -37,6 +37,11 @@ ConnectionKind = Literal["demo", "claude_api", "openai_api", "claude_code"]
 FILE_READING_KINDS = frozenset({"claude_code"})
 
 
+# What the secretary writes with on a Claude Code connection that names no model: listing
+# findings and writing minutes is ordering work, and the largest prompt of a review.
+SECRETARY_MODEL = "sonnet"
+
+
 def reads_files(kind: str) -> bool:
     return kind in FILE_READING_KINDS
 
