@@ -208,6 +208,8 @@ class ReadingItem(_Answer):
 class ReadingFinding(_Answer):
     item: int
     text: str = Field(min_length=1)
+    # Where it was seen: checked without AI, like any other citation.
+    evidence: list[Evidence] = []
 
 
 class PlanStep(_Answer):

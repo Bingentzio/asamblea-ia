@@ -20,6 +20,7 @@ export function minutesSummary(view, minutes) {
   const { secretary, items, reading, read_only: readOnly } = minutes.payload;
   return [
     resultCard(view, minutes.payload),
+    attentionBlock(minutes.attention),
     readingBlock(reading, readOnly),
     secretary.idea ? ideaBlock(secretary.idea) : null,
     secretary.options?.length ? optionsBlock(secretary.options, secretary.recommended) : null,
@@ -27,11 +28,14 @@ export function minutesSummary(view, minutes) {
     tasks(view, secretary.tasks),
     readOnly ? null : ballot(view, items), // With the reading alone, no speaker voted.
     disagreements(view, minutes.payload),
+    effortBlock(view, minutes.payload.effort),
     findings(view, minutes.payload.findings, readOnly),
     assumptions(secretary.assumptions_to_check),
     alternatives(view, items),
     readOnly ? null : contribution(view, minutes.payload.contribution, Boolean(reading)),
+    speakersBlock(view, minutes.payload.speakers_contribution),
     backing(minutes.payload.evidence_basis),
+    uncited(minutes.payload.uncited_files),
   ];
 }
 
@@ -139,6 +143,8 @@ function findingLine(view, finding) {
   for (const key of ["confirmed_by", "qualified_by", "rebutted_by"]) {
     if (finding[key].length) parts.push(t(`minutes.finding_${key}`, { names: who(finding[key]) }));
   }
+  if (finding.citations?.not_found) parts.push(t("minutes.finding_citation_not_found"));
+  else if (finding.citations?.verified || finding.citations?.found_elsewhere) parts.push(t("minutes.finding_citation_found"));
   return parts.join(" ");
 }
 
@@ -146,23 +152,133 @@ function findingLine(view, finding) {
 function findings(view, all, readOnly) {
   if (!all?.length) return null;
   // With the reading alone nobody checked any of them: just the list.
-  if (readOnly) return section("findings", t("minutes.findings"), list(all.map((f) => findingLine(view, f))));
+  if (readOnly) {
+    return section(
+      "findings",
+      t("minutes.findings"),
+      findingsFlow(all, true),
+      h("details", {}, h("summary", {}, t("ui.minutes.all_findings", { n: all.length })), list(all.map((f) => findingLine(view, f)))),
+    );
+  }
   const alone = all.filter((f) => f.seen_by_one && !f.rebutted_by.length);
   return section(
     "findings",
-    t("minutes.seen_by_one"),
+    t("minutes.findings"),
+    findingsFlow(all, false),
+    h("h3", {}, t("minutes.seen_by_one")),
     h("p", { class: "small muted" }, t("minutes.seen_by_one_note")),
     alone.length ? list(alone.map((f) => findingLine(view, f))) : h("p", {}, t("minutes.none")),
     h(
       "details",
       {},
-      h("summary", {}, tn("ui.room.findings_count", all.length, { n: all.length })),
+      h("summary", {}, t("ui.minutes.all_findings", { n: all.length })),
       list(all.map((f) => findingLine(view, f))),
     ),
   );
 }
 
 /** What the rounds added to the initial reports, counted without AI. Older minutes lack it. */
+const FATES = ["confirmed", "qualified", "rebutted", "alone"];
+const CITED = ["cited", "not_cited", "no_citation"];
+
+/** What became of one finding: the strongest thing anyone else said about it. */
+function fateOf(finding) {
+  if (finding.rebutted_by.length) return "rebutted";
+  if (finding.qualified_by.length) return "qualified";
+  if (finding.confirmed_by.length) return "confirmed";
+  return "alone";
+}
+
+/** With the reading alone nobody judged anything: what the app can say is whether the citation exists. */
+function citedOf(finding) {
+  if (finding.citations?.not_found) return "not_cited";
+  if (finding.citations?.verified || finding.citations?.found_elsewhere) return "cited";
+  return "no_citation";
+}
+
+function originOf(finding) {
+  if (finding.round > 0) return "rounds";
+  return finding.raised_by.length ? "reports" : "reading";
+}
+
+/**
+ * Where the findings came from and what became of them, as one bar per origin:
+ * the picture of how much of what was said somebody else put to the test.
+ */
+function findingsFlow(all, readOnly) {
+  const kinds = readOnly ? CITED : FATES;
+  const kindOf = readOnly ? citedOf : fateOf;
+  const rows = ["reading", "reports", "rounds"]
+    .map((origin) => ({ origin, found: all.filter((f) => originOf(f) === origin) }))
+    .filter((row) => row.found.length);
+  const widest = Math.max(...rows.map((row) => row.found.length));
+  const numbers = (found) => found.map((f) => f.number).join(", ");
+  return h(
+    "div",
+    { class: "flow" },
+    rows.map((row) =>
+      h(
+        "div",
+        { class: "flow-row" },
+        h("span", { class: "flow-origin" }, h("strong", {}, String(row.found.length)), " ", t(`ui.minutes.flow_origin_${row.origin}`)),
+        h("span", { class: "flow-arrow", "aria-hidden": "true" }, "→"),
+        h(
+          "span",
+          { class: "flow-bar", style: `width:${(100 * row.found.length) / widest}%` },
+          kinds.map((kind) => {
+            const found = row.found.filter((f) => kindOf(f) === kind);
+            if (!found.length) return null;
+            const label = `${t(`ui.minutes.flow_${kind}`)}: ${found.length} (${t("ui.minutes.flow_numbers", { numbers: numbers(found) })})`;
+            return h("span", { class: `flow-part flow-${kind}`, style: `flex:${found.length}`, title: label, "aria-label": label, role: "img" }, String(found.length));
+          }),
+        ),
+      ),
+    ),
+    h(
+      "ul",
+      { class: "flow-legend" },
+      kinds.map((kind) => {
+        const count = all.filter((f) => kindOf(f) === kind).length;
+        return count ? h("li", {}, h("span", { class: `swatch flow-${kind}`, "aria-hidden": "true" }), `${t(`ui.minutes.flow_${kind}`)}: ${count}`) : null;
+      }),
+    ),
+  );
+}
+
+function hoursText(value) {
+  return `${Number(value).toLocaleString(document.documentElement.lang || "es")} h`;
+}
+
+/** The plan and the amendments on one bar, against the hours the person has. */
+function hoursBar(work) {
+  const scale = Math.max(work.total_hours, work.available ?? 0);
+  if (!scale) return null;
+  const share = (hours) => `${(100 * hours) / scale}%`;
+  const parts = [
+    ["plan", work.plan_hours],
+    ["amendments", work.amendment_hours],
+  ].filter(([, hours]) => hours);
+  return h(
+    "div",
+    { class: work.over_by ? "hours over" : "hours" },
+    h(
+      "div",
+      { class: "hours-track" },
+      parts.map(([kind, hours]) =>
+        h("span", { class: `hours-part hours-${kind}`, style: `width:${share(hours)}`, title: `${t(`ui.minutes.hours_${kind}`)}: ${hoursText(hours)}` }),
+      ),
+      work.available ? h("span", { class: "hours-limit", style: `left:${share(work.available)}`, "aria-hidden": "true" }) : null,
+    ),
+    h(
+      "ul",
+      { class: "flow-legend" },
+      parts.map(([kind, hours]) => h("li", {}, h("span", { class: `swatch hours-${kind}`, "aria-hidden": "true" }), `${t(`ui.minutes.hours_${kind}`)}: ${hoursText(hours)}`)),
+      work.available ? h("li", {}, h("span", { class: "swatch hours-limit-swatch", "aria-hidden": "true" }), t("ui.minutes.hours_available", { hours: hoursText(work.available) })) : null,
+      work.over_by ? h("li", { class: "hours-over-by" }, t("ui.minutes.hours_over", { hours: hoursText(work.over_by) })) : null,
+    ),
+  );
+}
+
 function contribution(view, added, afterReading) {
   if (!added) return null;
   // After a deep reading there are no reports: the rounds are compared with the reading.
@@ -390,6 +506,85 @@ function disagreements(view, payload) {
   ];
   if (!lines.length) return null;
   return section("disagreements", t("minutes.disagreements"), list(lines));
+}
+
+/** The hours of the plan and the amendments, added up without AI. */
+function effortBlock(view, work) {
+  if (!work || !view.effort_lines?.length) return null;
+  return section(
+    "effort",
+    t("minutes.effort"),
+    hoursBar(work),
+    h("details", {}, h("summary", {}, t("ui.minutes.hours_detail")), h("p", { class: "small muted" }, t("minutes.effort_note")),
+      h("ul", { class: work.over_by ? "effort over" : "effort" }, view.effort_lines.map((line) => h("li", {}, line)))),
+  );
+}
+
+/** What one speaker brought of their own, as the Markdown minutes say it. */
+function speakerLine(entry) {
+  if (entry.nothing_own) return t("minutes.speaker_nothing_own");
+  const parts = [];
+  if (entry.findings_raised.length) parts.push(t("minutes.speaker_findings", { numbers: entry.findings_raised.join(", ") }));
+  if (entry.amendments.length) {
+    parts.push(t("minutes.speaker_amendments", {
+      numbers: entry.amendments.join(", "),
+      incorporated: entry.amendments_incorporated.length,
+    }));
+  }
+  if (entry.only_checker_of.length) parts.push(t("minutes.speaker_only_checker", { numbers: entry.only_checker_of.join(", ") }));
+  if (entry.own_places) parts.push(t("minutes.speaker_own_places", { count: entry.own_places }));
+  if (entry.dissents) parts.push(t("minutes.speaker_dissents", { count: entry.dissents }));
+  return `${parts.join("; ")}.`;
+}
+
+/** What each speaker brought, and who looked at the same things. Counted without AI. */
+/** Only what the person should look at; the engine writes the sentences, as in the Markdown. */
+function attentionBlock(lines) {
+  if (!lines?.length) return null;
+  return section(
+    "attention",
+    t("minutes.attention"),
+    h("p", { class: "small muted" }, t("minutes.attention_note")),
+    h("div", { class: "notice warning" }, list(lines)),
+  );
+}
+
+/** Shown only when it says something: someone brought nothing of their own, or two overlapped. */
+function speakersBlock(view, brought) {
+  if (!brought?.spoke) return null;
+  if (!brought.overlaps.length && !brought.speakers.some((entry) => entry.nothing_own)) return null;
+  const name = (id) => speakerOf(view, id).name;
+  return section(
+    "speakers",
+    t("minutes.speakers"),
+    h("p", { class: "small muted" }, t("minutes.speakers_note")),
+    h(
+      "ul",
+      {},
+      brought.speakers.map((entry) =>
+        h("li", { class: entry.nothing_own ? "nothing-own" : null }, h("strong", {}, name(entry.profile_id)), ": ", speakerLine(entry)),
+      ),
+    ),
+  );
+}
+
+const MAX_UNCITED_LISTED = 25;
+
+/** Files sent that nothing cites: where the review leaves no trace. */
+function uncited(files) {
+  if (!files?.length) return null;
+  const rest = files.length - MAX_UNCITED_LISTED;
+  return section(
+    "uncited",
+    t("minutes.uncited"),
+    h("p", { class: "small muted" }, t("minutes.uncited_note")),
+    h(
+      "ul",
+      { class: "small" },
+      files.slice(0, MAX_UNCITED_LISTED).map((path) => h("li", {}, h("code", {}, path))),
+      rest > 0 ? h("li", {}, t("minutes.uncited_more", { count: rest })) : null,
+    ),
+  );
 }
 
 function assumptions(lines) {

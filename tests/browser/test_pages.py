@@ -785,6 +785,11 @@ def test_the_room_lists_the_findings_and_the_minutes_what_only_one_saw(app_page,
     expect(findings.locator(".finding").first).to_be_in_viewport()
     app_page.goto(f"{server.url}/#/revision/{review_id}/acta")
     expect(app_page.get_by_role("heading", name="Lo que solo vio uno")).to_be_visible()
+    # What became of the findings is drawn: one bar per origin, each part with its count.
+    flow = app_page.locator(".section-findings .flow")
+    expect(flow.locator(".flow-origin")).to_contain_text("de los informes previos")
+    expect(flow.locator(".flow-part").first).to_have_attribute("title", re.compile(r"hallazgos \d"))
+    expect(flow.locator(".flow-legend")).to_contain_text("Comprobados por otro")
     expect(app_page.get_by_role("heading", name="Qué aportó el debate")).to_be_visible()
 
 

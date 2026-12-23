@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from asamblea.engine import moderator
+from asamblea.engine import effort, minutes, moderator
 from asamblea.engine.connections import kind_of
 from asamblea.engine.reviews import estimate_calls
 from asamblea.engine.spending import Spending, review_spending
@@ -62,6 +62,8 @@ class FindingView(BaseModel):
     qualified_by: list[str]
     rebutted_by: list[str]
     seen_by_one: bool
+    # Of a deep reading: how its citations fared, by status.
+    citations: dict[str, int] = {}
 
 
 class ReviewView(BaseModel):
@@ -90,6 +92,10 @@ class ReviewView(BaseModel):
     # It starts with a deep reading; and what the reading said, once done.
     deep_reading: bool = False
     reading: dict | None = None
+    # The hours of the plan and the amendments, added up without AI; None if nothing to add.
+    effort: dict | None = None
+    # The same sum as sentences, written once for the room and the minutes.
+    effort_lines: list[str] = []
     items: list[ItemView]
     speakers: list[SpeakerView]
     statements: list[StatementRecord]
@@ -137,6 +143,7 @@ def load_view(conn: sqlite3.Connection, review_id: int, is_running: bool) -> Rev
 def review_view(state: ReviewState, is_running: bool, connection_kind: str | None = None) -> ReviewView:
     phase, current_round = phase_of(state)
     voted = phase in ("minutes", "done")
+    work = effort.summary(state)
     items = []
     for item in state.items:
         items.append(
@@ -175,6 +182,8 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         ),
         deep_reading=state.deep_reading,
         reading=state.reading,
+        effort=work,
+        effort_lines=minutes.effort_lines(work) if work else [],
         items=items,
         speakers=[
             SpeakerView(**p.model_dump(include=set(SpeakerView.model_fields))) for p in state.speakers

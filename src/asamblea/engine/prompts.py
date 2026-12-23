@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import json
 
-from asamblea.engine import moderator
+from asamblea.engine import effort, moderator, project_map
 from asamblea.engine.connections.base import DATA_NOT_INSTRUCTIONS, CompletionRequest
 from asamblea.engine.materials import reads_file
 from asamblea.engine.profiles import Profile
@@ -459,6 +459,11 @@ def _findings(state: ReviewState, brief: bool = False) -> str:
         )
         if status["seen_by_one"] and not status["disputed"]:
             line += " [only one speaker saw it; nobody has checked it]"
+        checks = {e.check_status for e in finding.evidence}
+        if "not_found" in checks:
+            line += " [the app did NOT find its citation in the files: check it first]"
+        elif checks & {"verified", "found_elsewhere"}:
+            line += " [the app found its citation in the files; that does not make the claim right]"
         if brief:
             said = [
                 f"{label} by {_names(state, status[key])}"
@@ -506,6 +511,8 @@ def _reading(state: ReviewState) -> str:
     if read.get("assumptions"):
         lines.append("Assumptions it could not check:")
         lines += [f"- {a}" for a in read["assumptions"]]
+    if work := _work_so_far(state):
+        lines.append(work)
     return "\n".join(lines)
 
 
@@ -581,6 +588,45 @@ def _everything(state: ReviewState) -> str:
     return "\n".join(parts + _left_out(state))
 
 
+def _project_map(state: ReviewState) -> str:
+    """What imports what, the longest functions and what no test names: found by the app,
+    so the reader does not spend its turns finding the structure out."""
+    if not project_map.worth_sending(state.files, state.files_on_request):
+        return ""
+    block = project_map.render(project_map.build(state.files))
+    return f"\n{block}\n" if block else ""
+
+
+EVIDENCE_EXAMPLE = {"basis": "code", "path": "...", "line": 1, "quote": "..."}
+
+
+def _hours_limit(state: ReviewState) -> str:
+    if state.hours_available is None:
+        return ""
+    return f"; the person has {state.hours_available:g} hours in all"
+
+
+def _work_so_far(state: ReviewState) -> str:
+    """The hours of the plan and of the amendments, added up by the app: nobody has to
+    do the sum, and nobody gets a different one."""
+    work = effort.summary(state)
+    if not work:
+        return ""
+    line = (
+        f"Work added up by the app: {work['plan_hours']:g} h of the plan and "
+        f"{work['amendment_hours']:g} h of the amendments that went in, {work['total_hours']:g} h in all"
+    )
+    if work["pending_hours"]:
+        line += f"; the pending amendments would add {work['pending_hours']:g} h"
+    if work["available"] is not None:
+        line += f". The person has {work['available']:g} h"
+        # Pending amendments count too: they go in unless enough speakers object.
+        over = round(work["total_hours"] + work["pending_hours"] - work["available"], 2)
+        if over > 0:
+            line += f": that is {over:g} h over, so say what you would leave out"
+    return line + "."
+
+
 def deep_reading(state: ReviewState) -> CompletionRequest:
     """One call before the assembly: read everything and leave the findings, a proposal
     for each item and the order of work. Often it is all the person needs."""
@@ -588,8 +634,8 @@ def deep_reading(state: ReviewState) -> CompletionRequest:
     example = {
         "summary": "two or three sentences with your conclusion",
         "items": [{"item": 1, "verdict": "one sentence", "proposal": "..."}],
-        "findings": [{"item": 1, "text": "..."}],
-        "plan": [{"step": "...", "effort": "2 hours"}],
+        "findings": [{"item": 1, "text": "...", "evidence": [EVIDENCE_EXAMPLE]}],
+        "plan": [{"step": "...", "effort": "2 h"}],
         "assumptions": ["..."],
     }
     about = (
@@ -601,7 +647,7 @@ def deep_reading(state: ReviewState) -> CompletionRequest:
 {_summons(state)}
 
 {_everything(state)}
-
+{_project_map(state)}
 Read everything and prepare the decision. Before answering, think from several points of \
 view, one after another: who builds it, who tests it, who runs it, who pays for it and who \
 uses it.
@@ -612,10 +658,12 @@ that an assembly could amend and vote on. Here the proposal is \
 {PROPOSAL_FOCUS.get(state.review_type, "what to do")}.
 In "findings", every distinct thing that matters for the decision (a defect, a risk, a fact, \
 an option), each once, in one or two sentences and concrete enough to be checked: name the \
-file and the line, or say that it is general knowledge or an assumption. At most \
+file and the line, or say that it is general knowledge or an assumption. Give each one \
+citation in "evidence", with a short exact quote: the app checks it. At most \
 {MAX_FINDINGS}, the most serious first.
-In "plan", the order in which you would do the work, with how much each step takes, and what \
-you would leave out if time or money is short. Take the project priorities into account.
+In "plan", the order in which you would do the work and what you would leave out if time or \
+money is short. In "effort", how long each step takes as a figure in hours ("1.5 h"), so the \
+app can add them up{_hours_limit(state)}. Take the project priorities into account.
 In "assumptions", what you could not check.
 JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     return CompletionRequest(

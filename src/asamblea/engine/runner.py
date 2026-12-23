@@ -184,7 +184,8 @@ class ReviewRunner:
                 agenda = state.item_at(finding.item)
                 if agenda:
                     # Nobody on the assembly raised it: it is there to be checked.
-                    self._insert_finding(state.id, agenda.id, finding.text, 0, [])
+                    finding_id = self._insert_finding(state.id, agenda.id, finding.text, 0, [])
+                    self._save_finding_evidence(state, finding_id, finding.evidence)
             self.conn.execute(
                 "UPDATE review SET reading = ?, updated_at = ? WHERE id = ?",
                 (json.dumps(reading, ensure_ascii=False), utc_now(), state.id),
@@ -227,6 +228,20 @@ class ReviewRunner:
             " VALUES (?, ?, ?, ?, ?, ?)",
             (review_id, agenda_item_id, number, text, round_number, json.dumps(raised_by)),
         ).lastrowid
+
+    def _save_finding_evidence(
+        self, state: ReviewState, finding_id: int, evidence: list[Evidence]
+    ) -> None:
+        """Where the reading says it saw a finding, checked at once against what was sent."""
+        person_text = state.person_text()
+        for cited in evidence:
+            result = check_evidence(cited, state.files, person_text)
+            self.conn.execute(
+                "INSERT INTO finding_evidence (finding_id, basis, path, line, section, quote,"
+                " check_status, found_path, found_line) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (finding_id, cited.basis, cited.path, cited.line, cited.section, cited.quote,
+                 result.status, result.found_path, result.found_line),
+            )
 
     def _close_early(self, state: ReviewState, round_number: int) -> None:
         """Before a round that is not the last starts: if nothing is left to debate, make

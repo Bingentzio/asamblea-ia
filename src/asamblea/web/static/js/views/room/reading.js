@@ -31,6 +31,9 @@ export function readingPanel(view) {
           ),
         ]
       : null,
+    view.effort_lines?.length
+      ? h("ul", { class: view.effort?.over_by ? "effort over" : "effort" }, view.effort_lines.map((line) => h("li", {}, line)))
+      : null,
     read.assumptions?.length
       ? [
           h("div", { class: "label small" }, t("ui.room.reading_assumptions")),

@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import Literal
 
@@ -253,10 +254,116 @@ def findings_summary(state: ReviewState) -> list[dict]:
                 "text": finding.text,
                 "round": finding.round,
                 "raised_by": finding.raised_by,
+                # Of a deep reading: how its citations fared, by status.
+                "citations": dict(Counter(e.check_status for e in finding.evidence if e.check_status)),
                 **{k: status[k] for k in ("confirmed_by", "qualified_by", "rebutted_by", "seen_by_one")},
             }
         )
     return found
+
+
+# --- what each speaker brought -----------------------------------------------------------
+
+# Two speakers overlap when this share of what they looked at and judged is the same...
+OVERLAP_SHARE = 0.6
+# ...and each of them left at least this many traces: fewer say nothing either way.
+OVERLAP_MIN_TRACES = 4
+
+
+def _place(evidence) -> str | None:
+    """Where a citation points: the file and the line, or the section of a document."""
+    path = (evidence.found_path or evidence.path or "").strip().removeprefix("./")
+    if not path:
+        return None
+    line = evidence.found_line or evidence.line
+    return f"{path}:{line}" if line else f"{path}#{evidence.section or ''}"
+
+
+def speaker_contributions(state: ReviewState) -> dict:
+    """What each speaker brought that nobody else did, and which pairs looked at the same
+    things and judged them the same. Counted from what is stored, without AI.
+
+    It is about one review: a speaker with nothing of their own here may be the one who
+    finds the problem in the next. The pattern matters when it repeats.
+    """
+    places: dict[str, set[str]] = {p.id: set() for p in state.speakers}
+    judged: dict[str, dict[int, str]] = {p.id: {} for p in state.speakers}
+    dissents: dict[str, int] = {p.id: 0 for p in state.speakers}
+    for statement in sorted(state.statements, key=lambda s: (s.round, s.turn)):
+        speaker = statement.profile_id
+        if speaker not in places:
+            continue
+        for stance in statement.all_stances:
+            places[speaker].update(p for e in stance.evidence if (p := _place(e)))
+            if stance.finding is not None:
+                judged[speaker][stance.finding] = stance.stance  # The last thing they said.
+            if stance.stance in ("qualify", "rebut"):
+                dissents[speaker] += 1
+    speakers = []
+    for profile in state.speakers:
+        others = set().union(*(places[o.id] for o in state.speakers if o.id != profile.id))
+        raised = [f.number for f in state.findings if profile.id in f.raised_by]
+        proposed = [a for a in state.amendments if a.proposer_id == profile.id]
+        # Findings somebody else raised and only this speaker said anything about.
+        only_checker = [
+            number for number in judged[profile.id]
+            if not any(number in judged[o.id] for o in state.speakers if o.id != profile.id)
+            and number not in raised
+        ]
+        own_places = sorted(places[profile.id] - others)
+        entry = {
+            "profile_id": profile.id,
+            "findings_raised": raised,
+            "findings_raised_alone": [
+                f.number for f in state.findings if f.raised_by == [profile.id]
+            ],
+            "amendments": [a.number for a in proposed],
+            "amendments_incorporated": [a.number for a in proposed if a.status == "incorporated"],
+            "only_checker_of": sorted(only_checker),
+            "own_places": len(own_places),
+            "places": len(places[profile.id]),
+            "dissents": dissents[profile.id],
+        }
+        entry["nothing_own"] = not (
+            raised or proposed or only_checker or own_places or dissents[profile.id]
+        )
+        speakers.append(entry)
+
+    def traces(speaker: str) -> set[str]:
+        return places[speaker] | {f"finding {n}: {s}" for n, s in judged[speaker].items()}
+
+    overlaps = []
+    ids = [p.id for p in state.speakers]
+    for index, first in enumerate(ids):
+        for second in ids[index + 1:]:
+            a, b = traces(first), traces(second)
+            if min(len(a), len(b)) < OVERLAP_MIN_TRACES:
+                continue
+            share = len(a & b) / len(a | b)
+            if share >= OVERLAP_SHARE:
+                overlaps.append({
+                    "speakers": [first, second],
+                    "same": len(a & b),
+                    "of": len(a | b),
+                    "percent": round(share * 100),
+                })
+    return {"speakers": speakers, "overlaps": overlaps, "spoke": bool(state.statements)}
+
+
+def uncited_files(state: ReviewState) -> list[str]:
+    """Files that were sent and that nothing cites: neither the reading nor any speaker
+    pointed at them, so nothing said in the review can be traced to them. It does not
+    prove nobody read them; it says where the review leaves no trace."""
+    cited: set[str] = set()
+    evidence = [e for s in state.statements for st in s.all_stances for e in st.evidence]
+    evidence += [e for f in state.findings for e in f.evidence]
+    for record in evidence:
+        for path in (record.path, record.found_path):
+            if path:
+                cited.add(path.strip().removeprefix("./"))
+    if not cited:
+        return []  # Nothing was cited at all: the list would be every file and say nothing.
+    return sorted(path for path in state.files if path not in cited)
 
 
 def nothing_to_debate(state: ReviewState, after_round: int) -> str | None:

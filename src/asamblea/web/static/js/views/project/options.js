@@ -59,6 +59,16 @@ export function options({ state, form, redraw, changed }) {
       redraw();
     },
   });
+  const hours = h("input", {
+    type: "number",
+    min: 0.5,
+    step: 0.5,
+    value: form.hours_available,
+    inputmode: "decimal",
+    onChange: (event) => {
+      form.hours_available = event.target.value;
+    },
+  });
   // Shown and typed in KB; kept in characters, as the server counts.
   const { min, max } = state.budgetBounds;
   const budget = h("input", {
@@ -116,6 +126,13 @@ export function options({ state, form, redraw, changed }) {
           { class: "muted" },
           fallback ? t("ui.project.max_calls_default_hint", { count: fallback }) : t("ui.project.max_calls_hint"),
         ),
+      ),
+      h(
+        "label",
+        { class: "field inline" },
+        h("span", {}, t("ui.project.hours_available")),
+        hours,
+        h("small", { class: "muted" }, t("ui.project.hours_available_hint")),
       ),
       h(
         "label",

@@ -302,6 +302,32 @@ minutes:
   read_only_outcome: Sin asamblea
   item_short: "Punto {position}"
   finding_from_reading: "Lo señaló la lectura a fondo."
+  finding_citation_found: "Su cita existe en los ficheros."
+  finding_citation_not_found: "Su cita no se ha encontrado en los ficheros: compruébalo."
+  effort: Trabajo que suma
+  effort_note: "Sumado por la app, sin IA, con las horas que dan el plan de la lectura y las enmiendas incorporadas."
+  effort_total: "{total} h en total: {plan} h del plan y {amendments} h de las enmiendas que entraron."
+  effort_within: "Cabe en las {available} h disponibles."
+  effort_over: "Se pasa {over} h de las {available} h disponibles: hay que decidir qué se deja fuera."
+  effort_without_figure: "Pasos o enmiendas sin cifra en horas, que no se cuentan: {count}."
+  attention: Conviene que lo mires tú
+  attention_note: "Lo que la app ha encontrado, sin IA, que no cuadra. Si este apartado no aparece, no ha encontrado nada."
+  attention_citations: "La cita de estos hallazgos no se ha encontrado en los ficheros: {numbers}."
+  attention_unchecked: "Estos hallazgos los señaló uno solo y nadie más dijo nada: {numbers}."
+  attention_nothing_own: "No aportaron nada propio en esta asamblea: {names}."
+  attention_uncited: "Ficheros enviados a los que no apunta ninguna cita: {count}. La lista está al final."
+  speakers: Qué aportó cada ponente
+  speakers_note: "Contado sin IA con lo que quedó guardado. Vale para esta asamblea: quien aquí no aporta nada propio puede ser quien vea el problema en la siguiente. Fíjate en lo que se repite de una asamblea a otra."
+  speaker_nothing_own: "nada propio: no señaló hallazgos ni presentó enmiendas, no citó nada que no citara otro y no matizó ni rebatió."
+  speaker_findings: "hallazgos que señaló: {numbers}"
+  speaker_amendments: "enmiendas que presentó: {numbers} (entraron {incorporated})"
+  speaker_only_checker: "única voz sobre los hallazgos: {numbers}"
+  speaker_own_places: "lugares que citó y nadie más: {count}"
+  speaker_dissents: "veces que matizó o rebatió: {count}"
+  speakers_overlap: "{first} y {second} miraron y juzgaron casi lo mismo: coinciden en {same} de {of} citas y juicios sobre hallazgos ({percent} %). Si se repite en otras asambleas, quizá baste con uno."
+  uncited: Ficheros que nadie citó
+  uncited_note: "Se enviaron, pero ninguna cita de la lectura ni del debate apunta a ellos. No prueba que nadie los leyera: dice dónde la revisión no deja rastro."
+  uncited_more: "y {count} más"
   supported_by: "La apoyaban: {names}."
   objected_by: "Se opusieron: {names}."
   preferred: "Prefería la enmienda {numbers}, que quedó fuera."
@@ -541,6 +567,8 @@ ui:
     estimate_reading: "1 llamada para la lectura; unas {calls} en total si después va a la asamblea"
     max_calls: Tope de llamadas
     max_calls_hint: Vacío para no poner tope.
+    hours_available: Horas de trabajo disponibles
+    hours_available_hint: "Opcional. La app suma las horas del plan y de las enmiendas, y avisa si se pasan."
     max_calls_default_hint: "Vacío: se para en {count} llamadas, un poco más de lo previsto. Después puedes seguir."
     quick_mode: "Modo rápido: 3 ponentes y 1 ronda"
     estimate: "Unas {calls} llamadas (unos {tokens} tokens)"
@@ -801,6 +829,8 @@ ui:
     amendment_effort: "Trabajo que añade: {effort}."
     findings_note_reading: "Lo que afirma la lectura a fondo y lo que añade el debate, cada cosa una vez. Las rondas tratan de esta lista."
     finding_unchecked: Nadie lo ha comprobado
+    citation_found: Su cita existe
+    citation_not_found: Cita no encontrada
     phase_proposal: Propuesta
     phase_round: "Ronda {n}"
     phase_minutes: Acta
@@ -921,4 +951,21 @@ ui:
     count_abstain_one: "{n} abstención"
     count_abstain_many: "{n} abstenciones"
     backing: En qué se apoya
+    all_findings: "Ver la lista de hallazgos ({n})"
+    flow_origin_reading: de la lectura a fondo
+    flow_origin_reports: de los informes previos
+    flow_origin_rounds: nacidos en las rondas
+    flow_confirmed: Comprobados por otro
+    flow_qualified: Matizados
+    flow_rebutted: Rebatidos
+    flow_alone: Nadie más dijo nada
+    flow_cited: Con la cita encontrada
+    flow_not_cited: Con la cita no encontrada
+    flow_no_citation: Sin cita
+    flow_numbers: "hallazgos {numbers}"
+    hours_plan: Plan
+    hours_amendments: Enmiendas que entraron
+    hours_available: "Disponibles: {hours}"
+    hours_over: "Se pasa {hours}"
+    hours_detail: Ver la suma
     not_ready: La secretaria todavía está redactando el acta.

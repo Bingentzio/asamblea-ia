@@ -67,6 +67,8 @@ class FindingRecord(BaseModel):
     # 0: from the initial reports; N: raised in round N.
     round: int = 0
     raised_by: list[str] = []
+    # Only for the findings of a deep reading: where it says it saw them.
+    evidence: list[EvidenceRecord] = []
 
 
 class StanceRecord(BaseModel):
@@ -139,6 +141,8 @@ class ReviewState(BaseModel):
     # A deep reading comes first and the assembly debates its proposal, without initial
     # reports; and what the reading said, once it is done.
     deep_reading: bool = False
+    # Hours of work the person has for what is decided; None when they gave no limit.
+    hours_available: float | None = None
     reading: dict | None = None
     max_calls: int | None
     calls_made: int
@@ -259,10 +263,18 @@ def load_review(
     ]
     files, files_on_request, file_fragments = _load_files(conn, review_id, with_contents)
     amendments_by_stance = _load_amendments(conn, review_id, until)
+    cited: dict[int, list[EvidenceRecord]] = {}
+    for r in conn.execute(
+        "SELECT e.* FROM finding_evidence e JOIN finding f ON f.id = e.finding_id"
+        " WHERE f.review_id = ? ORDER BY e.id",
+        (review_id,),
+    ):
+        fields = {k: r[k] for k in r.keys() if k != "finding_id"}
+        cited.setdefault(r["finding_id"], []).append(EvidenceRecord(**fields))
     findings = [
         FindingRecord(
             id=r["id"], number=r["number"], agenda_item_id=r["agenda_item_id"], text=r["text"],
-            round=r["round"], raised_by=json.loads(r["raised_by"]),
+            round=r["round"], raised_by=json.loads(r["raised_by"]), evidence=cited.get(r["id"], []),
         )
         for r in conn.execute(
             "SELECT * FROM finding WHERE review_id = ? AND round < ? ORDER BY number",
@@ -312,6 +324,7 @@ def load_review(
         close_early=bool(row["close_early"]),
         closed_early=row["closed_early"],
         deep_reading=bool(row["deep_reading"]),
+        hours_available=row["hours_available"],
         reading=json.loads(row["reading"]) if row["reading"] else None,
         max_calls=row["max_calls"],
         calls_made=row["calls_made"],
