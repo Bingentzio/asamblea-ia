@@ -166,7 +166,9 @@ class AmendmentInput(_Answer):
 
 
 class VoteInput(_Answer):
-    vote: VoteValue
+    # Exploring options nobody votes: the speaker says which option it prefers instead.
+    vote: VoteValue = "abstain"
+    prefers: str = ""
     reason: str = ""
 
 

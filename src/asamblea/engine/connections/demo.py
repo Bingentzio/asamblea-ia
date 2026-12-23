@@ -108,9 +108,11 @@ class DemoProvider:
         stubbornness = speaker.stubbornness if speaker else "medium"
         return rng.choices(["support", "qualify", "rebut"], weights[stubbornness])[0]
 
-    def _evidence(self, rng: random.Random, review: ReviewState) -> list[dict]:
+    def _evidence(self, rng: random.Random, review: ReviewState, sound: bool = False) -> list[dict]:
+        """A citation of the material, sometimes wrong on purpose so the check has something
+        to catch. ``sound``: always a real one, where the debate must not hang on luck."""
         lines = citable_lines(review)
-        roll = rng.random()
+        roll = 0.5 if sound else rng.random()
         if not lines or roll < 0.25:
             return [{"basis": rng.choice(["assumption", "general_knowledge"])}]
         cited = rng.choice(lines)
@@ -211,6 +213,9 @@ class DemoProvider:
         if review.votes_only(request.round):
             return []
         others = [f for f in review.findings if request.speaker_id not in f.raised_by]
+        # When every speaker named every finding, they still look into them: a sample
+        # debate with nothing said about its findings would show an empty screen.
+        others = others or list(review.findings)
         others.sort(key=lambda f: len(f.raised_by))
         said = []
         for finding in others[:2]:
@@ -222,7 +227,9 @@ class DemoProvider:
                     "number": finding.number,
                     "stance": stance,
                     "reason": reason,
-                    "evidence": self._evidence(rng, review),
+                    # Checking a finding is citing where it was seen: a sample debate in
+                    # which no confirmation counted would show nothing of how that works.
+                    "evidence": self._evidence(rng, review, sound=True),
                 }
             )
         return said
@@ -268,6 +275,9 @@ class DemoProvider:
                     ["for", "abstain"]
                 )
                 entry["vote"] = {"vote": vote, "reason": rng.choice(self.samples["vote_reasons"][vote])}
+                if review.review_type == "explore_options":  # Nobody votes: each one chooses.
+                    option = rng.choice(self.samples["minutes"]["options"])["name"]
+                    entry["vote"] = {"prefers": option, "reason": entry["vote"]["reason"]}
             items.append(entry)
         return {"items": items, "findings": self._on_findings(rng, request, review), "new_findings": []}
 

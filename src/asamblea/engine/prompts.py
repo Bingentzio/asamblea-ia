@@ -51,7 +51,10 @@ REVIEW_GOALS = {
     "explore_options": (
         "Explore ways to do something. Bring concrete options, each from your own viewpoint, and "
         "compare them by what they cost, their risk and how long they take. Do not settle on one "
-        "unless the debate shows it is clearly better."
+        "unless the debate shows it is clearly better. What the person asks about is a starting "
+        "point, not a limit: an option may be to do something else, or not to do it at all, when "
+        "from your viewpoint that serves what the person is after better. Nobody votes here: at "
+        "the end each speaker says which option they would choose."
     ),
 }
 
@@ -81,8 +84,36 @@ PROPOSAL_FOCUS = {
     "most doubtful",
     "explore_options": "the options found, side by side (two to four, the most different ones), each in one "
     "line with what it is, its rough cost, its main risk and how long it takes, ending with the one that "
-    "looks best for now and why",
+    "looks best for now and why. If what the person asks about does not look like the best way to get "
+    "what they are after, one of the options is the different thing you would do instead",
 }
+
+# What the rounds are for in the kinds of review that do not debate a decision. Without it,
+# after a deep reading every kind of review would run the same rounds.
+ROUND_FOCUS = {
+    "assess_idea": (
+        "This assesses an idea, so do not argue a yes or a no. From your role say what would "
+        "have to be true for it to work, what you doubt most, and a cheaper or quicker test than "
+        "the one on the table if you see one."
+    ),
+    "explore_options": (
+        "This explores options: the text on the table is a list of options, not a decision. "
+        "From your role, bring an option nobody has brought (as an amendment that adds one "
+        "sentence at the end: what it is, rough effort, main risk), or say which option would "
+        "fail and why. You may question the premise: if doing something else, or nothing, would "
+        "serve the person better than what they ask about, say so plainly and name it as an option."
+    ),
+}
+
+# Exploring options there is no text to be for or against.
+PREFERENCE_RULES = (
+    "This is the last round, and it is blind: everyone answers at the same time, so you do not "
+    "see what the others say in it and they do not see you. Do not present new amendments. "
+    "Nobody votes for or against here. In \"vote\", say in \"prefers\" which option you would "
+    "choose, by its name in a few words: one from the table, a mix of two, something else, or "
+    "none; and in \"reason\" why, in one sentence of at most 20 words. Answer for every item. "
+    "You do not have to agree with anyone: several preferences are a useful result."
+)
 
 STUBBORNNESS = {
     "low": "You change your mind easily when given a reasonable argument.",
@@ -149,10 +180,13 @@ def _role(profile: Profile, searching: bool = False) -> str:
         # A reason of its own to disagree: without one, speakers who share a model agree.
         red_line = (
             f"What you do not accept: {profile.red_line}\n"
-            "Judge the text on the table against it. If the text does that, rebut it and, in the "
-            "last round, vote against, however good the rest is, and say which words cross the "
-            "line and what would have to change. Others agreeing is not a reason to give way. If "
-            "the text does not do it, do not make up an objection.\n"
+            "Judge the text on the table against it. If the text does that, rebut it, say which "
+            "words cross the line and propose the smallest change that would fix it. In the last "
+            "round vote against only if the text that remains still does it in what matters; if "
+            "it is fixed in the main, vote for and say in your reason what is left, and do not ask "
+            "for more than the time and money there is. Others agreeing is not a reason to give "
+            "way, and a text that is merely imperfect is not a reason to vote against. If the "
+            "text does not do it, do not make up an objection.\n"
         )
     return f"""\
 Your role. You are "{profile.label}" (id: {profile.id}). {profile.role}
@@ -820,11 +854,17 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
         "changed_position": False,
         "convinced_by": None,
     }
-    if is_final:
+    exploring = state.review_type == "explore_options"
+    if is_final and exploring:
+        example["vote"] = {"prefers": "the option you would choose", "reason": "one sentence"}
+    elif is_final:
         example["vote"] = {"vote": "for | against | abstain", "reason": "one sentence"}
-    rules = (
-        FINAL_ROUND_RULES if is_final else AMENDMENT_RULES + " Do not vote yet."
-    )
+    if is_final:
+        rules = PREFERENCE_RULES if exploring else FINAL_ROUND_RULES
+    else:
+        rules = AMENDMENT_RULES + (" Do not choose yet." if exploring else " Do not vote yet.")
+    focus = ROUND_FOCUS.get(state.review_type, "")
+    focus = f"\n{focus}" if focus and not is_final else ""
     answer: dict = {"items": [example]}
     on_findings = ""
     if not is_final:
@@ -857,7 +897,7 @@ Round {round_number} of {state.rounds_planned}. Treat every agenda item in this 
 number in "item".
 For each item: support, qualify or rebut, always with a reason, and say whose argument you \
 answer in "target". Your stance is about the text on the table as it stands now, with the \
-amendments already in it, not about how it was before. {NO_REPETITION}{tested}
+amendments already in it, not about how it was before. {NO_REPETITION}{focus}{tested}
 If you changed your position, set "changed_position" and say what convinced you.
 {on_findings}{rules}
 JSON shape: {json.dumps(answer, ensure_ascii=False)}"""
@@ -940,8 +980,10 @@ def _minutes_by_type(state: ReviewState, outcomes: dict[int, str], example: dict
         return (
             "\nThis explores options: in \"options\" list every distinct option the debate brought "
             "(two to five), each with what it is, its rough cost, its main risk, how long it takes and "
-            "the speakers who backed it (by name). In \"recommended\" say which one the debate favours "
-            "and why, or that it did not favour any."
+            "the speakers who backed it (by name): those who said in the last round that they "
+            "would choose it. Include the options that question what the person asked about. Nobody "
+            "voted: in \"recommended\" say which one the debate favours and why, or that the "
+            "preferences are split and between which, without forcing an agreement."
         )
     return ""
 

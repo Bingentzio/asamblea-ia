@@ -258,7 +258,7 @@ textarea { resize: vertical; }
   border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
 .stance-support, .vote-for, .citation-verified, .outcome-agreement, .text-support { color: var(--support); }
 .stance-qualify, .vote-abstain, .citation-found_elsewhere, .citation-assumption, .outcome-no_majority, .text-qualify { color: var(--qualify); }
-.citation-unchecked, .outcome-no_vote { color: var(--muted); }
+.citation-unchecked, .outcome-no_vote, .outcome-preferences { color: var(--muted); }
 .stance-rebut, .vote-against, .citation-not_found, .outcome-disagreement, .outcome-rejected, .text-rebut { color: var(--rebut); }
 .badge.stance-support, .badge.vote-for, .badge.outcome-agreement { background: var(--support-soft); }
 .badge.stance-qualify, .badge.vote-abstain, .badge.outcome-no_majority { background: var(--qualify-soft); }

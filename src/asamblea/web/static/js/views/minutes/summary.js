@@ -1,7 +1,7 @@
 // The minutes as the person reads them: the result first, then agreements,
 // tasks, votes, disagreements and what they rest on. Built from the minutes'
 // data, not from their text. The full text stays one click away.
-import { speakerOf, voteLabel } from "../../components.js";
+import { speakerOf, voteLabel, isExploring } from "../../components.js";
 import { h } from "../../dom.js";
 import { t, tn } from "../../texts.js";
 
@@ -107,12 +107,12 @@ function answers(items) {
 }
 
 /** The text a vote is about, always beside the vote: it may not be what the person raised. */
-export function votedText(item) {
+export function votedText(item, exploring = false) {
   if (!item?.final_proposal) return null;
   return h(
     "div",
     { class: "voted-text" },
-    h("div", { class: "label" }, t("minutes.text_voted")),
+    h("div", { class: "label" }, t(exploring ? "minutes.options_on_table" : "minutes.text_voted")),
     h("blockquote", { tabindex: "0" }, item.final_proposal),
   );
 }
@@ -455,10 +455,12 @@ function ballot(view, items) {
   const voteOf = (kind, voterId, itemId) =>
     view.votes.find((v) => v.voter_kind === kind && v.agenda_item_id === itemId && (!voterId || v.voter_id === voterId));
   const several = items.length > 1;
-  const itemName = (item) => (several ? t("ui.room.item_number", { n: item.position }) : t("ui.minutes.vote"));
+  const exploring = isExploring(view);
+  const itemName = (item) =>
+    several ? t("ui.room.item_number", { n: item.position }) : t(exploring ? "ui.minutes.would_choose" : "ui.minutes.vote");
   return section("ballot",
-    t("minutes.ballot"),
-    h("p", { class: "small muted" }, t("ui.minutes.ballot_note")),
+    t(exploring ? "minutes.preferences" : "minutes.ballot"),
+    h("p", { class: "small muted" }, t(exploring ? "minutes.preferences_note" : "ui.minutes.ballot_note")),
     h(
       "table",
       { class: "ballot" },
@@ -474,6 +476,10 @@ function ballot(view, items) {
             items.map((item) => {
               const vote = voteOf("speaker", speaker.id, item.id);
               const wanted = item.votes.find((v) => v.voter_id === speaker.id)?.preferred ?? [];
+              if (exploring) {
+                return h("td", {}, vote ? h("strong", {}, vote.prefers || t("minutes.prefers_none")) : "—",
+                  vote?.reason ? h("span", { class: "small muted preferred" }, vote.reason) : null);
+              }
               return h(
                 "td",
                 {},
@@ -495,9 +501,9 @@ function ballot(view, items) {
         const mine = voteOf("person", null, item.id);
         return [
           several ? h("div", { class: "label" }, t("minutes.item_heading", { position: item.position, title: item.title })) : null,
-          votedText(item),
-          voteBar(t("ui.minutes.group_speakers"), item.speaker_votes),
-          voteBar(t("ui.minutes.group_you"), mine ? { [mine.vote]: 1 } : {}),
+          votedText(item, exploring),
+          exploring ? null : voteBar(t("ui.minutes.group_speakers"), item.speaker_votes),
+          exploring ? null : voteBar(t("ui.minutes.group_you"), mine ? { [mine.vote]: 1 } : {}),
         ];
       }),
     ),

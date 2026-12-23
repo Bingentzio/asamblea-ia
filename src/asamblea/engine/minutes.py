@@ -615,16 +615,19 @@ def _tasks(payload: dict) -> list[str]:
 def _ballot(state: ReviewState, payload: dict) -> list[str]:
     """The speakers' votes, then the person's, apart: they are never added up."""
     names = payload["speakers"]
-    out = ["", f"## {text('minutes.ballot')}", "", text("minutes.ballot_note")]
-    if not payload.get("read_only"):
+    exploring = state.review_type == "explore_options"
+    title = "preferences" if exploring else "ballot"
+    out = ["", f"## {text(f'minutes.{title}')}", "", text(f"minutes.{title}_note")]
+    if not payload.get("read_only") and not exploring:
         out += ["", text("minutes.vote_meaning")]
     for item in payload["items"]:
         counts = item["speaker_votes"]
         out += ["", f"**{_item_heading(item)}**", ""]
         if item["final_proposal"]:
             quoted = [f"> {line}".rstrip() for line in item["final_proposal"].splitlines()]
-            out += [text("minutes.text_voted"), "", *quoted, ""]
-        if not payload.get("read_only"):  # With the reading alone, no speaker voted.
+            label = "options_on_table" if exploring else "text_voted"
+            out += [text(f"minutes.{label}"), "", *quoted, ""]
+        if not payload.get("read_only") and not exploring:  # With the reading alone, no speaker voted.
             out.append("- " + text(
                 "minutes.speaker_votes",
                 for_=counts["for"], against=counts["against"], abstain=counts["abstain"],
@@ -634,9 +637,13 @@ def _ballot(state: ReviewState, payload: dict) -> list[str]:
                 "minutes.not_voted", names=", ".join(names.get(p, p) for p in item["not_voted"])
             ))
         for vote in item["votes"]:
+            said = text("votes." + vote["vote"])
+            if exploring:
+                said = text("minutes.prefers", option=vote.get("prefers") or text("minutes.prefers_none"))
+            indent = "" if exploring else "  "
             line = (
-                f"  - {names.get(vote['voter_id'], vote['voter_id'])}: "
-                f"{text('votes.' + vote['vote'])}. {vote['reason']}".rstrip()
+                f"{indent}- {names.get(vote['voter_id'], vote['voter_id'])}: "
+                f"{said.rstrip('.')}. {vote['reason']}".rstrip()
             )
             if vote["preferred"]:
                 line += " " + text(
@@ -647,6 +654,8 @@ def _ballot(state: ReviewState, payload: dict) -> list[str]:
             (v for v in state.votes if v.agenda_item_id == item["id"] and v.voter_kind == "person"),
             None,
         )
+        if exploring:  # There is no text for the person to vote on either: they decide.
+            continue
         if person:
             line = text("minutes.person_vote", vote=text("votes." + person.vote))
             out.append(f"- {line}. {person.reason}".rstrip())

@@ -702,3 +702,27 @@ def test_the_time_of_the_first_call_counts(db, convene, scripted):
     db.execute("UPDATE call_log SET started_at = '2026-12-23T10:00:00+00:00',"
                " created_at = '2026-12-23T10:03:00+00:00'")
     assert review_spending(db, review_id).minutes == 3
+
+
+def test_exploring_options_ends_in_preferences_not_in_a_vote(db, convene, scripted):
+    chosen = {"prefers": "Empezar por un monolito", "reason": "Cuesta menos de cambiar."}
+    provider = scripted({
+        ("statement", "qa", 1): {"vote": chosen},
+        ("statement", "security", 1): {
+            "vote": {"prefers": "No hacerlo todavía", "reason": "Falta saber quién lo usa."}
+        },
+    })
+    review_id = convene(review_type="explore_options", rounds=1)
+    state = ReviewRunner(db, provider).run(review_id)
+    last = next(r for r in provider.requests if r.task == "statement")
+    # The premise is open to question, and the last round asks for a choice, not a vote.
+    assert "Nobody votes for or against here" in last.prompt
+    assert "an option may be to do something else, or not to do it at all" in last.prompt
+    assert '"prefers"' in last.prompt and "for | against | abstain" not in last.prompt
+    prefers = {v.voter_id: v.prefers for v in state.votes}
+    assert prefers["qa"] == "Empezar por un monolito" and prefers["security"] == "No hacerlo todavía"
+    assert moderator.item_outcome(state, state.items[0].id) == "preferences"
+    markdown = db.execute("SELECT markdown FROM minutes").fetchone()[0]
+    assert "## Qué elegiría cada uno" in markdown and "## Votación" not in markdown
+    assert "Elegiría: Empezar por un monolito. Cuesta menos de cambiar." in markdown
+    assert "Sin votación: cada ponente dice qué opción elegiría" in markdown

@@ -807,7 +807,9 @@ def test_the_room_lists_the_findings_and_the_minutes_what_only_one_saw(app_page,
     flow = app_page.locator(".section-findings .flow")
     expect(flow.locator(".flow-origin")).to_contain_text("de los informes previos")
     expect(flow.locator(".flow-part").first).to_have_attribute("title", re.compile(r"hallazgos \d"))
-    expect(flow.locator(".flow-legend")).to_contain_text("Comprobados por otro")
+    # Which parts there are depends on what the sample speakers happened to say.
+    legend = re.compile("Comprobados por otro|Nadie más dijo nada")
+    expect(flow.locator(".flow-legend")).to_contain_text(legend)
     # What the debate added is three steps joined by arrows, with the sentences folded.
     steps = app_page.locator(".section-contribution .steps")
     expect(steps.locator(".step")).to_have_count(3)

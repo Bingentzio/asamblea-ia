@@ -532,8 +532,9 @@ class ReviewRunner:
                     # never written down. The minutes say who did not vote.
                     self.conn.execute(
                         "INSERT OR REPLACE INTO vote (agenda_item_id, voter_kind, voter_id, vote,"
-                        " reason, created_at) VALUES (?, 'speaker', ?, ?, ?, ?)",
-                        (item_id, profile_id, item.vote.vote, item.vote.reason, utc_now()),
+                        " reason, prefers, created_at) VALUES (?, 'speaker', ?, ?, ?, ?, ?)",
+                        (item_id, profile_id, item.vote.vote, item.vote.reason,
+                         item.vote.prefers.strip(), utc_now()),
                     )
             self._save_findings(state, profile_id, round_number, statement_id, answer)
         self._check_citations(state.id)

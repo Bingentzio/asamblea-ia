@@ -21,7 +21,7 @@ from typing import Literal
 
 from asamblea.engine.state import AmendmentRecord, FindingRecord, ReviewState, StanceRecord
 
-Outcome = Literal["agreement", "rejected", "no_majority", "disagreement", "no_vote"]
+Outcome = Literal["agreement", "rejected", "no_majority", "disagreement", "no_vote", "preferences"]
 
 
 # --- turns -------------------------------------------------------------------------
@@ -226,6 +226,10 @@ def _only_adds(final: str, original: str) -> bool:
 
 
 def item_outcome(state: ReviewState, agenda_item_id: int) -> Outcome:
+    if state.review_type == "explore_options":
+        # Nobody votes on a text: each speaker says which option they would choose.
+        said = any(v.agenda_item_id == agenda_item_id and v.voter_kind == "speaker" for v in state.votes)
+        return "preferences" if said else "no_vote"
     if unanswered_objections(state, agenda_item_id):
         return "disagreement"
     counts = tally(state, agenda_item_id)
