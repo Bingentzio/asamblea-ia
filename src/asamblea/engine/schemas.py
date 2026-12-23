@@ -103,8 +103,45 @@ class ProposalText(_Answer):
     text: str = Field(min_length=1)
 
 
+def _number(value: object) -> object:
+    """A finding named "Finding 3" or "3" is read as 3."""
+    if isinstance(value, str) and (number := re.search(r"\d+", value)):
+        return int(number.group())
+    return value
+
+
+def _lenient(model: type[BaseModel]):
+    """Drop the entries of a list that are badly formed, instead of the whole paid answer."""
+
+    def keep_valid(value: object) -> object:
+        if not isinstance(value, list):
+            return []
+        kept = []
+        for entry in value:
+            try:
+                kept.append(model.model_validate(entry))
+            except ValidationError:
+                continue
+        return kept
+
+    return BeforeValidator(keep_valid)
+
+
+class FindingInput(_Answer):
+    """One distinct claim of the initial reports, as the secretary lists it."""
+
+    item: int
+    text: str = Field(min_length=1)
+    # Profile ids of everyone who said it.
+    raised_by: list[str] = []
+
+
 class ProposalDraft(_Answer):
-    items: list[ProposalText] = Field(min_length=1)
+    """The secretary's call after the initial reports: the first proposal of each item
+    (none when validating: the decision is the proposal) and the list of findings."""
+
+    items: list[ProposalText] = []
+    findings: Annotated[list[FindingInput], _lenient(FindingInput)] = []
 
 
 class AmendmentInput(_Answer):
@@ -135,8 +172,27 @@ class StatementItem(_Answer):
     vote: VoteInput | None = None
 
 
+class FindingStance(_Answer):
+    """What a speaker says about a finding: confirm it (support), qualify it or rebut it."""
+
+    number: Annotated[int, BeforeValidator(_number)]
+    stance: Stance
+    reason: str = ""
+    evidence: list[Evidence] = []
+
+
+class NewFinding(_Answer):
+    """A finding nobody had raised, brought up during a round."""
+
+    item: int
+    text: str = Field(min_length=1)
+    evidence: list[Evidence] = []
+
+
 class StatementAnswer(_Answer):
     items: list[StatementItem] = Field(min_length=1)
+    findings: Annotated[list[FindingStance], _lenient(FindingStance)] = []
+    new_findings: Annotated[list[NewFinding], _lenient(NewFinding)] = []
 
 
 class MinutesItem(_Answer):

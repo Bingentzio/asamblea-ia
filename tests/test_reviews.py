@@ -8,8 +8,8 @@ from asamblea.engine.state import load_review
 def test_estimate_matches_the_spec():
     # 5 reports + 1 proposal + 10 statements + 1 minutes.
     assert estimate_calls(5, 2, "code_review") == 17
-    # Validating a decision: the decision is the proposal, no call for it.
-    assert estimate_calls(5, 2, "validate_decision") == 16
+    # Validating a decision: the decision is the proposal, but the secretary still lists the findings.
+    assert estimate_calls(5, 2, "validate_decision") == 17
 
 
 def test_quorum_warns_about_missing_viewpoints(db):

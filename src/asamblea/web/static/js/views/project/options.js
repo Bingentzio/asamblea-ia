@@ -5,7 +5,7 @@ import { t, tn } from "../../texts.js";
 const ROUND_CHOICES = [1, 2, 3, 4];
 const QUICK_MODE = { speakers: 3, rounds: 1 };
 
-/** Folded advanced options: rounds, pause between rounds, call cap and quick mode. */
+/** Folded advanced options: rounds, pause between rounds, early close, call cap and quick mode. */
 export function options({ state, form, redraw, changed }) {
   // Without a cap of their own, real connections get one a little above the estimate.
   const fallback = state.preview?.default_max_calls ?? null;
@@ -31,6 +31,13 @@ export function options({ state, form, redraw, changed }) {
     checked: form.pause_between_rounds,
     onChange: (event) => {
       form.pause_between_rounds = event.target.checked;
+    },
+  });
+  const closeEarly = h("input", {
+    type: "checkbox",
+    checked: form.close_early,
+    onChange: (event) => {
+      form.close_early = event.target.checked;
     },
   });
   const maxCalls = h("input", {
@@ -89,6 +96,7 @@ export function options({ state, form, redraw, changed }) {
       { class: "options-body" },
       h("label", { class: "field inline" }, h("span", {}, t("ui.project.rounds")), rounds),
       h("label", { class: "check" }, pause, t("ui.project.pause")),
+      h("label", { class: "check" }, closeEarly, t("ui.project.close_early")),
       h(
         "label",
         { class: "field inline" },

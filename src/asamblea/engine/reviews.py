@@ -78,6 +78,8 @@ class ConveneRequest(BaseModel):
     connection_id: int
     rounds: int = DEFAULT_ROUNDS
     pause_between_rounds: bool = True
+    # Go to the last round as soon as nothing is left to debate.
+    close_early: bool = True
     max_calls: int | None = None
     # Files the person ticked before launching; None sends every file (as many as fit).
     included_paths: list[str] | None = None
@@ -120,16 +122,18 @@ def context_preview(
 
 
 def needs_proposal_call(review_type: str) -> bool:
-    """When validating a decision, the decision itself is the proposal: no call needed."""
+    """When validating a decision, the decision itself is the proposal: the secretary's
+    call after the reports only lists the findings."""
     return review_type != "validate_decision"
 
 
 def estimate_calls(speakers: int, rounds: int, review_type: str = "code_review") -> int:
-    """Reports + proposal + one statement per speaker and round + minutes.
+    """Reports + findings and proposal + one statement per speaker and round + minutes.
 
-    With 5 speakers and 2 rounds: 5 + 1 + 10 + 1 = 17.
+    With 5 speakers and 2 rounds: 5 + 1 + 10 + 1 = 17. It is the most: rounds with nothing
+    left to debate are skipped.
     """
-    return speakers + int(needs_proposal_call(review_type)) + speakers * rounds + 1
+    return speakers + 1 + speakers * rounds + 1
 
 
 # Rough sizes, in tokens, to estimate a review before convening it. Measured on
@@ -167,8 +171,7 @@ def estimate_tokens(
     reads = read_chars if read_chars is not None else [context_chars] * speakers
     code = [chars // CHARS_PER_TOKEN for chars in reads]
     total = speakers * _INSTRUCTIONS + sum(code) + searchers * _SEARCH
-    if needs_proposal_call(review_type):
-        total += _INSTRUCTIONS + speakers * _STATEMENT
+    total += _INSTRUCTIONS + speakers * _STATEMENT  # the secretary: findings and proposal
     fragments = sum(min(c, _FRAGMENTS) for c in code) / speakers if speakers else 0
     for spoken in range(speakers, speakers * (rounds + 1)):
         total += _INSTRUCTIONS + round(fragments) + spoken * _STATEMENT
@@ -240,8 +243,8 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     with transaction(conn):
         review_id = conn.execute(
             "INSERT INTO review (project_id, question, review_type, connection_id, language,"
-            " rounds_planned, pause_between_rounds, max_calls, code_commits, context_left_out,"
-            " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " rounds_planned, pause_between_rounds, close_early, max_calls, code_commits,"
+            " context_left_out, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 project.id,
                 request.question,
@@ -250,6 +253,7 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
                 request.language,
                 request.rounds,
                 int(request.pause_between_rounds),
+                int(request.close_early),
                 max_calls,
                 json.dumps(commits),
                 json.dumps(context.left_out),

@@ -71,6 +71,7 @@ class DemoProvider:
         builder = {
             "initial_report": self._initial_report,
             "proposal": self._proposal,
+            "findings": self._proposal,
             "statement": self._statement,
             "minutes": self._minutes,
             "question_speaker": self._answer,
@@ -156,15 +157,46 @@ class DemoProvider:
         return {"items": items}
 
     def _proposal(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
-        return {
-            "items": [
+        """The secretary after the reports: each risk the reports named, once, with who
+        named it; and the first proposal, unless a decision is being validated."""
+        raised: dict[tuple[int, str], list[str]] = {}
+        for statement in review.statements_in(0):
+            for stance in statement.stances:
+                for risk in stance.risks:
+                    key = (review.position_of(stance.agenda_item_id), risk)
+                    raised.setdefault(key, []).append(statement.profile_id)
+        answer: dict = {
+            "findings": [
+                {"item": item, "text": risk, "raised_by": speakers}
+                for (item, risk), speakers in list(raised.items())[:8]
+            ]
+        }
+        if request.task == "proposal":
+            answer["items"] = [
                 {
                     "item": item.position,
                     "text": rng.choice(self.samples["proposal"]).format(title=item.title),
                 }
                 for item in review.items
             ]
-        }
+        return answer
+
+    def _on_findings(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> list:
+        """A stance on a few findings of others, first those only one speaker saw."""
+        others = [f for f in review.findings if request.speaker_id not in f.raised_by]
+        others.sort(key=lambda f: len(f.raised_by))
+        said = []
+        for finding in others[:2]:
+            stance = rng.choices(["support", "qualify", "rebut"], (4, 2, 1))[0]
+            said.append(
+                {
+                    "number": finding.number,
+                    "stance": stance,
+                    "reason": rng.choice(self.samples["finding_reasons"][stance]),
+                    "evidence": self._evidence(rng, review),
+                }
+            )
+        return said
 
     def _statement(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
         others = [p.id for p in review.speakers if p.id != request.speaker_id]
@@ -208,7 +240,7 @@ class DemoProvider:
                 )
                 entry["vote"] = {"vote": vote, "reason": rng.choice(self.samples["vote_reasons"][vote])}
             items.append(entry)
-        return {"items": items}
+        return {"items": items, "findings": self._on_findings(rng, request, review), "new_findings": []}
 
     def _minutes(self, rng: random.Random, request: CompletionRequest, review: ReviewState) -> dict:
         texts = self.samples["minutes"]

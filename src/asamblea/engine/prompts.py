@@ -13,6 +13,9 @@ What is sent, and in which order:
   cited (and verified) in the debate. Those who read the structure get the list
   of files and the documents; those who read only the question, nothing else.
   Some may also search the internet.
+* After the initial reports the secretary lists their findings, each once. The
+  rounds are about that list: a speaker reads it, and what was said in the
+  rounds, instead of every report whole.
 * Agenda items and amendments are numbered as the person sees them (item 1,
   amendment 3), never by database id. Participants are named by their name.
 * What is the same for everyone goes first and what changes goes last: the
@@ -307,7 +310,7 @@ def cited_ranges(state: ReviewState, budget: int = FRAGMENTS_BUDGET) -> dict[str
     wanted: dict[str, list[tuple[int, int]]] = {}
     used = 0
     for statement in sorted(state.statements, key=lambda s: (s.round, s.turn), reverse=True):
-        for stance in statement.stances:
+        for stance in statement.all_stances:
             for e in stance.evidence:
                 if e.check_status not in ("verified", "found_elsewhere") or not e.found_path:
                     continue
@@ -413,10 +416,55 @@ def render_statement(state: ReviewState, statement: StatementRecord) -> str:
 def _debate(state: ReviewState, include_reports: bool = True) -> str:
     shown = [s for s in state.statements if include_reports or s.round > 0]
     if not shown:
-        return "Nobody has spoken yet."
+        return "Nobody has spoken in the rounds yet." if state.statements else "Nobody has spoken yet."
     return "Debate so far (citation check in brackets):\n" + "\n".join(
         render_statement(state, s) for s in shown
     )
+
+
+def _evidence_note(stance) -> str:
+    checked = [e.check_status for e in stance.evidence if e.check_status]
+    return f" [citations: {', '.join(checked)}]" if checked else ""
+
+
+def _findings(state: ReviewState) -> str:
+    """The findings, each once, with who raised it and what the others said about it."""
+    lines = ["Findings (each claim once; name them by their number):"]
+    for finding in state.findings:
+        status = moderator.finding_status(state, finding)
+        origin = "the initial reports" if finding.round == 0 else f"round {finding.round}"
+        line = (
+            f"- Finding {finding.number} (item {state.position_of(finding.agenda_item_id)}, from "
+            f"{origin}), raised by {_names(state, finding.raised_by) or 'nobody named'}: {finding.text}"
+        )
+        if status["seen_by_one"] and not status["disputed"]:
+            line += " [only one speaker saw it; nobody has checked it]"
+        lines.append(line)
+        for profile_id, stance in status["said"].items():
+            verb = {"support": "confirms", "qualify": "qualifies", "rebut": "rebuts"}[stance.stance]
+            lines.append(f"    {_names(state, [profile_id])} {verb}: {stance.reason}{_evidence_note(stance)}")
+    return "\n".join(lines)
+
+
+def _report_stances(state: ReviewState) -> str:
+    """Where each speaker stood in their initial report, in one line per item."""
+    lines = ["Stances in the initial reports:"]
+    for item in state.items:
+        said = [
+            f"{_names(state, [st.profile_id])} {s.stance}"
+            for st in state.statements_in(0)
+            if (s := st.stance_on(item.id))
+        ]
+        lines.append(f"- Item {item.position}: {'; '.join(said)}")
+    return "\n".join(lines)
+
+
+def _debate_in_rounds(state: ReviewState) -> str:
+    """What a speaker reads of the debate in a round: the findings and what the rounds
+    said, not every report. Without findings (older reviews), the whole debate."""
+    if not state.findings:
+        return _debate(state)
+    return "\n\n".join([_findings(state), _report_stances(state), _debate(state, include_reports=False)])
 
 
 # --- one builder per step ------------------------------------------------------------
@@ -459,19 +507,39 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     )
 
 
+MAX_FINDINGS = 12
+
+FINDINGS_RULES = f"""\
+List the findings of the initial reports in "findings": every distinct claim that matters for \
+the decision (a defect, a risk, a fact, an option), each once. Merge those that say the same \
+thing; keep apart those that differ. Write each in one or two sentences, concrete enough to be \
+checked: name the file, the figure or the fact. In "raised_by" put the id of every speaker who \
+said it. At most {MAX_FINDINGS}, the most important first. Do not add findings of your own and \
+do not drop one because only one speaker saw it: those are the ones worth checking."""
+
+
 def proposal(state: ReviewState) -> CompletionRequest:
-    example = {"items": [{"item": 1, "text": "..."}]}
+    """The secretary's call after the initial reports: the list of findings and, unless a
+    decision is being validated (it is the proposal itself), the first proposal."""
+    drafting = state.review_type != "validate_decision"
+    example: dict = {"findings": [{"item": 1, "text": "...", "raised_by": ["profile id"]}]}
+    draft = ""
+    if drafting:
+        example = {"items": [{"item": 1, "text": "..."}], **example}
+        draft = f"""\
+Draft the first proposal for each agenda item from the initial reports: one short, concrete \
+statement, not a question, that the assembly can amend and vote on. Here the proposal is \
+{PROPOSAL_FOCUS.get(state.review_type, "what to do")}. Do not add your own opinion.
+"""
     prompt = f"""\
 {_summons(state)}
 
 {_debate(state)}
 
-Draft the first proposal for each agenda item from the initial reports: one short, concrete \
-statement, not a question, that the assembly can amend and vote on. Here the proposal is \
-{PROPOSAL_FOCUS.get(state.review_type, "what to do")}. Do not add your own opinion.
+{draft}{FINDINGS_RULES}
 JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     return CompletionRequest(
-        task="proposal",
+        task="proposal" if drafting else "findings",
         system=secretary_system(state),
         prompt=prompt,
         expect_json=True,
@@ -506,6 +574,20 @@ FINAL_ROUND_RULES = (
 )
 
 
+FINDING_RULES = (
+    "Findings. In \"findings\", take a stance on the findings you can judge from your role and "
+    "your material, first those only one speaker saw: support one only if you checked it "
+    "yourself (say how, with evidence), rebut one that is wrong (with evidence) or qualify one "
+    "that is only partly right. Agreeing is not checking. Leave out the ones you cannot judge "
+    "and the ones you already answered, unless you changed your mind."
+)
+
+NEW_FINDING_RULES = (
+    "If you see something that matters and no finding says it, add it in \"new_findings\", "
+    "with its evidence; otherwise leave that list empty."
+)
+
+
 def statement(state: ReviewState, profile: Profile, round_number: int) -> CompletionRequest:
     is_final = round_number == state.final_round
     example: dict = {
@@ -527,10 +609,21 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
     rules = (
         FINAL_ROUND_RULES if is_final else AMENDMENT_RULES + " Do not vote yet."
     )
+    answer: dict = {"items": [example]}
+    on_findings = ""
+    if state.findings:
+        answer["findings"] = [
+            {"number": 1, "stance": "support | qualify | rebut", "reason": "...", "evidence": []}
+        ]
+        on_findings = FINDING_RULES
+        if not is_final:
+            answer["new_findings"] = [{"item": 1, "text": "...", "evidence": []}]
+            on_findings += " " + NEW_FINDING_RULES
+        on_findings += "\n"
     prompt = f"""\
 {_summons(state)}
 
-{_debate(state)}
+{_debate_in_rounds(state)}
 
 {_material_in_rounds(state, profile)}
 
@@ -545,8 +638,8 @@ number in "item".
 For each item: support, qualify or rebut, always with a reason, and say whose argument you \
 answer in "target". {NO_REPETITION}
 If you changed your position, set "changed_position" and say what convinced you.
-{rules}
-JSON shape: {json.dumps({"items": [example]}, ensure_ascii=False)}"""
+{on_findings}{rules}
+JSON shape: {json.dumps(answer, ensure_ascii=False)}"""
     return CompletionRequest(
         task="statement",
         system=speaker_system(state),
@@ -573,8 +666,12 @@ text and do not list the tasks again.
 the outcome.
 - tasks: concrete actions. "owner" is the name of a participant, or empty.
 - assumptions_to_check: what nobody verified.
+Agreement between participants is not proof: they may share a model. Give weight to what was \
+checked against the material (a finding confirmed by someone else, a verified citation) and to \
+objections that still stand, not to how many agree. A finding that only one participant saw and \
+nobody checked goes in assumptions_to_check, not in an agreement.
 Refer to participants by their name (for example "Ane"), never by their id; to agenda items \
-by their number; to amendments by their number."""
+by their number; to amendments and findings by their number."""
 
 
 VERDICT_WORDS = {
@@ -647,6 +744,8 @@ def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
 {_proposals(state)}
 
 {_amendment_outcomes(state)}
+
+{_findings(state) if state.findings else ""}
 
 {_debate(state)}
 

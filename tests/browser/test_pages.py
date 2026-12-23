@@ -738,3 +738,26 @@ def test_after_the_debate_everyone_answers_a_question_side_by_side(app_page, ser
     question = app_page.locator(".question").filter(has_text="¿Qué haríais primero?")
     expect(question.locator(".answer")).to_have_count(3, timeout=20_000)
     expect(question.get_by_text("A todos los ponentes:")).to_be_visible()
+
+
+def test_the_room_lists_the_findings_and_the_minutes_what_only_one_saw(app_page, server):
+    review_id = convene_by_api(app_page, server, rounds=2, close_early=False)
+    wait_until_stopped(app_page, server, review_id)
+    app_page.goto(f"{server.url}/#/revision/{review_id}")
+    findings = app_page.locator("section.findings")
+    expect(findings.locator("summary")).to_contain_text("Hallazgos")
+    findings.locator("summary").click()
+    expect(findings.locator(".finding").first).to_contain_text("Lo señaló:")
+    # What a speaker says about a finding is shown with their statement, and leads to it.
+    app_page.locator(".statements summary", has_text="Ronda 1").click()
+    app_page.locator(".stance.on-finding a").first.click()
+    expect(findings.locator(".finding").first).to_be_in_viewport()
+    app_page.goto(f"{server.url}/#/revision/{review_id}/acta")
+    expect(app_page.get_by_role("heading", name="Lo que solo vio uno")).to_be_visible()
+    expect(app_page.get_by_role("heading", name="Qué aportó el debate")).to_be_visible()
+
+
+def test_convening_can_keep_every_round(app_page):
+    app_page.locator("details.options summary").click()
+    box = app_page.get_by_label("Pasar a la votación si no queda nada que debatir")
+    expect(box).to_be_checked()

@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from asamblea.engine.state import AmendmentRecord, ReviewState, StanceRecord
+from asamblea.engine.state import AmendmentRecord, FindingRecord, ReviewState, StanceRecord
 
 Outcome = Literal["agreement", "rejected", "no_majority", "disagreement", "no_vote"]
 
@@ -187,6 +187,77 @@ def item_outcome(state: ReviewState, agenda_item_id: int) -> Outcome:
     return "no_majority"
 
 
+# --- findings --------------------------------------------------------------------------------
+
+
+def finding_status(state: ReviewState, finding: FindingRecord) -> dict:
+    """Who confirmed, qualified and rebutted a finding, by the last thing each one said.
+
+    ``seen_by_one``: a single speaker raised it and nobody else confirmed it, so it rests
+    on one reading. ``disputed``: someone qualified or rebutted it.
+    """
+    last: dict[str, StanceRecord] = {}
+    for statement in sorted(state.statements, key=lambda s: (s.round, s.turn)):
+        for stance in statement.findings:
+            if stance.finding == finding.number:
+                last[statement.profile_id] = stance
+    by = {
+        kind: [p for p, s in last.items() if s.stance == kind]
+        for kind in ("support", "qualify", "rebut")
+    }
+    confirmed = [p for p in by["support"] if p not in finding.raised_by]
+    return {
+        "confirmed_by": confirmed,
+        "qualified_by": by["qualify"],
+        "rebutted_by": by["rebut"],
+        "seen_by_one": len(set(finding.raised_by)) <= 1 and not confirmed,
+        "disputed": bool(by["qualify"] or by["rebut"]),
+        "said": {p: s for p, s in last.items()},
+    }
+
+
+def findings_summary(state: ReviewState) -> list[dict]:
+    """Every finding with who raised, confirmed, qualified and rebutted it: for the minutes
+    and the screens."""
+    found = []
+    for finding in state.findings:
+        status = finding_status(state, finding)
+        found.append(
+            {
+                "number": finding.number,
+                "position": state.position_of(finding.agenda_item_id),
+                "text": finding.text,
+                "round": finding.round,
+                "raised_by": finding.raised_by,
+                **{k: status[k] for k in ("confirmed_by", "qualified_by", "rebutted_by", "seen_by_one")},
+            }
+        )
+    return found
+
+
+def nothing_to_debate(state: ReviewState, after_round: int) -> str | None:
+    """Why the next round can be the last one, or None if there is still something to debate.
+
+    After the initial reports: every speaker took the same stance on every item. After a
+    round: it brought no new finding, no amendment, no change of position and nobody
+    rebutted a finding. Fixed rules, no AI.
+    """
+    if after_round == 0:
+        for item in state.items:
+            stances = {s.stance for st in state.statements_in(0) if (s := st.stance_on(item.id))}
+            if len(stances) > 1:
+                return None
+        return "unanimous_reports"
+    said = state.statements_in(after_round)
+    moved = (
+        any(f.round == after_round for f in state.findings)
+        or any(a.round == after_round for a in state.amendments)
+        or any(s.changed_position for st in said for s in st.stances)
+        or any(s.stance == "rebut" for st in said for s in st.findings)
+    )
+    return None if moved else "nothing_new"
+
+
 # --- what the debate added ------------------------------------------------------------------
 
 
@@ -222,8 +293,14 @@ def position_changes(state: ReviewState) -> list[dict]:
 def debate_contribution(state: ReviewState) -> dict:
     """What the rounds added to the initial reports, counted without AI: whether the
     debate was worth what it cost."""
+    statuses = [finding_status(state, f) for f in state.findings]
     return {
         "rounds": state.last_completed_round,
+        # Why rounds were skipped, if they were.
+        "closed_early": state.closed_early,
+        "findings_in_rounds": [f.number for f in state.findings if f.round > 0],
+        "findings_confirmed": sum(bool(s["confirmed_by"]) for s in statuses),
+        "findings_rebutted": sum(bool(s["rebutted_by"]) for s in statuses),
         "position_changes": position_changes(state),
         "amendments_incorporated": [a.number for a in state.amendments if a.status == "incorporated"],
         "objections_standing": sum(len(unanswered_objections(state, i.id)) for i in state.items),

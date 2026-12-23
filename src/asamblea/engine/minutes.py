@@ -76,12 +76,13 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
                 ],
             }
         )
-    evidence = [e for s in state.statements for st in s.stances for e in st.evidence]
+    evidence = [e for s in state.statements for st in s.all_stances for e in st.evidence]
     return {
         "secretary": draft.model_dump(),
         "items": items,
         "evidence_basis": dict(Counter(e.basis for e in evidence)),
         "citation_status": dict(Counter(e.check_status for e in evidence if e.check_status)),
+        "findings": moderator.findings_summary(state),
         "contribution": moderator.debate_contribution(state),
         "speakers": {p.id: p.label for p in state.speakers},
         "files_sent": len(state.files),
@@ -194,6 +195,7 @@ def render_markdown(
     out += _tasks(payload)
     out += _ballot(state, payload)
     out += _disagreements(payload)
+    out += _findings(payload)
     out += _section("change_minds", [w for item in payload["items"] for w in item["what_would_change_minds"]])
     out += _section("assumptions", payload["secretary"]["assumptions_to_check"])
     names = payload["speakers"]
@@ -418,6 +420,37 @@ def _disagreements(payload: dict) -> list[str]:
     return _section("disagreements", lines)
 
 
+def _who(ids: list[str], names: dict[str, str]) -> str:
+    return ", ".join(names.get(i, i) for i in ids)
+
+
+def finding_line(finding: dict, names: dict[str, str]) -> str:
+    """A finding with who said it and what the others made of it."""
+    line = text(
+        "minutes.finding", number=finding["number"], position=finding["position"], text=finding["text"]
+    )
+    if finding["raised_by"]:
+        line += " " + text("minutes.finding_raised_by", names=_who(finding["raised_by"], names))
+    for key in ("confirmed_by", "qualified_by", "rebutted_by"):
+        if finding[key]:
+            line += " " + text(f"minutes.finding_{key}", names=_who(finding[key], names))
+    return line
+
+
+def _findings(payload: dict) -> list[str]:
+    """What only one speaker saw and nobody checked, first; then every finding. Minutes
+    from before findings existed have none."""
+    findings = payload.get("findings")
+    if not findings:
+        return []
+    names = payload["speakers"]
+    alone = [f for f in findings if f["seen_by_one"] and not f["rebutted_by"]]
+    out = ["", f"## {text('minutes.seen_by_one')}", "", text("minutes.seen_by_one_note"), ""]
+    out += _bullets([finding_line(f, names) for f in alone])
+    out += ["", f"## {text('minutes.findings')}", ""]
+    return out + _bullets([finding_line(f, names) for f in findings])
+
+
 def _contribution(payload: dict) -> list[str]:
     """What the rounds added to the initial reports. Older minutes do not have it."""
     added = payload.get("contribution")
@@ -425,6 +458,13 @@ def _contribution(payload: dict) -> list[str]:
         return []
     names = payload["speakers"]
     lines = []
+    if added.get("findings_in_rounds"):
+        numbers = ", ".join(str(n) for n in added["findings_in_rounds"])
+        lines.append(text("minutes.contribution_new_findings", numbers=numbers))
+    if added.get("findings_confirmed"):
+        lines.append(text("minutes.contribution_confirmed", count=added["findings_confirmed"]))
+    if added.get("findings_rebutted"):
+        lines.append(text("minutes.contribution_rebutted", count=added["findings_rebutted"]))
     for change in added["position_changes"]:
         line = text(
             "minutes.position_change",
@@ -443,6 +483,8 @@ def _contribution(payload: dict) -> list[str]:
         lines.append(text("minutes.contribution_objections", count=added["objections_standing"]))
     if not lines:
         lines = [text("minutes.contribution_nothing")]
+    if added.get("closed_early"):
+        lines.append(text("minutes.closed_early_" + added["closed_early"]))
     return ["", f"## {text('minutes.contribution')}", "", text("minutes.contribution_note"), "",
             *[f"- {line}" for line in lines]]
 

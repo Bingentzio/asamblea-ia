@@ -33,6 +33,15 @@ risks:
   - "[Demo] Nadie del equipo actual conoce bien esta parte."
   - "[Demo] El cambio genera trabajo de soporte que no se ha previsto."
 
+finding_reasons:
+  support:
+    - "[Demo] Lo he comprobado en lo que leo: es así."
+    - "[Demo] Confirmado: lo citado dice justo eso."
+  qualify:
+    - "[Demo] Es cierto solo en parte: ocurre en un caso concreto, no siempre."
+  rebut:
+    - "[Demo] No es así: lo citado muestra que ese caso ya está tratado."
+
 proposal:
   - "[Demo] Aceptar «{title}» si antes se prueba con un caso real"
   - "[Demo] Seguir adelante con «{title}» limitando el alcance a lo imprescindible"

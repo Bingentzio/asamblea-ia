@@ -2,7 +2,13 @@ import json
 
 import pytest
 
-from asamblea.engine.schemas import ModelOutputError, ProposalDraft, StatementAnswer, parse_answer
+from asamblea.engine.schemas import (
+    InitialReport,
+    ModelOutputError,
+    ProposalDraft,
+    StatementAnswer,
+    parse_answer,
+)
 
 GOOD = '{"items": [{"item": 1, "text": "Hacerlo"}]}'
 
@@ -24,7 +30,7 @@ def test_extra_fields_are_ignored():
 @pytest.mark.parametrize("bad", ["no json here", "{broken", '{"items": []}', '{"items": [{"text": "x"}]}'])
 def test_bad_answers(bad):
     with pytest.raises(ModelOutputError):
-        parse_answer(bad, ProposalDraft)
+        parse_answer(bad, InitialReport)
 
 
 def test_text_after_the_json_is_ignored():

@@ -89,6 +89,9 @@ def convene(db, project):
             "connection_id": project.default_connection_id,
             "rounds": 2,
             "pause_between_rounds": False,
+            # Scripted speakers agree on everything, which would skip rounds: tests of the
+            # rounds keep them all, and those of the early close ask for it.
+            "close_early": False,
         }
         fields.update(overrides)
         return reviews.convene(db, reviews.ConveneRequest(**fields))
@@ -100,7 +103,8 @@ class ScriptedProvider:
     """Answers each call from a script, so a test can build exact situations.
 
     ``overrides`` maps (task, speaker_id, round) to fields merged into every item
-    of that answer. Round is 0 for initial reports and None for the proposal and
+    of that answer; under ``"_top"``, fields of the answer itself (``findings``,
+    ``new_findings``). Round is 0 for initial reports and None for the proposal and
     the minutes.
     """
 
@@ -117,7 +121,8 @@ class ScriptedProvider:
             raise ProviderError("usage limit reached")
         review = request.review
         key = (request.task, request.speaker_id, request.round)
-        extra = self.overrides.get(key, {})
+        extra = dict(self.overrides.get(key, {}))
+        top = extra.pop("_top", {})
         items = [item.position for item in review.items]
         if request.task == "initial_report":
             body = {"items": [{"item": i, "stance": "support", "reason": "ok",
@@ -130,8 +135,11 @@ class ScriptedProvider:
             if request.round == review.final_round:
                 item["vote"] = {"vote": "for", "reason": "bien"}
             body = {"items": [{**item, "item": i, **extra} for i in items]}
+        elif request.task == "findings":
+            body = {"findings": []}
         else:
             body = {"summary": "Resumen", "items": [], **extra}
+        body.update(top)
         return CompletionResult(text=json.dumps(body), model="scripted")
 
 

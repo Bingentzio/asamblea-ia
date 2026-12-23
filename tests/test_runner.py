@@ -111,6 +111,9 @@ def test_validating_a_decision_uses_it_as_proposal(db, convene, scripted):
     state = ReviewRunner(db, provider).run(review_id)
     assert not any(r.task == "proposal" for r in provider.requests)
     assert state.proposals[state.items[0].id] == decision
+    # The secretary still makes one call, only for the findings: no proposal is asked for.
+    [listing] = [r for r in provider.requests if r.task == "findings"]
+    assert "List the findings" in listing.prompt and "Draft the first proposal" not in listing.prompt
 
 
 def test_turns_rotate_and_rebutted_speakers_reply_first(db, convene, scripted):
@@ -235,7 +238,7 @@ def test_minutes_say_what_the_debate_added(db, convene, scripted):
 def test_minutes_say_so_when_the_debate_added_nothing(db, convene, scripted):
     ReviewRunner(db, scripted()).run(convene())
     markdown = db.execute("SELECT markdown FROM minutes").fetchone()["markdown"]
-    assert "Nada: las rondas no cambiaron ninguna postura ni el texto de la propuesta." in markdown
+    assert "Nada: las rondas no cambiaron ninguna postura ni el texto de la propuesta" in markdown
 
 
 def test_jsonl_export_has_every_call_in_order(db, convene):

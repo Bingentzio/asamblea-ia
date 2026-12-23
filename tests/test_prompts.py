@@ -91,8 +91,8 @@ def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
         assert prompts.REVIEW_GOALS[review_type] in by_task["initial_report"].prompt
         assert prompts.STANCE_MEANING[review_type] in by_task["initial_report"].prompt
 
-    # Validating a decision: the decision itself is the proposal, no call for it.
-    assert "proposal" not in seen["validate_decision"]
+    # Validating a decision: the decision itself is the proposal; the call only lists findings.
+    assert "proposal" not in seen["validate_decision"] and "findings" in seen["validate_decision"]
     for review_type in ("code_review", "propose_changes", "assess_idea", "explore_options"):
         assert prompts.PROPOSAL_FOCUS[review_type] in seen[review_type]["proposal"].prompt
     # An idea is never put to a plain yes or no: what is voted is the cheapest test.

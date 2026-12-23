@@ -36,6 +36,7 @@ def convene(client, project, **overrides):
         "connection_id": project["default_connection_id"],
         "rounds": 1,
         "pause_between_rounds": False,
+        "close_early": False,
         **overrides,
     }
     return client.post("/api/reviews", json=body, headers=WRITE)

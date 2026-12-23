@@ -57,6 +57,7 @@ export function showProject(main, projectId) {
     speaker_ids: [],
     rounds: 2,
     pause_between_rounds: true,
+    close_early: true, // Go to the vote as soon as nothing is left to debate.
     max_calls: "",
     connection_id: null,
     selected: new Set(), // Paths of the files ticked.
@@ -300,6 +301,7 @@ export function showProject(main, projectId) {
       connection_id: form.connection_id,
       rounds: form.rounds,
       pause_between_rounds: form.pause_between_rounds,
+      close_early: form.close_early,
       max_calls: maxCalls > 0 ? maxCalls : null,
       context_budget: form.budget,
       // In the order they are listed, which is the order they are sent in.

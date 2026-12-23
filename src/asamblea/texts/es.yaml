@@ -293,13 +293,26 @@ minutes:
   supported_by: "La apoyaban: {names}."
   objected_by: "Se opusieron: {names}."
   preferred: "Prefería la enmienda {numbers}, que quedó fuera."
+  seen_by_one: Lo que solo vio uno
+  seen_by_one_note: "Hallazgos que señaló un solo ponente y nadie más comprobó. No son acuerdos: conviene comprobarlos."
+  findings: Hallazgos
+  finding: "Hallazgo {number} (punto {position}): {text}"
+  finding_raised_by: "Lo señaló: {names}."
+  finding_confirmed_by: "Lo comprobó: {names}."
+  finding_qualified_by: "Lo matizó: {names}."
+  finding_rebutted_by: "Lo rebatió: {names}."
+  contribution_new_findings: "Hallazgos que nacieron en las rondas, no en los informes: {numbers}."
+  contribution_confirmed: "Hallazgos que otro ponente comprobó: {count}."
+  contribution_rebutted: "Hallazgos rebatidos: {count}."
+  closed_early_unanimous_reports: "Se pasó a la votación tras los informes previos: todos tenían la misma postura."
+  closed_early_nothing_new: "Se pasó a la votación antes de lo previsto: la última ronda no trajo nada nuevo."
   contribution: Qué aportó el debate
   contribution_note: "Lo que cambiaron las rondas respecto a los informes previos, contado sin IA."
   position_change: "{name} cambió de postura en el punto {position}: de «{before}» a «{after}»."
   convinced_by: "Le convenció: {reason}"
   contribution_amendments: "Enmiendas que entraron en la propuesta: {numbers}."
   contribution_objections: "Objeciones con pruebas que siguen en pie: {count}."
-  contribution_nothing: "Nada: las rondas no cambiaron ninguna postura ni el texto de la propuesta."
+  contribution_nothing: "Nada: las rondas no cambiaron ninguna postura ni el texto de la propuesta, y no comprobaron ni rebatieron ningún hallazgo."
   evidence: Respaldo
   evidence_line: "{label}: {count}"
   citations_line: "Citas: {details}"
@@ -504,6 +517,7 @@ ui:
     limit_summary_one: "tope de 1 llamada"
     rounds: Rondas
     pause: Parar entre rondas para que puedas pedir la palabra
+    close_early: Pasar a la votación si no queda nada que debatir
     max_calls: Tope de llamadas
     max_calls_hint: Vacío para no poner tope.
     max_calls_default_hint: "Vacío: se para en {count} llamadas, un poco más de lo previsto. Después puedes seguir."
@@ -782,8 +796,19 @@ ui:
     adjourn: Levantar la sesión
     adjourn_confirm: ¿Levantar la sesión? Habrá una última ronda para que los ponentes voten y después la secretaria redactará el acta.
     statements: Intervenciones
+    findings: Hallazgos
+    findings_note: "Lo que afirman los informes y el debate, cada cosa una vez. Las rondas tratan de esta lista."
+    finding_number: "Hallazgo {n}"
+    finding_from_round: "nació en la ronda {n}"
+    finding_seen_by_one: Solo lo vio uno
+    on_finding: "Sobre el hallazgo {n}"
+    raises_finding: "Añade el hallazgo {n}"
+    closed_early_unanimous_reports: "Todos tenían la misma postura en los informes previos: se pasa directamente a la ronda de votación."
+    closed_early_nothing_new: "La última ronda no trajo nada nuevo: la siguiente es la de votación."
     statement_count: "· {n} intervenciones"
     statement_count_one: "· 1 intervención"
+    findings_count: "· {n} hallazgos"
+    findings_count_one: "· 1 hallazgo"
     nobody_yet: Todavía no ha hablado nadie.
     report: Informe previo
     round: "Ronda {n}"

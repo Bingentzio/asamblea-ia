@@ -11,6 +11,7 @@ import { actions, createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { reviewActions } from "../review-actions.js";
 import { agendaAndProposal } from "./agenda.js";
+import { findingsList } from "./findings.js";
 import { hall } from "./hall.js";
 import { minutesLink, personPanel } from "./person-panel.js";
 import { phases } from "./phases.js";
@@ -23,6 +24,7 @@ const RELOAD_ON = [
   "statement_added",
   "proposal_ready",
   "round_finished",
+  "closed_early",
   "awaiting_person",
   "interrupted",
   "minutes_ready",
@@ -112,11 +114,15 @@ export function showRoom(main, reviewId) {
         ),
       ),
       phases(view),
+      view.closed_early && !["minutes_draft", "approved"].includes(view.status)
+        ? h("p", { class: "notice" }, t(`ui.room.closed_early_${view.closed_early}`))
+        : null,
       state.error ? errorBox(state.error, reload) : null,
       state.actionError ? errorBox(state.actionError) : null,
       personPanel(view, { act, floor: state.floor, redraw: render }),
       agendaAndProposal(view, state, render),
       hall(view, state.current),
+      findingsList(view, state.folds),
       statementsList(view, state.folds),
     );
   }

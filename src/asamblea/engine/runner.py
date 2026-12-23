@@ -3,8 +3,10 @@
 1. Initial reports, one per speaker, blind.
 2. Citation check (no AI), right after each statement, so whoever speaks
    next already sees which quotes were verified.
-3. First proposal per item: one secretary call, or the decision itself.
-4. Rounds. Between rounds the review pauses so the person can ask for the
+3. One secretary call: the findings of the reports, each once, and the first
+   proposal per item (when validating, the decision itself is the proposal).
+4. Rounds, about the findings and the proposal. If nothing is left to debate,
+   the next round becomes the last one. Between rounds the review pauses so the person can ask for the
    floor, continue or adjourn. Speakers vote in the last round, each without
    seeing what the others say in it; adjourning makes the next round the last one.
 5. Minutes, written by the secretary, as a draft.
@@ -37,6 +39,7 @@ from asamblea.engine.minutes import save_draft
 from asamblea.engine.reviews import needs_proposal_call
 from asamblea.engine.schemas import (
     Evidence,
+    FindingStance,
     InitialReport,
     MinutesDraft,
     ModelOutputError,
@@ -129,7 +132,9 @@ class ReviewRunner:
         for round_number in range(1, state.rounds_planned + 1):
             state = self._load(review_id)
             if round_number > state.rounds_planned:
-                break  # Adjourned meanwhile: the closing round was the last one.
+                break  # Adjourned or closed early: the last round was an earlier one.
+            self._close_early(state, round_number)
+            state = self._load(review_id)
             if round_number > state.rounds_allowed:
                 if state.pause_between_rounds:
                     self._set_status(review_id, "awaiting_person")
@@ -143,18 +148,58 @@ class ReviewRunner:
         self._write_minutes(review_id)
 
     def _first_proposals(self, state: ReviewState) -> None:
+        """One secretary call: the findings of the reports and the first proposals. When
+        validating, the decision itself is the proposal and the call only lists findings."""
+        _, result = self._call(state, prompts.proposal(state))
+        answer = parse_answer(result.text, ProposalDraft)
         if not needs_proposal_call(state.review_type):
             texts = {item.id: item.description for item in state.items}
-            self._save_proposals(texts, source="decision")
+            source = "decision"
         else:
-            _, result = self._call(state, prompts.proposal(state))
-            answer = parse_answer(result.text, ProposalDraft)
             texts = {item_id: p.text for item_id, p in _known_items(state, answer.items)}
             missing = {i.position for i in state.items if i.id not in texts}
             if missing:
                 raise ModelOutputError(f"No proposal for items {sorted(missing)}")
-            self._save_proposals(texts, source="secretary")
+            source = "secretary"
+        speaker_ids = {p.id for p in state.speakers}
+        with transaction(self.conn):
+            self._save_proposals(texts, source)
+            for finding in answer.findings[: prompts.MAX_FINDINGS]:
+                agenda = state.item_at(finding.item)
+                if agenda:
+                    raised_by = [p for p in dict.fromkeys(finding.raised_by) if p in speaker_ids]
+                    self._insert_finding(state.id, agenda.id, finding.text, 0, raised_by)
         self._emit("proposal_ready", state.id)
+
+    def _insert_finding(
+        self, review_id: int, agenda_item_id: int, text: str, round_number: int, raised_by: list[str]
+    ) -> int:
+        """Store a finding with the next number of its review. Runs inside a transaction."""
+        number = self.conn.execute(
+            "SELECT COALESCE(MAX(number), 0) + 1 FROM finding WHERE review_id = ?", (review_id,)
+        ).fetchone()[0]
+        return self.conn.execute(
+            "INSERT INTO finding (review_id, agenda_item_id, number, text, round, raised_by)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (review_id, agenda_item_id, number, text, round_number, json.dumps(raised_by)),
+        ).lastrowid
+
+    def _close_early(self, state: ReviewState, round_number: int) -> None:
+        """Before a round that is not the last starts: if nothing is left to debate, make
+        it the last one. Decided once, before anyone speaks in it, so resuming agrees."""
+        if not state.close_early or round_number >= state.rounds_planned:
+            return
+        if state.statements_in(round_number):
+            return
+        reason = moderator.nothing_to_debate(state, round_number - 1)
+        if reason is None:
+            return
+        with transaction(self.conn):
+            self.conn.execute(
+                "UPDATE review SET rounds_planned = ?, closed_early = ?, updated_at = ? WHERE id = ?",
+                (round_number, reason, utc_now(), state.id),
+            )
+        self._emit("closed_early", state.id, round=round_number, reason=reason)
 
     def _run_round(self, review_id: int, round_number: int) -> None:
         state = self._load(review_id)
@@ -280,16 +325,17 @@ class ReviewRunner:
         self,
         statement_id: int,
         agenda_item_id: int,
-        item: ReportItem | StatementItem,
+        item: ReportItem | StatementItem | FindingStance,
         target: str | None,
         risks: list[str],
+        finding_id: int | None = None,
     ) -> int:
         # Initial reports have no position changes; debate statements may have.
         changed = isinstance(item, StatementItem) and item.changed_position
         convinced_by = item.convinced_by if isinstance(item, StatementItem) else None
         stance_id = self.conn.execute(
             "INSERT INTO stance (statement_id, agenda_item_id, stance, target_profile_id, reason,"
-            " risks, changed_position, convinced_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            " risks, changed_position, convinced_by, finding_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 statement_id,
                 agenda_item_id,
@@ -299,6 +345,7 @@ class ReviewRunner:
                 json.dumps(risks, ensure_ascii=False),
                 int(changed),
                 convinced_by,
+                finding_id,
             ),
         ).lastrowid
         for evidence in item.evidence:
@@ -370,17 +417,41 @@ class ReviewRunner:
                         " reason, created_at) VALUES (?, 'speaker', ?, ?, ?, ?)",
                         (item_id, profile_id, vote, reason, utc_now()),
                     )
+            self._save_findings(state, profile_id, round_number, statement_id, answer)
         self._check_citations(state.id)
         self._emit("statement_added", state.id, round=round_number, profile_id=profile_id)
 
     def _save_proposals(self, texts: dict[int, str], source: str) -> None:
-        with transaction(self.conn):
-            for item_id, text in texts.items():
-                self.conn.execute(
-                    "INSERT INTO proposal_version (agenda_item_id, version, text, source, created_at)"
-                    " VALUES (?, 1, ?, ?, ?)",
-                    (item_id, text, source, utc_now()),
-                )
+        """Runs inside a transaction."""
+        for item_id, text in texts.items():
+            self.conn.execute(
+                "INSERT INTO proposal_version (agenda_item_id, version, text, source, created_at)"
+                " VALUES (?, 1, ?, ?, ?)",
+                (item_id, text, source, utc_now()),
+            )
+
+    def _save_findings(
+        self, state: ReviewState, profile_id: str, round_number: int, statement_id: int,
+        answer: StatementAnswer,
+    ) -> None:
+        """What a statement says about findings, and the new ones it raises. In a transaction."""
+        seen: set[int] = set()
+        for said in answer.findings:
+            finding = state.finding_numbered(said.number)
+            if finding is None or finding.number in seen:
+                continue
+            seen.add(finding.number)
+            self._insert_stance(statement_id, finding.agenda_item_id, said, None, [], finding.id)
+        if round_number == state.final_round:
+            return  # Nobody could answer a finding raised in the last round.
+        for new in answer.new_findings:
+            agenda = state.item_at(new.item)
+            if agenda is None:
+                continue
+            finding_id = self._insert_finding(state.id, agenda.id, new.text, round_number, [profile_id])
+            # Whoever raises it backs it, with its evidence.
+            backing = FindingStance(number=0, stance="support", reason=new.text, evidence=new.evidence)
+            self._insert_stance(statement_id, agenda.id, backing, None, [], finding_id)
 
     def _apply_amendments(self, decisions: list[moderator.AmendmentDecision]) -> None:
         if not decisions:
@@ -409,7 +480,7 @@ class ReviewRunner:
         person_text = state.person_text()
         with transaction(self.conn):
             for statement in state.statements:
-                for stance in statement.stances:
+                for stance in statement.all_stances:
                     for record in stance.evidence:
                         if record.check_status is not None:
                             continue

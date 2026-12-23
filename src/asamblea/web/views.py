@@ -48,6 +48,21 @@ class ItemView(AgendaItem):
     speaker_votes: dict[str, int]
 
 
+class FindingView(BaseModel):
+    """A claim of the reports or the debate, with what the others made of it."""
+
+    number: int
+    # The agenda item's number.
+    position: int
+    text: str
+    round: int
+    raised_by: list[str]
+    confirmed_by: list[str]
+    qualified_by: list[str]
+    rebutted_by: list[str]
+    seen_by_one: bool
+
+
 class ReviewView(BaseModel):
     id: int
     project_id: int
@@ -60,6 +75,8 @@ class ReviewView(BaseModel):
     # Hidden from the project's list; nothing deleted.
     archived: bool
     adjourned: bool
+    # Why rounds were skipped (unanimous_reports, nothing_new), if they were.
+    closed_early: str | None = None
     is_running: bool
     phase: Phase
     current_round: int | None
@@ -72,6 +89,7 @@ class ReviewView(BaseModel):
     items: list[ItemView]
     speakers: list[SpeakerView]
     statements: list[StatementRecord]
+    findings: list[FindingView] = []
     amendments: list[AmendmentRecord]
     votes: list[VoteRecord]
     notes: list[PersonNote]
@@ -133,6 +151,7 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         stop_reason=state.stop_reason,
         archived=state.archived,
         adjourned=state.adjourned,
+        closed_early=state.closed_early,
         is_running=is_running,
         phase=phase,
         current_round=current_round,
@@ -147,6 +166,7 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
             SpeakerView(**p.model_dump(include=set(SpeakerView.model_fields))) for p in state.speakers
         ],
         statements=state.statements,
+        findings=[FindingView(**f) for f in moderator.findings_summary(state)],
         amendments=state.amendments,
         votes=state.votes,
         notes=state.notes,

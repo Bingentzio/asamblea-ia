@@ -55,9 +55,24 @@ class AmendmentRecord(BaseModel):
     backed_since: dict[str, int] = {}
 
 
+class FindingRecord(BaseModel):
+    """A claim of the reports or the debate, said once. The rounds are about them."""
+
+    id: int
+    # 1, 2, 3... within the review; prompts and the interface use it.
+    number: int
+    agenda_item_id: int
+    text: str
+    # 0: from the initial reports; N: raised in round N.
+    round: int = 0
+    raised_by: list[str] = []
+
+
 class StanceRecord(BaseModel):
     id: int
     agenda_item_id: int
+    # The number of the finding the stance is about; None when it is about the proposal.
+    finding: int | None = None
     stance: str
     target: str | None = None
     reason: str
@@ -73,7 +88,14 @@ class StatementRecord(BaseModel):
     round: int
     turn: int
     profile_id: str
+    # On the proposal of each item.
     stances: list[StanceRecord] = []
+    # On findings: confirmed (support), qualified or rebutted.
+    findings: list[StanceRecord] = []
+
+    @property
+    def all_stances(self) -> list[StanceRecord]:
+        return self.stances + self.findings
 
     def stance_on(self, agenda_item_id: int) -> StanceRecord | None:
         return next((s for s in self.stances if s.agenda_item_id == agenda_item_id), None)
@@ -110,6 +132,9 @@ class ReviewState(BaseModel):
     rounds_allowed: int
     pause_between_rounds: bool
     adjourned: bool
+    # Go to the last round as soon as nothing is left to debate, and why it was done.
+    close_early: bool = False
+    closed_early: str | None = None
     max_calls: int | None
     calls_made: int
     code_commits: dict[str, str]
@@ -124,6 +149,7 @@ class ReviewState(BaseModel):
     # rest of their text is left blank, so line numbers match the document that day.
     file_fragments: dict[str, list[list[int]]] = {}
     statements: list[StatementRecord]
+    findings: list[FindingRecord] = []
     proposals: dict[int, str]
     proposal_versions: dict[int, int]
     # The first text of each item: when validating, the decision as it was taken.
@@ -140,6 +166,9 @@ class ReviewState(BaseModel):
     def item_at(self, position: int) -> AgendaItem | None:
         """The agenda item with this number (1, 2, 3), as prompts and the person see it."""
         return next((i for i in self.items if i.position == position), None)
+
+    def finding_numbered(self, number: int) -> FindingRecord | None:
+        return next((f for f in self.findings if f.number == number), None)
 
     def position_of(self, agenda_item_id: int) -> int:
         return next(i.position for i in self.items if i.id == agenda_item_id)
@@ -219,6 +248,16 @@ def load_review(
     ]
     files, files_on_request, file_fragments = _load_files(conn, review_id, with_contents)
     amendments_by_stance = _load_amendments(conn, review_id, until)
+    findings = [
+        FindingRecord(
+            id=r["id"], number=r["number"], agenda_item_id=r["agenda_item_id"], text=r["text"],
+            round=r["round"], raised_by=json.loads(r["raised_by"]),
+        )
+        for r in conn.execute(
+            "SELECT * FROM finding WHERE review_id = ? AND round < ? ORDER BY number",
+            (review_id, until),
+        )
+    ]
     statements = _load_statements(conn, review_id, amendments_by_stance, until)
     proposals, versions, originals = _load_proposals(conn, review_id)
     votes = [
@@ -259,6 +298,8 @@ def load_review(
         rounds_allowed=row["rounds_allowed"],
         pause_between_rounds=bool(row["pause_between_rounds"]),
         adjourned=bool(row["adjourned"]),
+        close_early=bool(row["close_early"]),
+        closed_early=row["closed_early"],
         max_calls=row["max_calls"],
         calls_made=row["calls_made"],
         code_commits=json.loads(row["code_commits"]),
@@ -269,6 +310,7 @@ def load_review(
         files_on_request=files_on_request,
         file_fragments=file_fragments,
         statements=statements,
+        findings=findings,
         proposals=proposals,
         proposal_versions=versions,
         original_proposals=originals,
@@ -379,15 +421,19 @@ def _load_statements(
         )
 
     stances_by_statement: dict[int, list[StanceRecord]] = {}
+    on_findings: dict[int, list[StanceRecord]] = {}
     for r in conn.execute(
-        "SELECT st.* FROM stance st JOIN statement s ON s.id = st.statement_id"
+        "SELECT st.*, f.number AS finding_number FROM stance st"
+        " JOIN statement s ON s.id = st.statement_id LEFT JOIN finding f ON f.id = st.finding_id"
         " WHERE s.review_id = ? ORDER BY st.id",
         (review_id,),
     ):
-        stances_by_statement.setdefault(r["statement_id"], []).append(
+        group = stances_by_statement if r["finding_id"] is None else on_findings
+        group.setdefault(r["statement_id"], []).append(
             StanceRecord(
                 id=r["id"],
                 agenda_item_id=r["agenda_item_id"],
+                finding=r["finding_number"],
                 stance=r["stance"],
                 target=r["target_profile_id"],
                 reason=r["reason"],
@@ -406,6 +452,7 @@ def _load_statements(
             turn=r["turn"],
             profile_id=r["profile_id"],
             stances=stances_by_statement.get(r["id"], []),
+            findings=on_findings.get(r["id"], []),
         )
         for r in conn.execute(
             "SELECT * FROM statement WHERE review_id = ? AND round < ? ORDER BY round, turn",

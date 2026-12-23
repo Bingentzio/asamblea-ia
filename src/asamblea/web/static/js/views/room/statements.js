@@ -54,6 +54,7 @@ function statementCard(view, statement) {
         speaker.title ? h("span", { class: "muted" }, speaker.title) : null,
       ),
       statement.stances.map((stance) => stanceBlock(view, statement, stance)),
+      (statement.findings ?? []).map((stance) => findingStance(view, statement, stance)),
     ),
   );
 }
@@ -81,6 +82,35 @@ export function stanceBlock(view, statement, stance) {
     stance.risks?.length ? h("ul", { class: "small risks" }, stance.risks.map((risk) => h("li", {}, risk))) : null,
     stance.evidence.length ? h("ul", { class: "evidence-list" }, stance.evidence.map(evidenceLine)) : null,
   );
+}
+
+/** What a speaker says about a finding: confirms, qualifies or rebuts it, or raises it. */
+function findingStance(view, statement, stance) {
+  const finding = view.findings?.find((f) => f.number === stance.finding);
+  const raised = finding && finding.round === statement.round && finding.raised_by.includes(statement.profile_id);
+  return h(
+    "section",
+    { class: "stance on-finding" },
+    h(
+      "div",
+      { class: "muted small" },
+      h("a", { href: `#finding-${stance.finding}`, onClick: (event) => showFinding(event, stance.finding) },
+        t(raised ? "ui.room.raises_finding" : "ui.room.on_finding", { n: stance.finding })),
+    ),
+    h("p", {}, stance.reason),
+    raised ? null : h("div", { class: "badges" }, stanceBadge(stance.stance)),
+    stance.evidence.length ? h("ul", { class: "evidence-list" }, stance.evidence.map(evidenceLine)) : null,
+  );
+}
+
+/** The address of the page says which screen is shown, so a link inside it only scrolls. */
+function showFinding(event, number) {
+  event.preventDefault();
+  const row = document.getElementById(`finding-${number}`);
+  if (!row) return;
+  const fold = row.closest("details");
+  if (fold && !fold.open) fold.querySelector("summary").click();
+  row.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 /** Speakers vote in the last planned round, so the vote is shown with that statement. */

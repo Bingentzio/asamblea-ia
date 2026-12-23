@@ -59,6 +59,7 @@ Un proyecto tiene muchas revisiones. Se crea otro proyecto cuando cambia el prod
 | Orden del día, punto | `agenda`, `agenda_item` |
 | Informe previo | `initial_report` |
 | Ronda, intervención | `round`, `statement` |
+| Hallazgo | `finding` |
 | Propuesta, enmienda | `proposal`, `amendment` |
 | Votación, voto | `ballot`, `vote` |
 | Apoya, matiza, rebate | `support`, `qualify`, `rebut` |
@@ -171,12 +172,12 @@ Cada argumento indica su respaldo: código, documento, dato aportado por la pers
 
 1. **Convocatoria.** Pregunta, tipo, orden del día (de uno a tres puntos) ponentes (4 a 6 recomendados, 8 como máximo) y, si se quiere, asistentes (hasta 30). Se ve qué contexto se va a enviar y se puede desmarcar. Se muestra una estimación de llamadas y coste. Si falta un punto de vista importante, se avisa.
 2. **Preguntas previas (opcional).** Una sola llamada detecta qué datos importantes faltan y hace como mucho tres preguntas. Se pueden saltar.
-3. **Informes previos.** Cada participante analiza por separado, sin ver a los demás. Después, la secretaria redacta en una sola llamada la primera propuesta de cada punto. Al validar una decisión, la propuesta es la propia decisión.
+3. **Informes previos.** Cada participante analiza por separado, sin ver a los demás. Después, la secretaria, en una sola llamada, hace la lista de hallazgos (cada cosa que afirman los informes, una vez, con quién la dijo) y redacta la primera propuesta de cada punto. Al validar una decisión, la propuesta es la propia decisión y la llamada solo hace la lista.
 4. **Comprobación de citas, sin IA.** La app verifica que existe lo citado: fichero, línea y texto en el código; documento, apartado y texto en la documentación. Estados: comprobada, encontrada en otro lugar, no encontrada, suposición. Confirma que la cita existe, no que el argumento sea correcto.
-5. **Rondas.** Dos por defecto. Cada uno apoya, matiza o rebate, siempre con motivo, y puede presentar una enmienda. Si cambia de postura, dice qué le convenció. Todos los puntos se tratan en la misma llamada, para no multiplicar el gasto.
+5. **Rondas.** Dos por defecto. Tratan de la lista de hallazgos y de la propuesta: cada ponente lee la lista y lo dicho en las rondas, no los informes enteros. Comprueba, matiza o rebate los hallazgos que puede juzgar, primero los que solo vio uno, y puede añadir uno nuevo. Sobre la propuesta apoya, matiza o rebate, siempre con motivo, y puede presentar una enmienda. Si cambia de postura, dice qué le convenció. Todos los puntos se tratan en la misma llamada, para no multiplicar el gasto. Si no queda nada que debatir, la ronda siguiente pasa a ser la de votación: tras los informes, si todos tienen la misma postura; tras una ronda, si no trajo hallazgos, enmiendas, cambios de postura ni réplicas a un hallazgo. Lo decide una regla, sin IA, y se puede desactivar al convocar.
 6. **Pedir la palabra.** Entre rondas la persona puede añadir información, corregir o levantar la sesión.
 7. **Votación.** Los ponentes votan cada punto en su última intervención: a favor, en contra o abstención, con una frase de motivo. La última ronda es a ciegas: nadie ve lo que dicen los demás en ella, para que nadie vote siguiendo al primero. Si la persona levanta la sesión antes, la ronda siguiente pasa a ser la última. Después votan los asistentes y la persona. Es consultiva.
-8. **Acta.** La redacta la secretaria, que no opina: resumen, confianza y en qué se apoya, acuerdos por punto, qué haría cambiar cada uno, desacuerdos, opiniones particulares, tareas, suposiciones por comprobar y propuesta final. La app añade, sin IA, qué aportó el debate respecto a los informes previos: cambios de postura, enmiendas incorporadas y objeciones en pie. Se guarda en Markdown, con formato de ADR.
+8. **Acta.** La redacta la secretaria, que no opina: resumen, confianza y en qué se apoya, acuerdos por punto, qué haría cambiar cada uno, desacuerdos, opiniones particulares, tareas, suposiciones por comprobar y propuesta final. La app añade, sin IA, lo que solo vio un ponente y nadie comprobó, la lista de hallazgos y qué aportó el debate respecto a los informes previos: hallazgos nacidos en las rondas, comprobados y rebatidos, cambios de postura, enmiendas incorporadas y objeciones en pie. Se guarda en Markdown, con formato de ADR.
 9. **Decisión y aprobación.** La persona decide, corrige el borrador si hace falta y lo aprueba.
 
 **Ponentes y asistentes**
@@ -188,7 +189,9 @@ Cada argumento indica su respaldo: código, documento, dato aportado por la pers
 
 **Enmiendas:** indican el texto exacto que cambian. La app las incorpora, sin IA, si nadie se opone en la ronda siguiente. Si alguien se opone, quedan como alternativa en el acta.
 
-**Llamadas:** con 5 participantes y 2 rondas son 17: 5 informes, 1 propuesta, 10 intervenciones y 1 acta. Cada 10 asistentes suman 1 llamada.
+**Llamadas:** con 5 participantes y 2 rondas son 17 como mucho: 5 informes, 1 de hallazgos y propuesta, 10 intervenciones y 1 acta. Si tras los informes no hay nada que debatir son 12. Cada 10 asistentes suman 1 llamada.
+
+**No se busca el consenso:** los participantes pueden compartir modelo y darse la razón. Lo que cuenta es lo que se comprobó contra el material y las objeciones que siguen en pie, no cuántos están de acuerdo.
 
 **Objeción con pruebas:** si alguien se opone con una cita comprobada y nadie la responde, el punto no puede figurar como acuerdo. Queda como desacuerdo, aunque gane la votación. Cuenta como respondida si alguien le contestó desde que la planteó, aunque después la repita: no depende de quién hable el último. Las prioridades del proyecto sirven para desempatar.
 

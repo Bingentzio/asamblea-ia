@@ -26,6 +26,7 @@ export function minutesSummary(view, minutes) {
     tasks(view, secretary.tasks),
     ballot(view, items),
     disagreements(view, minutes.payload),
+    findings(view, minutes.payload.findings),
     assumptions(secretary.assumptions_to_check),
     alternatives(view, items),
     contribution(view, minutes.payload.contribution),
@@ -107,18 +108,45 @@ function finalProposals(items) {
   );
 }
 
+/** A finding with who said it and what the others made of it. */
+function findingLine(view, finding) {
+  const who = (ids) => ids.map((id) => speakerOf(view, id).name).join(", ");
+  const parts = [t("minutes.finding", { number: finding.number, position: finding.position, text: finding.text })];
+  if (finding.raised_by.length) parts.push(t("minutes.finding_raised_by", { names: who(finding.raised_by) }));
+  for (const key of ["confirmed_by", "qualified_by", "rebutted_by"]) {
+    if (finding[key].length) parts.push(t(`minutes.finding_${key}`, { names: who(finding[key]) }));
+  }
+  return parts.join(" ");
+}
+
+/** What only one speaker saw and nobody checked, first; every finding, one click away. */
+function findings(view, all) {
+  if (!all?.length) return null;
+  const alone = all.filter((f) => f.seen_by_one && !f.rebutted_by.length);
+  return section(
+    "findings",
+    t("minutes.seen_by_one"),
+    h("p", { class: "small muted" }, t("minutes.seen_by_one_note")),
+    alone.length ? list(alone.map((f) => findingLine(view, f))) : h("p", {}, t("minutes.none")),
+    h(
+      "details",
+      {},
+      h("summary", {}, tn("ui.room.findings_count", all.length, { n: all.length })),
+      list(all.map((f) => findingLine(view, f))),
+    ),
+  );
+}
+
 /** What the rounds added to the initial reports, counted without AI. Older minutes lack it. */
 function contribution(view, added) {
   if (!added) return null;
-  const lines = added.position_changes.map((change) => {
-    const line = t("minutes.position_change", {
-      name: speakerOf(view, change.profile_id).name,
-      position: change.position,
-      before: t(`stances.${change.before}`),
-      after: t(`stances.${change.after}`),
-    });
-    return change.convinced_by ? `${line} ${t("minutes.convinced_by", { reason: change.convinced_by })}` : line;
-  });
+  const lines = [];
+  if (added.findings_in_rounds?.length) {
+    lines.push(t("minutes.contribution_new_findings", { numbers: added.findings_in_rounds.join(", ") }));
+  }
+  if (added.findings_confirmed) lines.push(t("minutes.contribution_confirmed", { count: added.findings_confirmed }));
+  if (added.findings_rebutted) lines.push(t("minutes.contribution_rebutted", { count: added.findings_rebutted }));
+  for (const change of added.position_changes) lines.push(changeLine(view, change));
   if (added.amendments_incorporated.length) {
     lines.push(t("minutes.contribution_amendments", { numbers: added.amendments_incorporated.join(", ") }));
   }
@@ -126,12 +154,23 @@ function contribution(view, added) {
     lines.push(t("minutes.contribution_objections", { count: added.objections_standing }));
   }
   if (!lines.length) lines.push(t("minutes.contribution_nothing"));
+  if (added.closed_early) lines.push(t(`minutes.closed_early_${added.closed_early}`));
   return section(
     "contribution",
     t("minutes.contribution"),
     h("p", { class: "small muted" }, t("minutes.contribution_note")),
     list(lines),
   );
+}
+
+function changeLine(view, change) {
+  const line = t("minutes.position_change", {
+    name: speakerOf(view, change.profile_id).name,
+    position: change.position,
+    before: t(`stances.${change.before}`),
+    after: t(`stances.${change.after}`),
+  });
+  return change.convinced_by ? `${line} ${t("minutes.convinced_by", { reason: change.convinced_by })}` : line;
 }
 
 function ideaBlock(idea) {

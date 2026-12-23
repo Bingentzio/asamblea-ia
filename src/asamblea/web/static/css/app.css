@@ -1003,3 +1003,13 @@ a.book-task-text:hover { text-decoration: underline; }
 .answer p { margin: 0; white-space: pre-wrap; }
 .question-form { display: grid; gap: 10px; }
 .question-form .field.inline select { max-width: 320px; }
+
+/* The findings: what the reports and the debate claim, each once. */
+.findings { margin: 18px 0; }
+.findings > details > summary { cursor: pointer; padding: 12px 16px; background: var(--surface);
+  border: 2px solid var(--ink); border-radius: 12px; }
+.finding-list { margin: 12px 0 0; padding-left: 28px; display: grid; gap: 10px; }
+.finding p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.finding .badges { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.finding-said { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; }
+.badge.alone { color: var(--qualify); background: var(--qualify-soft); }
