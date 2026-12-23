@@ -426,10 +426,15 @@ def _sync_folder(conn: sqlite3.Connection, folder_id: int, root: Path, report: S
         )
         _index(conn, row["id"], text)
         report.updated += 1
-    vanished = {r["sha256"]: r for p, r in known.items() if p not in seen}
+    # Documents gone from their place, by text: several may share it (two empty notes).
+    vanished: dict[str, list[sqlite3.Row]] = {}
+    for p, r in known.items():
+        if p not in seen:
+            vanished.setdefault(r["sha256"], []).append(r)
     for relative, stat, text in fresh:
         checksum = _sha(text)
-        moved = vanished.pop(checksum, None)
+        same_text = vanished.get(checksum)
+        moved = same_text.pop() if same_text else None
         if moved is not None:
             # Moved or renamed: same text, so its index and its marks still hold.
             conn.execute(
@@ -445,7 +450,7 @@ def _sync_folder(conn: sqlite3.Connection, folder_id: int, root: Path, report: S
         ).lastrowid
         _index(conn, document_id, text)
         report.added += 1
-    for row in vanished.values():
+    for row in (r for rows in vanished.values() for r in rows):
         _forget_fragments(conn, "SELECT ?", (row["id"],))
         conn.execute("DELETE FROM library_document WHERE id = ?", (row["id"],))
         report.removed += 1
@@ -660,8 +665,8 @@ def search(
 
 
 def _fresh_lines(conn: sqlite3.Connection, row: sqlite3.Row) -> list[str] | None:
-    """The document's lines if it is as indexed; otherwise it is indexed again and the
-    fragments found for its old text are not used (None)."""
+    """The document's lines. If it changed since it was indexed, it is indexed again
+    first; None if it cannot be read now."""
     text = _read(Path(row["folder"]) / row["path"])
     if text is None:
         return None
@@ -669,18 +674,28 @@ def _fresh_lines(conn: sqlite3.Connection, row: sqlite3.Row) -> list[str] | None
         return text.splitlines()
     folder = conn.execute("SELECT id, path FROM library_folder WHERE path = ?", (row["folder"],)).fetchall()
     sync_folders(conn, folder)
-    return None
+    # Indexed again: its pieces that did not change still match their checksum and are sent;
+    # the ones that changed do not, and are left out. Never a stale piece.
+    text = _read(Path(row["folder"]) / row["path"])
+    return text.splitlines() if text is not None else None
 
 
 def as_review_files(fragments: list[Fragment]) -> list[tuple[str, str, list[list[int]]]]:
     """Fragments grouped by document as (path, content, line ranges). The content
     keeps each fragment on its own lines and leaves the rest blank, so citations
     point to the same lines as in the file that day."""
-    by_path: dict[str, list[Fragment]] = {}
+    # By document, not by path: two folders of a library may both have a README.md.
+    by_document: dict[int, list[Fragment]] = {}
     for fragment in fragments:
-        by_path.setdefault(fragment.path, []).append(fragment)
+        by_document.setdefault(fragment.document_id, []).append(fragment)
     out = []
-    for path, pieces in by_path.items():
+    taken: set[str] = set()
+    for document_id, pieces in by_document.items():
+        path = pieces[0].path
+        if path in taken:
+            stem, dot, ext = path.rpartition(".")
+            path = f"{stem} ({document_id}).{ext}" if dot else f"{path} ({document_id})"
+        taken.add(path)
         pieces.sort(key=lambda f: f.start_line)
         last = max(f.end_line for f in pieces)
         lines = [""] * last

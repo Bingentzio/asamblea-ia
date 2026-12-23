@@ -194,3 +194,45 @@ def test_a_review_without_readers_of_documents_does_not_search(db, shelf, projec
                                                                   document_ids=[])])
     monkeypatch.setattr(library, "search", lambda *a, **k: pytest.fail("searched"))
     convene(speaker_ids=["end-user", "alternatives"], review_type="assess_idea")
+
+
+def test_two_readmes_of_one_library_are_two_files_in_the_review():
+    one = library.Fragment(document_id=1, library="B", path="B/README.md", start_line=1, end_line=1,
+                           heading="", text="uno")
+    two = library.Fragment(document_id=2, library="B", path="B/README.md", start_line=2, end_line=2,
+                           heading="", text="dos")
+    files = library.as_review_files([one, two])
+    assert [f[0] for f in files] == ["B/README.md", "B/README (2).md"]
+    assert files[1][1].splitlines()[1] == "dos" and files[1][2] == [[2, 2]]
+
+
+def test_deleted_words_never_stay_on_a_new_fragment(db, shelf, project, docs):
+    library.set_project_libraries(db, project.id, [ProjectLibrary(library_id=shelf.id, name="", whole=True,
+                                                                  document_ids=[])])
+    _touch_later(docs / "prestamos.md", "# Préstamos\n\nUna pera distinta.\n")
+    library.sync_library(db, shelf.id)
+    # The old words («semanas») are gone from the index, not attached to the new fragment.
+    assert library.search(db, project.id, "semanas renovar", 10_000) == []
+    assert library.search(db, project.id, "pera", 10_000)
+
+
+def test_identical_files_deleted_together_all_leave(db, shelf, docs):
+    (docs / "x.md").write_text("# Igual\n", encoding="utf-8")
+    (docs / "y.md").write_text("# Igual\n", encoding="utf-8")
+    library.sync_library(db, shelf.id)
+    (docs / "x.md").unlink()
+    (docs / "y.md").unlink()
+    library.sync_library(db, shelf.id)
+    assert {d.path for d in library.list_documents(db, shelf.id)} == {"notificaciones.md", "prestamos.md"}
+
+
+def test_a_document_changed_just_before_convening_is_indexed_again_and_sent(db, shelf, project, docs):
+    library.set_project_libraries(db, project.id, [ProjectLibrary(library_id=shelf.id, name="", whole=True,
+                                                                  document_ids=[])])
+    # Changed without the date moving: only the checksum tells, when the fragment is read.
+    stat = (docs / "notificaciones.md").stat()
+    text = NOTIFICATIONS.replace("Cómo avisamos a los socios.", "Cómo avisamos ahora.")
+    (docs / "notificaciones.md").write_text(text, encoding="utf-8")
+    os.utime(docs / "notificaciones.md", (stat.st_atime, stat.st_mtime))
+    found = library.search(db, project.id, "No enviamos SMS teléfono", 10_000)
+    assert any("No enviamos SMS" in f.text for f in found)

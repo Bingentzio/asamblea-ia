@@ -45,3 +45,14 @@ def test_the_desktop_folder_follows_xdg(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DESKTOP_DIR", str(tmp_path / "Escritorio"))
     written = create_shortcut(tmp_path, "linux", COMMAND)
     assert tmp_path / "Escritorio" / "asamblea.desktop" in written
+
+
+def test_the_desktop_folder_is_read_from_user_dirs(tmp_path, monkeypatch):
+    monkeypatch.delenv("XDG_DESKTOP_DIR", raising=False)
+    (tmp_path / "Escritorio").mkdir()
+    (tmp_path / ".config").mkdir()
+    (tmp_path / ".config" / "user-dirs.dirs").write_text(
+        '# comment\nXDG_DESKTOP_DIR="$HOME/Escritorio"\n', encoding="utf-8"
+    )
+    written = create_shortcut(tmp_path, "linux", COMMAND)
+    assert tmp_path / "Escritorio" / "asamblea.desktop" in written

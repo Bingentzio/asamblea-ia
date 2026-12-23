@@ -22,8 +22,18 @@ def launch_command() -> list[str]:
 
 
 def _desktop(home: Path) -> Path:
-    # XDG desktop folder when set (it has another name in other languages), else ~/Desktop.
+    """The desktop folder: it has another name in other languages (~/Escritorio). Read
+    from the environment or from ~/.config/user-dirs.dirs, as the desktop does; else ~/Desktop."""
     configured = os.environ.get("XDG_DESKTOP_DIR")
+    if not configured:
+        dirs = home / ".config" / "user-dirs.dirs"
+        try:
+            for line in dirs.read_text(encoding="utf-8").splitlines():
+                key, _, value = line.partition("=")
+                if key.strip() == "XDG_DESKTOP_DIR":
+                    configured = value.strip().strip('"').replace("$HOME", str(home))
+        except OSError:
+            pass
     return Path(configured).expanduser() if configured else home / "Desktop"
 
 
