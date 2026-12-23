@@ -127,3 +127,35 @@ def test_the_spending_line_says_how_much_came_from_the_cache():
     plain = spending_line(Spending(calls=3, input_tokens=40_000, output_tokens=2_000, models=[],
                                    cost=None, minutes=2))
     assert "caché" not in plain
+
+
+def test_no_text_key_is_written_twice():
+    """A key repeated in the texts silently replaces the first one: the minutes once
+    printed a section title where the speakers' names belonged."""
+    from importlib import resources
+
+    import yaml
+
+    repeated = []
+
+    class Loader(yaml.SafeLoader):
+        pass
+
+    def mapping(loader, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = loader.construct_object(key_node, deep=deep)
+            if key in seen:
+                repeated.append((key, key_node.start_mark.line + 1))
+            seen.add(key)
+        return yaml.SafeLoader.construct_mapping(loader, node, deep)
+
+    Loader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mapping)
+    source = (resources.files("asamblea.texts") / "es.yaml").read_text(encoding="utf-8")
+    yaml.load(source, Loader)  # noqa: S506 - a SafeLoader subclass
+    assert repeated == []
+
+
+def test_the_minutes_name_the_speakers_in_their_context(db, finished):
+    markdown = minutes.get_minutes(db, finished)["markdown"]
+    assert "- Ponentes: Miren (Desarrolladora sénior)" in markdown

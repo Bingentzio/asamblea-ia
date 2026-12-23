@@ -503,7 +503,7 @@ def _speakers(payload: dict) -> list[str]:
     if not brought["overlaps"] and not any(e["nothing_own"] for e in brought["speakers"]):
         return []
     names = payload["speakers"]
-    out = ["", f"## {text('minutes.speakers')}", "", text("minutes.speakers_note"), ""]
+    out = ["", f"## {text('minutes.speakers_brought')}", "", text("minutes.speakers_note"), ""]
     out += [
         f"- **{names.get(e['profile_id'], e['profile_id'])}**: {speaker_line(e)}"
         for e in brought["speakers"]

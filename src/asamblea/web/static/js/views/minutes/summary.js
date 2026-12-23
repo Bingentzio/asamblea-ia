@@ -450,7 +450,8 @@ function ballot(view, items) {
               return h(
                 "td",
                 {},
-                vote ? voteLabel(vote.vote) : "—",
+                // Once the assembly voted, a speaker without a vote did not vote: said, not a dash.
+                vote ? voteLabel(vote.vote) : item.not_voted?.includes(speaker.id) ? h("span", { class: "small muted" }, t("ui.minutes.did_not_vote")) : "—",
                 wanted.length
                   ? h("span", { class: "small muted preferred" }, t("ui.minutes.preferred", { numbers: wanted.join(", ") }))
                   : null,
@@ -599,7 +600,7 @@ function speakersBlock(view, brought) {
   const name = (id) => speakerOf(view, id).name;
   return section(
     "speakers",
-    t("minutes.speakers"),
+    t("minutes.speakers_brought"),
     h("p", { class: "small muted" }, t("minutes.speakers_note")),
     h(
       "ul",
