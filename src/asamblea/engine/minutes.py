@@ -198,7 +198,8 @@ def _thousands(tokens: int) -> str:
 def spending_line(spending: Spending) -> str:
     """Calls and time first: with a subscription that is what is spent. Then the cost, if
     it is paid per use, and the tokens, with those reread from the cache apart."""
-    line = text("minutes.spending", calls=spending.calls, minutes=spending.minutes)
+    key = "minutes.spending_one" if spending.calls == 1 else "minutes.spending"
+    line = text(key, calls=spending.calls, minutes=spending.minutes)
     if spending.cost is not None:
         line += " · " + text("minutes.spending_cost", cost=_decimal(spending.cost, 2))
     line += " · " + text(
@@ -218,8 +219,10 @@ def owner_name(owner: str, names: dict[str, str]) -> str:
     return names.get(owner, owner)
 
 
-def _final_proposal(item: dict) -> str:
-    key = "minutes.final_proposal" if item["incorporated"] else "minutes.final_proposal_unchanged"
+def _final_proposal(item: dict, read_only: bool = False) -> str:
+    # Without a debate there were no amendments to prosper or not.
+    amended = item["incorporated"] or read_only
+    key = "minutes.final_proposal" if amended else "minutes.final_proposal_unchanged"
     return text(key, text=item["final_proposal"])
 
 
@@ -407,7 +410,7 @@ def _agreements(payload: dict) -> list[str]:
             "",
             text("minutes.outcome", outcome=outcome_label(item)),
             "",
-            _final_proposal(item),
+            _final_proposal(item, bool(payload.get("read_only"))),
         ]
         if item["agreement"]:
             out += ["", item["agreement"]]

@@ -53,7 +53,7 @@ function resultCard(view, payload) {
     h("h1", {}, headline),
     rest ? h("p", { class: "lead" }, rest) : null,
     items.map(decisionAsTaken),
-    finalProposals(items),
+    finalProposals(items, payload.read_only),
     h(
       "div",
       { class: `confidence tone-${colour}` },
@@ -86,7 +86,7 @@ function decisionAsTaken(item) {
   );
 }
 
-function finalProposals(items) {
+function finalProposals(items, readOnly) {
   if (!items.length) return null;
   const several = items.length > 1;
   // When a decision was amended, say plainly that the vote was on the new text.
@@ -103,7 +103,7 @@ function finalProposals(items) {
         item.final_proposal,
         item.incorporated.length
           ? h("span", { class: "small muted" }, " ", t("ui.minutes.amended", { count: item.incorporated.length }))
-          : h("span", { class: "small muted" }, " ", t("ui.minutes.unchanged")),
+          : readOnly ? null : h("span", { class: "small muted" }, " ", t("ui.minutes.unchanged")),
       ),
     ),
   );
@@ -468,7 +468,7 @@ function spendingLine(spending) {
   // Calls and time first: with a subscription that is what is spent. Tokens reread from
   // the cache cost far less, so they go apart.
   const cached = spending.cache_read_tokens ?? 0;
-  const lead = [t("ui.minutes.spending", { calls: spending.calls, minutes: spending.minutes })];
+  const lead = [tn("ui.minutes.spending", spending.calls, { calls: spending.calls, minutes: spending.minutes })];
   if (spending.cost !== null && spending.cost !== undefined) lead.push(t("minutes.spending_cost", { cost: decimal(spending.cost, 2) }));
   const detail = [
     t("minutes.spending_tokens", {

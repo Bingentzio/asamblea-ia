@@ -262,6 +262,7 @@ minutes:
   files: "Ficheros enviados: {count}"
   files_on_request: "Ficheros: {count}. {on_request} no cabían enteros y los ponentes podían abrirlos si hacía falta."
   spending: "Gasto: {calls} llamadas en {minutes} min"
+  spending_one: "Gasto: 1 llamada en {minutes} min"
   spending_cost: "coste {cost}"
   spending_tokens: "{read} mil tokens leídos y {written} mil escritos"
   # Apart from the tokens read: the same text read again, which costs about a tenth with the API.
@@ -903,6 +904,7 @@ ui:
     incorporated_head: "Enmienda {number} · de {name} · entró en el texto final"
     spending_title: Gasto
     spending: "{calls} llamadas en {minutes} min"
+    spending_one: "1 llamada en {minutes} min"
     full_minutes: El acta completa
     confidence: "Confianza {level}"
     agreements: Acuerdos
