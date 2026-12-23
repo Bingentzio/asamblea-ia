@@ -951,4 +951,21 @@ ui:
     count_abstain_one: "{n} abstención"
     count_abstain_many: "{n} abstenciones"
     backing: En qué se apoya
+    all_findings: "Ver la lista de hallazgos ({n})"
+    flow_origin_reading: de la lectura a fondo
+    flow_origin_reports: de los informes previos
+    flow_origin_rounds: nacidos en las rondas
+    flow_confirmed: Comprobados por otro
+    flow_qualified: Matizados
+    flow_rebutted: Rebatidos
+    flow_alone: Nadie más dijo nada
+    flow_cited: Con la cita encontrada
+    flow_not_cited: Con la cita no encontrada
+    flow_no_citation: Sin cita
+    flow_numbers: "hallazgos {numbers}"
+    hours_plan: Plan
+    hours_amendments: Enmiendas que entraron
+    hours_available: "Disponibles: {hours}"
+    hours_over: "Se pasa {hours}"
+    hours_detail: Ver la suma
     not_ready: La secretaria todavía está redactando el acta.

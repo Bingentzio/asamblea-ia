@@ -1023,3 +1023,31 @@ ul.effort.over { background: var(--rebut-soft); font-weight: 600; }
 .finding .badges { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .finding-said { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; }
 .badge.alone { color: var(--qualify); background: var(--qualify-soft); }
+
+/* --- the minutes, drawn: where the findings came from and what became of them; the hours --- */
+.flow { display: grid; gap: 10px; margin: 6px 0 14px; }
+.flow-row { display: grid; grid-template-columns: minmax(150px, 30%) 24px 1fr; align-items: center; gap: 8px; }
+.flow-origin { font-size: .92rem; }
+.flow-arrow { font-size: 1.3rem; font-weight: 700; color: var(--muted); text-align: center; }
+.flow-bar { display: flex; gap: 2px; min-width: 60px; height: 28px; }
+.flow-part { display: flex; align-items: center; justify-content: center; min-width: 22px; border-radius: 4px;
+  color: #fff; font-weight: 700; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.flow-confirmed, .flow-cited { background: var(--support); }
+.flow-qualified { background: var(--qualify); }
+.flow-rebutted, .flow-not_cited { background: var(--rebut); }
+.flow-alone, .flow-no_citation { background: var(--neutral-vote); color: #16181D; }
+.flow-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; padding: 0; margin: 2px 0 0; font-size: .88rem; }
+.flow-legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.hours { margin: 6px 0 10px; }
+.hours-track { position: relative; display: flex; gap: 2px; height: 22px; margin: 6px 0 12px; border-radius: 4px; background: var(--soft-line); }
+.hours-part { display: block; height: 100%; border-radius: 4px; }
+.hours-plan { background: var(--blue); }
+.hours-amendments { background: var(--basis-person); }
+.hours-limit { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; background: var(--ink); border-radius: 2px; }
+.hours-limit-swatch { width: 3px; height: 14px; background: var(--ink); border-radius: 2px; }
+.hours-over-by { font-weight: 700; color: var(--rebut); }
+@media (max-width: 640px) {
+  .flow-row { grid-template-columns: 1fr; gap: 2px; }
+  .flow-arrow { display: none; }
+}
