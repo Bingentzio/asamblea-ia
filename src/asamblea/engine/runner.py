@@ -159,11 +159,16 @@ class ReviewRunner:
         """One call that reads everything: its findings, the proposal for each item and
         the order of work. When validating, the decision as taken stays as the first text
         and the reading's proposal comes after it."""
-        _, answer = self._ask(state, prompts.deep_reading(state), DeepReading)
+        def every_item(read: DeepReading) -> None:
+            # Asked for again inside ``_ask``: a reading short of one item is not thrown
+            # away, with its findings and its plan, before trying once more.
+            given = {i.item for i in read.items}
+            missing = sorted(i.position for i in state.items if i.position not in given)
+            if missing:
+                raise ModelOutputError(f"No proposal for agenda items {missing}")
+
+        _, answer = self._ask(state, prompts.deep_reading(state), DeepReading, every_item)
         known = dict(_known_items(state, answer.items))
-        missing = {i.position for i in state.items if i.id not in known}
-        if missing:
-            raise ModelOutputError(f"No proposal for items {sorted(missing)}")
         reading = {
             "summary": answer.summary,
             "verdicts": [
@@ -179,6 +184,14 @@ class ReviewRunner:
                 self._save_proposals({item.id: item.description for item in state.items}, "decision")
                 version = 2
             proposed = {item_id: read.proposal for item_id, read in known.items()}
+            if state.review_type == "validate_decision":
+                # A decision the reading leaves as it was stays the text on the table:
+                # only a real change is a second version.
+                decided = {item.id: item.description for item in state.items}
+                proposed = {
+                    item_id: text for item_id, text in proposed.items()
+                    if not moderator.same_text(text, decided[item_id])
+                }
             self._save_proposals(proposed, "secretary", version)
             for finding in answer.findings[: prompts.MAX_FINDINGS]:
                 agenda = state.item_at(finding.item)
@@ -272,7 +285,9 @@ class ReviewRunner:
             if round_number == state.final_round:
                 seen = self._load(review_id, before_round=round_number)
             call_id, answer = self._ask(
-                state, prompts.statement(seen, profile, round_number), StatementAnswer
+                state, prompts.statement(seen, profile, round_number), StatementAnswer,
+                _every_vote(state) if round_number == state.final_round else None,
+                lenient=True,
             )
             self._save_statement(state, profile_id, round_number, turn, call_id, answer)
         state = self._load(review_id)
@@ -303,19 +318,30 @@ class ReviewRunner:
             self._provider = self._wrap_provider(found)
         return self._provider
 
-    def _ask(self, state: ReviewState, request: CompletionRequest, shape: type):
-        """One call and its answer, read. An answer that cannot be read is asked for once
-        more, saying what was wrong with it: stopping the assembly would cost the same
-        call on resuming, and the person's time besides. The second call counts too."""
+    def _ask(
+        self, state: ReviewState, request: CompletionRequest, shape: type, check=None,
+        lenient: bool = False,
+    ):
+        """One call and its answer, read. An answer that cannot be read, or that ``check``
+        finds incomplete, is asked for once more, saying what was wrong with it: stopping
+        the assembly would cost the same call on resuming, and the person's time besides.
+        The second call counts too. ``lenient``: a second answer that can be read is taken
+        as it comes, even if ``check`` still misses something."""
         call_id, result = self._call(state, request)
         try:
-            return call_id, parse_answer(result.text, shape)
+            answer = parse_answer(result.text, shape)
+            if check:
+                check(answer)
+            return call_id, answer
         except ModelOutputError as error:
             again = request.model_copy(
                 update={"prompt": request.prompt + prompts.unreadable_answer(str(error))}
             )
             call_id, result = self._call(state, again)
-            return call_id, parse_answer(result.text, shape)
+            answer = parse_answer(result.text, shape)
+            if check and not lenient:
+                check(answer)
+            return call_id, answer
 
     def _call(
         self, state: ReviewState, request: CompletionRequest
@@ -498,13 +524,13 @@ class ReviewRunner:
                             f"INSERT OR IGNORE INTO {table} (amendment_id, statement_id) VALUES (?, ?)",
                             (pending[number].id, statement_id),
                         )
-                if is_final:
-                    vote = item.vote.vote if item.vote else "abstain"
-                    reason = item.vote.reason if item.vote else ""
+                if is_final and item.vote:
+                    # Whoever gives no vote did not vote: an abstention nobody cast is
+                    # never written down. The minutes say who did not vote.
                     self.conn.execute(
                         "INSERT OR REPLACE INTO vote (agenda_item_id, voter_kind, voter_id, vote,"
                         " reason, created_at) VALUES (?, 'speaker', ?, ?, ?, ?)",
-                        (item_id, profile_id, vote, reason, utc_now()),
+                        (item_id, profile_id, item.vote.vote, item.vote.reason, utc_now()),
                     )
             self._save_findings(state, profile_id, round_number, statement_id, answer)
         self._check_citations(state.id)
@@ -613,6 +639,19 @@ class ReviewRunner:
 
     def _emit(self, kind: str, review_id: int, **data: object) -> None:
         self._on_event({"type": kind, "review_id": review_id, **data})
+
+
+def _every_vote(state: ReviewState):
+    """For the last round: every agenda item answered, each with its vote."""
+    def check(answer: StatementAnswer) -> None:
+        voted = {i.item for i in answer.items if i.vote}
+        missing = sorted(i.position for i in state.items if i.position not in voted)
+        if missing:
+            raise ModelOutputError(
+                f"No vote for agenda items {missing}: this is the last round and every "
+                "item needs your vote"
+            )
+    return check
 
 
 def _known_items(state: ReviewState, items: list[Answered]) -> list[tuple[int, Answered]]:

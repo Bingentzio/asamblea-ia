@@ -43,7 +43,6 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Lo que la app comprueba de la lectura, sin IA:**
   - **Sus citas:** cada hallazgo de la lectura trae una cita, y la app comprueba que existe en los ficheros, como hace con las de los ponentes. En la sala y en el acta se ve cuál existe y cuál no se ha encontrado, y los ponentes lo saben antes de la primera ronda.
   - **Las horas:** la app suma las horas del plan y las de las enmiendas que entran. Si al convocar dices cuántas horas tienes, avisa cuando se pasan, en la sala, en el acta y a los ponentes. Lo que no da una cifra en horas se cuenta aparte, no se inventa.
-  - **Mapa del proyecto:** en proyectos con doce ficheros de código o más, o con ficheros que no caben enteros, la lectura recibe un mapa hecho por la app: qué fichero importa a cuál (Python y JavaScript), las funciones más largas, qué código no nombra ninguna prueba y dónde hay notas `TODO`. Los ficheros solo se leen, nunca se ejecutan. En un proyecto pequeño no se envía: medido en uno de seis ficheros, no cambió nada.
   - **Ficheros que nadie citó:** el acta lista los ficheros enviados a los que no apunta ninguna cita. No prueba que nadie los leyera: dice dónde la revisión no deja rastro.
 - **Con informes previos, como antes:** desmarcando la lectura a fondo en las opciones, cada ponente hace su informe a ciegas y la secretaria saca de ellos la lista de hallazgos y la primera propuesta. Lo que sigue describe los hallazgos y las rondas en los dos casos.
 - **Hallazgos:** tras los informes, la secretaria apunta cada cosa que afirman, una sola vez y con quién la dijo. Las rondas tratan de esa lista: cada ponente comprueba, matiza o rebate los hallazgos que puede juzgar, primero los que solo vio uno, y puede añadir uno nuevo. Así lee una lista corta en vez de todos los informes. La lista se ve en la sala.
@@ -69,7 +68,12 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Tienes la palabra entre rondas:** añadir un dato o una corrección, seguir o levantar la sesión. Al levantarla se hace una última ronda, en la que los ponentes votan, y después el acta.
 - **Gasto y tope:** tope de llamadas por asamblea. Con Claude Code, si no pones tope, se para un poco por encima de lo previsto. El gasto se ve en la sala y en el acta: primero las llamadas y el tiempo, y después los tokens leídos y escritos y el modelo. Los tokens releídos de la caché, que cuestan mucho menos, se cuentan aparte.
 - **Reanudar:** si una asamblea se corta, se reanuda con un botón sin repetir lo hecho.
-- **Respuesta ilegible:** si una respuesta no se puede leer, se pide una vez más diciendo qué falló. Esa segunda llamada también cuenta para el tope. Si vuelve a fallar, la asamblea se detiene.
+- **Respuesta ilegible o incompleta:** si una respuesta no se puede leer, si a la lectura a fondo le falta un punto o si un ponente no vota en la última ronda, se pide una vez más diciendo qué falló. Esa segunda llamada también cuenta para el tope. Si la respuesta sigue sin poder leerse, la asamblea se detiene.
+- **Quien no vota, no vota:** a un ponente que no da su voto no se le apunta una abstención; el acta dice quién no votó.
+- **Seguir tras el tope:** si una asamblea se para por el tope, el botón «Subir el tope y reanudar» lo sube a las llamadas que le faltan, más el margen. Con la conexión demo, lo quita.
+- **Comprobado es visto:** un hallazgo cuenta como comprobado por otro ponente solo si alguna cita de quien lo confirma se encontró en el material.
+- **Acta corregida a mano:** al aprobarla, la app le pone delante una cabecera con el número, la fecha y la decisión, y deja tu texto como estaba.
+- **Validar con lectura a fondo:** si la lectura deja la decisión como se tomó, aunque cambie mayúsculas o un punto, sigue siendo la decisión original y el acta no dice que hubo que enmendarla.
 
 ### El acta
 

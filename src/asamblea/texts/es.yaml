@@ -311,6 +311,9 @@ minutes:
   effort_over: "Se pasa {over} h de las {available} h disponibles: hay que decidir qué se deja fuera."
   effort_without_figure: "Pasos o enmiendas sin cifra en horas, que no se cuentan: {count}."
   attention: Conviene que lo mires tú
+  attention_not_voted: "No dieron su voto en algún punto: {names}. No se les apunta abstención."
+  not_voted: "No votó: {names}."
+  edited_heading: "Acta n.º {number} · Aprobada el {date} · Decisión: {decision}. El texto que sigue lo corrigió la persona a mano; esta cabecera la añade la app al aprobar."
   attention_note: "Lo que la app ha encontrado, sin IA, que no cuadra. Si este apartado no aparece, no ha encontrado nada."
   attention_citations: "La cita de estos hallazgos no se ha encontrado en los ficheros: {numbers}."
   attention_unchecked: "Estos hallazgos los señaló uno solo y nadie más dijo nada: {numbers}."
@@ -904,7 +907,7 @@ ui:
     reason_server_stopped: "La app se cerró mientras estaba en marcha. Puedes reanudarla: no se repite nada."
     reason_error: "Motivo: {detail}"
     resume: Reanudar
-    remove_limit: Quitar el tope y reanudar
+    remove_limit: Subir el tope y reanudar
     see_minutes: Ver el acta
     live: En directo
     calls: "{made} de unas {estimated} llamadas"
@@ -964,6 +967,8 @@ ui:
     attention_nothing_own_one: ponente sin aportación propia
     attention_overlap: de coincidencia entre dos ponentes
     attention_uncited: ficheros que nadie citó
+    attention_not_voted: ponentes que no votaron
+    attention_not_voted_one: ponente que no votó
     attention_uncited_one: fichero que nadie citó
     attention_detail: Ver el detalle
     steps_before: Informes previos

@@ -58,6 +58,7 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
                 "what_would_change_minds": secretary.what_would_change_minds if secretary else [],
                 "fails_if_unchanged": secretary.fails_if_unchanged if secretary and validating else [],
                 "speaker_votes": moderator.tally(state, item.id, "speaker"),
+                "not_voted": _not_voted(state, item.id),
                 "votes": [
                     {**v.model_dump(), "preferred": _preferred_alternatives(state, item.id, v.voter_id)}
                     for v in state.votes
@@ -305,6 +306,15 @@ def _heading(state: ReviewState, payload: dict, decision: str, number: int | Non
     return out
 
 
+def _not_voted(state: ReviewState, agenda_item_id: int) -> list[str]:
+    """Speakers who gave no vote on an item, once the assembly voted at all."""
+    votes = [v for v in state.votes if v.voter_kind == "speaker"]
+    if not votes:
+        return []
+    voted = {v.voter_id for v in votes if v.agenda_item_id == agenda_item_id}
+    return [p.id for p in state.speakers if p.id not in voted]
+
+
 def outcome_label(item: dict) -> str:
     """An agreement on an amended text says so: it is not an agreement on the first one."""
     if item["outcome"] == "agreement" and item.get("incorporated"):
@@ -452,6 +462,10 @@ def attention_items(payload: dict) -> list[dict]:
     if idle:
         said = text("minutes.attention_nothing_own", names=", ".join(idle))
         add("nothing_own", str(len(idle)), said, len(idle))
+    silent = sorted({p for item in payload.get("items", []) for p in item.get("not_voted", [])})
+    if silent:
+        said = text("minutes.attention_not_voted", names=", ".join(names.get(p, p) for p in silent))
+        add("not_voted", str(len(silent)), said, len(silent))
     for overlap in brought.get("overlaps", []):
         add("overlap", f"{overlap['percent']} %", overlap_line(overlap, names))
     uncited = payload.get("uncited_files") or []
@@ -601,6 +615,10 @@ def _ballot(state: ReviewState, payload: dict) -> list[str]:
             out.append("- " + text(
                 "minutes.speaker_votes",
                 for_=counts["for"], against=counts["against"], abstain=counts["abstain"],
+            ))
+        if item.get("not_voted"):
+            out.append("- " + text(
+                "minutes.not_voted", names=", ".join(names.get(p, p) for p in item["not_voted"])
             ))
         for vote in item["votes"]:
             line = (
@@ -867,8 +885,15 @@ def approve(conn: sqlite3.Connection, review_id: int) -> None:
         number = conn.execute(
             "SELECT last_minutes_number FROM project WHERE id = ?", (state.project_id,)
         ).fetchone()[0]
-        markdown = row["markdown"]
-        if not row["is_edited"]:
+        if row["is_edited"]:
+            # The person's own text is kept as they left it, under a heading written now:
+            # whatever it still says of "draft" or "pending", the minutes say what is true.
+            reason = f" {row['decision_reason']}" if row["decision_reason"] else ""
+            markdown = "> " + text(
+                "minutes.edited_heading", number=number, date=date.today().isoformat(),
+                decision=text(f"decisions.{row['decision']}"),
+            ) + reason + "\n\n" + row["markdown"]
+        else:
             # Render once more so the text says "approved" and carries the number.
             markdown = render_markdown(
                 state, json.loads(row["payload"]), row["decision"], row["decision_reason"], number=number

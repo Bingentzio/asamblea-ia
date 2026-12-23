@@ -543,3 +543,66 @@ def test_an_answer_unreadable_twice_stops_the_assembly(db, convene, scripted):
     state = ReviewRunner(db, provider).run(convene())
     assert state.status == "interrupted" and "ModelOutputError" in state.stop_reason
     assert len([r for r in provider.requests if r.speaker_id == "qa" and r.task == "statement"]) == 2
+
+
+def test_a_speaker_who_gives_no_vote_is_asked_again_and_never_counted_as_abstaining(
+    db, convene, scripted
+):
+    class NoVote(scripted):
+        """QA never votes; security forgets the first time."""
+        forgot = 0
+
+        def complete(self, request):
+            result = super().complete(request)
+            if request.task != "statement" or request.round != request.review.final_round:
+                return result
+            forgets = request.speaker_id == "security" and not self.forgot
+            if request.speaker_id == "qa" or forgets:
+                self.forgot += request.speaker_id == "security"
+                body = json.loads(result.text)
+                for item in body["items"]:
+                    item.pop("vote", None)
+                return result.model_copy(update={"text": json.dumps(body)})
+            return result
+
+    provider = NoVote({})
+    review_id = convene()
+    state = ReviewRunner(db, provider).run(review_id)
+    assert state.status == "minutes_draft"
+    votes = {v.voter_id: v.vote for v in state.votes if v.voter_kind == "speaker"}
+    # Security voted the second time it was asked; QA was asked twice and has no vote.
+    assert votes == {"senior-developer": "for", "security": "for"}
+    final = [r.speaker_id for r in provider.requests if r.task == "statement" and r.round == 2]
+    assert final.count("qa") == 2 and final.count("security") == 2
+    markdown = db.execute("SELECT markdown FROM minutes").fetchone()[0]
+    assert "No votó: Amaia (Ingeniera de QA)." in markdown
+    assert "Abstención" not in markdown.split("## Votación")[1].split("##")[0]
+
+
+def test_a_finding_is_checked_only_by_a_citation_that_exists(db, convene, scripted):
+    raised = {"new_findings": [{"item": 1, "text": "No hay espera", "evidence": VERIFIED}]}
+    def confirm(evidence):
+        return {"findings": [{"number": 1, "stance": "support", "reason": "", "evidence": evidence}]}
+    provider = scripted({
+        ("statement", "senior-developer", 1): {"_top": raised},
+        ("statement", "security", 2): {"_top": confirm(INVENTED)},
+        ("statement", "qa", 2): {"_top": confirm([{"basis": "general_knowledge"}])},
+    })
+    state = ReviewRunner(db, provider).run(convene(rounds=3))
+    [finding] = [f for f in moderator.findings_summary(state) if f["text"] == "No hay espera"]
+    # An invented quote and "general knowledge" confirm nothing: one speaker saw it.
+    assert finding["confirmed_by"] == [] and finding["seen_by_one"]
+
+
+def test_a_real_connection_gets_the_calls_it_still_needs_not_an_open_cap(db, project, convene, scripted):
+    from asamblea.engine.connections import create_claude_code_connection
+
+    real = create_claude_code_connection(db, project.workspace_id, "Claude")
+    review_id = convene(connection_id=real.id, max_calls=4)
+    state = ReviewRunner(db, scripted({})).run(review_id)
+    assert (state.stop_reason, state.calls_made) == ("call_limit", 4)
+    # What the screen sends to go on: no figure. The cap rises to what is left, plus the margin.
+    reviews.raise_call_limit(db, review_id, None)
+    cap = db.execute("SELECT max_calls FROM review WHERE id = ?", (review_id,)).fetchone()[0]
+    assert cap == estimate_calls(3, 2) + reviews.CALL_CAP_MARGIN
+    assert ReviewRunner(db, scripted({})).run(review_id).status == "minutes_draft"

@@ -522,6 +522,8 @@ def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | 
 
     Only while the review is unfinished, never below one call, and without a cap only
     with the demo: a subscription is not paid per call, so its cap is the only brake.
+    Asked for no cap, a real connection gets instead the calls the review still needs,
+    plus the usual margin: the person can go on from the screen, and the brake stays.
     """
     if max_calls is not None and max_calls < 1:
         raise ConveneError("call_limit", "at least 1 call")
@@ -536,11 +538,27 @@ def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | 
         if row["status"] in ("minutes_draft", "approved"):
             raise ReviewStateError("The review is finished: its call cap no longer changes")
         if max_calls is None and row["kind"] != "demo":
-            raise ConveneError("call_limit_needed", "a cap is needed")
+            max_calls = _cap_to_finish(conn, review_id)
         conn.execute(
             "UPDATE review SET max_calls = ?, updated_at = ? WHERE id = ?",
             (max_calls, utc_now(), review_id),
         )
+
+
+def _cap_to_finish(conn: sqlite3.Connection, review_id: int) -> int:
+    """The calls already made plus those the review can still need, and the margin."""
+    row = conn.execute(
+        "SELECT calls_made, rounds_planned, review_type, deep_reading,"
+        " (SELECT COUNT(*) FROM review_speaker s WHERE s.review_id = review.id) AS speakers"
+        " FROM review WHERE id = ?",
+        (review_id,),
+    ).fetchone()
+    whole = estimate_calls(
+        row["speakers"], row["rounds_planned"], row["review_type"], bool(row["deep_reading"])
+    )
+    # Past the estimate (retries, a closing round): one more round and the minutes.
+    left = max(whole - row["calls_made"], row["speakers"] + 1)
+    return row["calls_made"] + left + CALL_CAP_MARGIN
 
 
 # --- reviews that stopped without saying so ---------------------------------------------
