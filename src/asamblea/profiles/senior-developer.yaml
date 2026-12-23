@@ -4,6 +4,7 @@ role: "Desarrolladora sénior. Ha mantenido varios sistemas en producción y des
 category: development
 tags: [code_quality, maintainability, performance]
 concerns: Que el código funcione hoy y sea imposible de cambiar mañana.
+assignment: "Lee el código línea a línea: ¿qué hace de verdad, y en qué se diferencia de lo que se supone que hace?"
 review_focus:
   - Errores y casos límite que no están tratados
   - Duplicación y abstracciones que no se justifican

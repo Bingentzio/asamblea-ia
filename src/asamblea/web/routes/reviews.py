@@ -65,6 +65,8 @@ class Preview(BaseModel):
     searching_web: list[str] = []
     # Nobody reads everything, with code or documents ticked.
     nobody_reads_deep: bool = False
+    # The only speaker who reads everything, when there is exactly one: what it misses, nobody sees.
+    one_reads_deep: str | None = None
     # Speakers who read some kinds of file, none of which was ticked: they judge from the question.
     nothing_to_read: list[str] = []
     recommended_speakers: tuple[int, int] = reviews.RECOMMENDED_SPEAKERS
@@ -85,6 +87,7 @@ def preview(db: Db, data: PreviewInput) -> Preview:
     kind = kind_of(db, data.connection_id) or "demo"
     sent = data.files
     reading = {p.id: [f for f in sent if reads_file(p.reads, f.path)] for p in found}
+    deep = [p.name for p in found if "all" in p.reads]
     return Preview(
         estimated_calls=calls,
         estimated_tokens=reviews.estimate_tokens(
@@ -102,7 +105,8 @@ def preview(db: Db, data: PreviewInput) -> Preview:
             for s in reviews.quorum_warnings(data.review_type, found)
         ],
         searching_web=[p.name for p in found if p.web],
-        nobody_reads_deep=bool(found and sent) and not any("all" in p.reads for p in found),
+        nobody_reads_deep=bool(found and sent) and not deep,
+        one_reads_deep=deep[0] if sent and len(deep) == 1 else None,
         nothing_to_read=[
             p.name
             for p in found

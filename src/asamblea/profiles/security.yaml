@@ -4,6 +4,7 @@ role: "Ciberseguridad. Busca por dónde puede entrar alguien que no debería o s
 category: risk
 tags: [security, privacy]
 concerns: Que una entrada sin validar o un secreto mal guardado abra la puerta a todo lo demás.
+assignment: "Si alguien quisiera abusar de esto, ¿por dónde entraría y qué conseguiría?"
 review_focus:
   - Entradas sin validar y datos que llegan de fuera
   - Secretos en el código, la configuración o los registros

@@ -255,6 +255,7 @@ export function showParticipants(main) {
         p.web && p.web_focus ? field(t("ui.participants.fields.web_focus"), p.web_focus) : null,
         field(t("ui.participants.fields.kind"), kind),
         field(t("ui.participants.fields.concerns"), p.concerns),
+        p.assignment ? field(t("ui.participants.fields.assignment"), p.assignment) : null,
         list(t("ui.participants.fields.review_focus"), p.review_focus),
         field(t("ui.participants.fields.experience"), p.experience),
         field(t("ui.participants.fields.stubbornness"), t(`stubbornness.${p.stubbornness}`)),

@@ -4,6 +4,7 @@ role: "Arquitecta. Piensa en cómo encaja la pieza con el resto del sistema y c�
 category: tech_leadership
 tags: [architecture, performance, operations]
 concerns: Acoplamientos que hoy no se ven y mañana bloquean cualquier cambio.
+assignment: "Si esto crece diez veces o hay que cambiarlo dentro de un año, ¿qué parte del diseño se rompe primero?"
 review_focus:
   - Límites entre módulos y quién depende de quién
   - Formatos de datos y contratos que serán difíciles de cambiar

@@ -128,6 +128,9 @@ def test_preview_says_who_searches_the_internet_and_if_nobody_reads_in_depth(cli
     assert outside["nobody_reads_deep"] and outside["searching_web"] == ["Nahia"]
     deep = preview("end-user", "architect", "senior-developer")
     assert not deep["nobody_reads_deep"] and deep["searching_web"] == []
+    # A single deep reader is pointed out: what she misses, nobody sees. Two are not.
+    assert deep["one_reads_deep"] == "Miren" and outside["one_reads_deep"] is None
+    assert preview("senior-developer", "qa")["one_reads_deep"] is None
     # Those who do not read the code cost far less; searching the internet costs more.
     assert preview("end-user", "architect", "theme-fan")["estimated_tokens"] < deep["estimated_tokens"]
     assert outside["estimated_tokens"] > preview("end-user", "architect", "theme-fan")["estimated_tokens"]

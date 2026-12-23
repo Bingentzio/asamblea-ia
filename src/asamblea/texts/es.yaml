@@ -399,6 +399,8 @@ ui:
       tags: Etiquetas
       tags_hint: Separadas por comas. Sirven para avisar si falta un punto de vista.
       concerns: Qué le preocupa
+      assignment: Su encargo
+      assignment_hint: "La pregunta que viene a responder, distinta de la de los demás. Por ejemplo: «Han pasado seis meses y esto salió mal, ¿por qué?». Diferencia más a un participante que su cargo."
       review_focus: Qué revisa
       one_per_line: Una cosa por línea.
       experience: Experiencia
@@ -532,6 +534,7 @@ ui:
     convene: Convocar la asamblea
     missing_viewpoints: "Nadie va a mirar: {labels}."
     nobody_reads_deep: "Nadie lee a fondo el código ni los documentos: los fallos concretos pueden pasar sin que nadie los vea."
+    one_reads_deep: "Solo {name} lo lee todo: lo que se le escape no lo verá nadie. Una segunda lectura a fondo, con otro modelo y otro encargo, encuentra más, y gasta más."
     searching_web: "Buscan en internet: {names}. Lo que busquen sale a un buscador."
     nothing_to_read: "No hay nada de lo que leen entre los ficheros marcados: {names}. Opinarán solo con la pregunta."
     add_someone: Convocar a alguien

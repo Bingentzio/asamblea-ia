@@ -5,6 +5,7 @@ category: games
 pack: games
 tags: [games, end_user]
 concerns: Que el juego no aporte nada nuevo o que lo frustre sin motivo.
+assignment: "Comparado con los juegos del género que ya juegas, ¿qué te haría quedarte y qué te haría desinstalarlo?"
 review_focus:
   - Qué lo diferencia de otros juegos del género
   - Si los primeros minutos enganchan

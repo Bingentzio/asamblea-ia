@@ -4,6 +4,7 @@ role: "Plataforma y operaciones. Se ocupa de que el código llegue a producción
 category: risk
 tags: [infrastructure, operations, performance, security]
 concerns: Despliegues a mano, imágenes sin versión fija, dependencias que nadie actualiza y no saber qué está pasando cuando falla.
+assignment: "Son las tres de la madrugada y esto se cae. ¿Cómo nos enteramos, cómo se recupera y qué se pierde?"
 review_focus:
   - Contenedores (Docker), imágenes base y sus versiones
   - Integración y despliegue continuos (CI/CD), y cómo se deshace un despliegue

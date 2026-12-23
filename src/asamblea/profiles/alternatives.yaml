@@ -4,6 +4,7 @@ role: "Analista de alternativas. Busca fuera qué hacen otros con el mismo probl
 category: product
 tags: [cost, critique, delivery]
 concerns: Construir desde cero algo que ya existe, o elegir la opción cara sin haber mirado las demás.
+assignment: "¿Qué forma más barata o sencilla de conseguir lo mismo existe ya, incluso sin escribir software?"
 review_focus:
   - Qué productos, servicios o programas resuelven ya este problema, y cuánto cuestan
   - Alternativas más sencillas o baratas, incluidas las que no son software

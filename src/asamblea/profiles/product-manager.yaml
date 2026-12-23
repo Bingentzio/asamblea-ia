@@ -4,6 +4,7 @@ role: "Product manager. Defiende el problema del usuario y el valor que aporta c
 category: product
 tags: [product, end_user, delivery]
 concerns: Construir algo correcto que no resuelve el problema que importa.
+assignment: "¿Qué problema de quién resuelve esto, y cómo sabremos en un mes si lo ha resuelto?"
 review_focus:
   - Qué problema resuelve y para quién
   - Cómo se sabrá si ha funcionado

@@ -130,4 +130,8 @@ def test_each_profile_reads_only_its_material(db, convene):
     focused = qa.model_copy(update={"reads": [], "web": True, "web_focus": "precios de los SMS"})
     assert "Search for: precios de los SMS" in prompts.initial_report(state, focused).prompt
     assert "at most 3 searches" in prompts.initial_report(state, focused).prompt
+    # Each one comes with its own question to answer; without one, nothing is said about it.
+    assert f"Your assignment, the question you are here to answer: {qa.assignment}" in docs.prompt
+    plain = prompts.initial_report(state, qa.model_copy(update={"assignment": ""}))
+    assert "Your assignment" not in plain.prompt
     assert not prompts.statement(state, focused, 1).web

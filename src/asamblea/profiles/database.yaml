@@ -4,6 +4,7 @@ role: "Bases de datos. Mira cómo se guardan los datos y qué pasa cuando hay mu
 category: tech_leadership
 tags: [database, performance, maintainability]
 concerns: Migraciones que no se pueden deshacer, consultas lentas y datos que quedan inconsistentes.
+assignment: "¿Qué dato puede quedar mal, duplicado o perdido, y con qué operación ocurre?"
 review_focus:
   - Esquema, claves e índices
   - "Migraciones: orden, datos existentes y cómo volver atrás"

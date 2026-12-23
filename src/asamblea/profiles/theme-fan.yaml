@@ -5,6 +5,7 @@ category: games
 pack: games
 tags: [games, end_user]
 concerns: Que el juego trate el tema con descuido o con errores que cualquier aficionado ve.
+assignment: "¿Qué detalle del tema está mal o suena falso para alguien que lo conoce bien?"
 review_focus:
   - Fidelidad al tema y detalles que lo hacen creíble
   - Lo que un aficionado echaría de menos

@@ -4,6 +4,7 @@ role: "Accesibilidad. Comprueba que lo pueda usar cualquiera: con teclado, con l
 category: product
 tags: [accessibility, user_experience]
 concerns: Pantallas que solo se usan con ratón, textos sin contraste y avisos que un lector de pantalla no lee.
+assignment: "¿Quién no puede usar esto, y en qué paso exacto se queda fuera?"
 review_focus:
   - Se puede usar entera con teclado y el foco se ve
   - Etiquetas, roles y textos alternativos para lectores de pantalla

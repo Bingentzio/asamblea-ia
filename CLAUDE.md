@@ -102,7 +102,7 @@ No se copian el voto vinculante, la delegación de voto, los plazos legales ni u
 
 ## Fichas
 
-Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, qué tipos de material lee, si busca en internet y qué busca, modelo de Claude, semilla y rasgos de la cara e imagen propia opcional.
+Campos: nombre, rol, etiquetas, qué le preocupa, su encargo (la pregunta que viene a responder), qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, qué tipos de material lee, si busca en internet y qué busca, modelo de Claude, semilla y rasgos de la cara e imagen propia opcional.
 
 - Las fichas de serie viven en `profiles/`, una por fichero YAML. Se cargan en SQLite al arrancar y son de solo lectura.
 - Para cambiar una ficha de serie se duplica. La copia vive en la base de datos y una actualización nunca la pisa.
@@ -113,11 +113,11 @@ Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia
 - Exportar e importar fichas como ficheros.
 - Puede haber dos fichas del mismo tipo con criterios distintos, por ejemplo un tech lead prudente y otro lanzado.
 
-Lo que diferencia a los participantes es su lista de qué revisar y **qué consulta**, no el cargo ni la biografía. Si todos leen lo mismo con el mismo modelo, encuentran lo mismo (lo demostraron los casos de evaluación de diciembre de 2026), así que cada ficha dice qué consulta:
+Lo que diferencia a los participantes es su encargo, su lista de qué revisar y **qué consulta**, no el cargo ni la biografía. El encargo es una pregunta propia, por ejemplo «han pasado seis meses y esto ha salido mal, ¿cuál es la causa más probable?»: da más variedad que un rasgo de carácter. Si todos leen lo mismo con el mismo modelo, encuentran lo mismo (lo demostraron los casos de evaluación de diciembre de 2026), así que cada ficha dice qué consulta:
 
 Cada ficha marca qué tipos de material lee, uno o varios. La app clasifica cada fichero sin IA, por su nombre, su extensión y su carpeta, y lo muestra en la lista de ficheros:
 
-- **Todo:** todo el código y los documentos, línea a línea, también lo que no encaja en ningún tipo. Es quien encuentra los fallos concretos; conviene que haya al menos uno, con el mejor modelo, y la app avisa si no lo hay. De serie lo lee la desarrolladora sénior.
+- **Todo:** todo el código y los documentos, línea a línea, también lo que no encaja en ningún tipo. Es quien encuentra los fallos concretos; conviene que haya dos, con modelos y encargos distintos, porque lo que se le escapa a un lector es en buena parte azar. La app avisa si no hay ninguno y lo señala si hay solo uno. De serie lo leen la desarrolladora sénior (qué hace de verdad el código) y la ingeniera de QA (qué pasa cuando algo falla).
 - **Documentación**, **código de interfaz (front)**, **código de servidor (back)**, **pruebas** y **configuración e infraestructura** (contenedores, CI, despliegue, dependencias): solo los ficheros de ese tipo, a fondo.
 - **La lista de ficheros:** qué ficheros hay, sin leerlos. Sirve para juzgar el diseño en grande.
 - **Nada marcado:** solo la pregunta. Opina desde fuera, como alguien que no ve el código. Gasta muy poco.

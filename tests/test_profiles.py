@@ -174,6 +174,12 @@ def test_builtin_profiles_read_different_things():
     searching = [p for p in by_id.values() if p.web]
     assert all(p.web_focus for p in searching)
     assert len({p.web_focus for p in searching}) == len(searching)
+    # Each one comes to answer a question of its own.
+    assignments = [p.assignment for p in by_id.values()]
+    assert all(assignments) and len(set(assignments)) == len(assignments)
+    # Two read everything, with different models and assignments: what one misses the other may see.
+    deep = [p for p in by_id.values() if "all" in p.reads]
+    assert {p.id for p in deep} == {"senior-developer", "qa"} and len({p.model for p in deep}) == 2
     # Two profiles that read exactly the same, with the same model, would find the same.
     seen = {}
     for p in by_id.values():

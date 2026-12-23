@@ -74,6 +74,9 @@ class ProfileData(BaseModel):
     pack: Pack | None = None
     tags: list[str] = []
     concerns: str = ""
+    # The question this participant must answer in its initial report: what makes it look
+    # for something the others do not.
+    assignment: str = ""
     review_focus: list[str] = []
     experience: str = ""
     stubbornness: Stubbornness = "medium"
@@ -162,8 +165,8 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
         INSERT INTO profile (
             id, name, title, role, category, pack, concerns, review_focus, experience,
             stubbornness, sources, face_seed, face_style, image_path, model, reads, web, web_focus,
-            is_builtin, is_retired, source_profile_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            assignment, is_builtin, is_retired, source_profile_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET
             name = excluded.name, title = excluded.title, role = excluded.role,
             category = excluded.category,
@@ -173,7 +176,7 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
             face_seed = excluded.face_seed, face_style = excluded.face_style,
             image_path = excluded.image_path,
             model = excluded.model, reads = excluded.reads, web = excluded.web,
-            web_focus = excluded.web_focus,
+            web_focus = excluded.web_focus, assignment = excluded.assignment,
             is_retired = excluded.is_retired, updated_at = excluded.updated_at
         """,
         (
@@ -195,6 +198,7 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
             json.dumps(profile.reads),
             int(profile.web),
             profile.web_focus,
+            profile.assignment,
             int(profile.is_builtin),
             int(profile.is_retired),
             profile.source_profile_id,
@@ -265,6 +269,7 @@ def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
         reads=json.loads(row["reads"]),
         web=bool(row["web"]),
         web_focus=row["web_focus"],
+        assignment=row["assignment"],
         is_builtin=bool(row["is_builtin"]),
         is_retired=bool(row["is_retired"]),
         source_profile_id=row["source_profile_id"],

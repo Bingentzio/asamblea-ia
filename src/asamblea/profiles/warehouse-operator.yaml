@@ -5,6 +5,7 @@ category: warehouse
 pack: warehouse
 tags: [warehouse, end_user]
 concerns: Pantallas lentas o con pasos de más mientras espera el camión.
+assignment: "Con guantes, prisa y el terminal en una mano, ¿qué paso de esto no vas a hacer?"
 review_focus:
   - Número de toques y pantallas para cada tarea
   - Lectura en pantalla pequeña, con poca luz y con guantes

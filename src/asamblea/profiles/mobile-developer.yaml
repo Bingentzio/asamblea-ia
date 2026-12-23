@@ -5,6 +5,7 @@ category: games
 pack: games
 tags: [mobile, performance, games]
 concerns: Batería, tamaño de descarga y pantallas muy distintas entre sí.
+assignment: "¿Qué falla en un móvil real: sin conexión, con poca batería, en segundo plano o en un modelo antiguo?"
 review_focus:
   - Rendimiento y consumo en móviles modestos
   - Tamaño de la aplicación y de las descargas

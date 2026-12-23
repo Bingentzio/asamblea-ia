@@ -4,6 +4,7 @@ role: "Abogado del diablo. Defiende la postura contraria aunque no la comparta, 
 category: general
 tags: [critique]
 concerns: Que se dé por hecho algo que nadie ha comprobado.
+assignment: "Han pasado seis meses y esto ha salido mal. ¿Cuál es la causa más probable?"
 review_focus:
   - Supuestos sin prueba
   - Qué pasa si falla lo principal

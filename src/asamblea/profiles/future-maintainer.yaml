@@ -4,6 +4,7 @@ role: "Quien lo mantendrá en dos años. Heredará el sistema cuando nadie del e
 category: development
 tags: [maintainability, testing]
 concerns: Encontrarse decisiones sin explicar y sin pruebas que avisen al romper algo.
+assignment: "Dentro de dos años alguien tiene que cambiar esto sin romperlo. ¿Qué le falta saber y dónde tropezará?"
 review_focus:
   - Decisiones importantes que no quedan escritas en ningún sitio
   - Pruebas que fallarían si alguien cambia lo esencial

@@ -295,6 +295,9 @@ function readingNotices({ state }) {
   const idle = preview.nothing_to_read ?? [];
   return [
     preview.nobody_reads_deep ? h("div", { class: "notice warning" }, t("ui.project.nobody_reads_deep")) : null,
+    preview.one_reads_deep
+      ? h("div", { class: "notice" }, t("ui.project.one_reads_deep", { name: preview.one_reads_deep }))
+      : null,
     idle.length ? h("p", { class: "small notice" }, t("ui.project.nothing_to_read", { names: idle.join(", ") })) : null,
     names.length ? h("p", { class: "small notice" }, t("ui.project.searching_web", { names: names.join(", ") })) : null,
   ];

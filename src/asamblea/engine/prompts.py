@@ -136,9 +136,17 @@ def _role(profile: Profile, searching: bool = False) -> str:
         "the material you are given" if profile.reads else "your own experience in your role"
     )
     web = _web(profile) if searching and profile.web else ""
+    assignment = ""
+    if profile.assignment:
+        # What makes this speaker look for something the others do not, more than its title.
+        assignment = (
+            f"Your assignment, the question you are here to answer: {profile.assignment}\n"
+            "Answer it from what you read, concretely. It is yours alone: the others have "
+            "different ones, so do not spend your answer on what anyone would say.\n"
+        )
     return f"""\
 Your role. You are "{profile.label}" (id: {profile.id}). {profile.role}
-What worries you: {profile.concerns}
+{assignment}What worries you: {profile.concerns}
 What you must review:
 {focus}
 Experience: {profile.experience}

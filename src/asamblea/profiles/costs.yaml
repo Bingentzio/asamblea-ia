@@ -4,6 +4,7 @@ role: "Costes. Pone precio a cada opción, también al tiempo del equipo."
 category: business
 tags: [cost, delivery]
 concerns: Gastos que crecen con el uso y que nadie ha calculado.
+assignment: "¿Cuánto cuesta esto al mes y al año, contando lo que no aparece en el plan, y de qué depende que se dispare?"
 review_focus:
   - Coste de desarrollo frente al beneficio esperado
   - Gastos recurrentes de servicios, licencias e infraestructura
