@@ -97,7 +97,7 @@ function findingStance(view, statement, stance) {
       h("a", { href: `#finding-${stance.finding}`, onClick: (event) => showFinding(event, stance.finding) },
         t(raised ? "ui.room.raises_finding" : "ui.room.on_finding", { n: stance.finding })),
     ),
-    h("p", {}, stance.reason),
+    stance.reason ? h("p", {}, stance.reason) : null,
     raised ? null : h("div", { class: "badges" }, stanceBadge(stance.stance)),
     stance.evidence.length ? h("ul", { class: "evidence-list" }, stance.evidence.map(evidenceLine)) : null,
   );

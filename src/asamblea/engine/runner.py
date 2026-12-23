@@ -453,10 +453,15 @@ class ReviewRunner:
         answer: StatementAnswer,
     ) -> None:
         """What a statement says about findings, and the new ones it raises. In a transaction."""
+        if state.votes_only(round_number):
+            return  # Only the final word and the vote: nobody could answer anything else.
         seen: set[int] = set()
         for said in answer.findings:
             finding = state.finding_numbered(said.number)
             if finding is None or finding.number in seen:
+                continue
+            # Agreeing is not checking: a confirmation counts only with where it was seen.
+            if said.stance == "support" and not any(e.basis != "assumption" for e in said.evidence):
                 continue
             seen.add(finding.number)
             self._insert_stance(statement_id, finding.agenda_item_id, said, None, [], finding.id)

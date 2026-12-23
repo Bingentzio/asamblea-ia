@@ -154,19 +154,20 @@ def _thousands(tokens: int) -> str:
 
 
 def spending_line(spending: Spending) -> str:
-    line = text(
-        "minutes.spending",
-        calls=spending.calls,
-        read=_thousands(spending.input_tokens),
+    """Calls and time first: with a subscription that is what is spent. Then the cost, if
+    it is paid per use, and the tokens, with those reread from the cache apart."""
+    line = text("minutes.spending", calls=spending.calls, minutes=spending.minutes)
+    if spending.cost is not None:
+        line += " · " + text("minutes.spending_cost", cost=_decimal(spending.cost, 2))
+    line += " · " + text(
+        "minutes.spending_tokens",
+        read=_thousands(spending.new_input_tokens),
         written=_thousands(spending.output_tokens),
-        minutes=spending.minutes,
     )
     if spending.cache_read_tokens:
         line += " · " + text("minutes.spending_cached", cached=_thousands(spending.cache_read_tokens))
     if spending.models:
         line += " · " + ", ".join(spending.models)
-    if spending.cost is not None:
-        line += " · " + text("minutes.spending_cost", cost=_decimal(spending.cost, 2))
     return line
 
 

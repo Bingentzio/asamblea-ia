@@ -45,7 +45,7 @@ def test_first_screen_is_the_sample_project(app_page):
     expect(app_page.get_by_role("heading", name="¿Qué llevas a la asamblea?")).to_be_visible()
     expect(app_page.get_by_text("notifications.py", exact=True)).to_be_visible()
     expect(app_page.get_by_text("Solo se leen. Tus ficheros no se tocan.")).to_be_visible()
-    expect(app_page.get_by_text(re.compile(r"Unas 17 llamadas y unos \d+ mil tokens"))).to_be_visible()
+    expect(app_page.get_by_text(re.compile(r"Unas 17 llamadas \(unos \d+ mil tokens\)"))).to_be_visible()
 
 
 def test_a_participant_shows_their_card(app_page):

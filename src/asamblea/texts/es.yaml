@@ -261,10 +261,11 @@ minutes:
   speakers: "Ponentes: {names}"
   files: "Ficheros enviados: {count}"
   files_on_request: "Ficheros: {count}. {on_request} no cabían enteros y los ponentes podían abrirlos si hacía falta."
-  spending: "Gasto: {calls} llamadas, {read} mil tokens leídos y {written} mil escritos, en {minutes} min"
+  spending: "Gasto: {calls} llamadas en {minutes} min"
   spending_cost: "coste {cost}"
-  # Of the tokens read: they cost about a tenth with the API.
-  spending_cached: "{cached} mil de ellos, de la caché"
+  spending_tokens: "{read} mil tokens leídos y {written} mil escritos"
+  # Apart from the tokens read: the same text read again, which costs about a tenth with the API.
+  spending_cached: "{cached} mil más releídos de la caché, que cuestan mucho menos"
   commit: "Código en el commit {commit}"
   agreements: Acuerdos por punto
   item_heading: "Punto {position}. {title}"
@@ -526,7 +527,7 @@ ui:
     max_calls_hint: Vacío para no poner tope.
     max_calls_default_hint: "Vacío: se para en {count} llamadas, un poco más de lo previsto. Después puedes seguir."
     quick_mode: "Modo rápido: 3 ponentes y 1 ronda"
-    estimate: "Unas {calls} llamadas y unos {tokens} tokens"
+    estimate: "Unas {calls} llamadas (unos {tokens} tokens)"
     thousands: "{count} mil"
     connection: Conexión
     account: "Cuenta: {who}"
@@ -868,7 +869,7 @@ ui:
     alternative_head: "Enmienda {number} · punto {item} · de {name} · {why}"
     incorporated_head: "Enmienda {number} · de {name} · entró en el texto final"
     spending_title: Gasto
-    spending: "{calls} llamadas · {read} mil tokens leídos · {written} mil escritos · {minutes} min"
+    spending: "{calls} llamadas en {minutes} min"
     full_minutes: El acta completa
     confidence: "Confianza {level}"
     agreements: Acuerdos

@@ -437,18 +437,27 @@ function spendingLine(spending) {
   // Written as the interface writes numbers: 1,5 in Spanish.
   const decimal = (n, digits) => n.toFixed(digits).replace(".", t("numbers.decimal_separator"));
   const thousands = (n) => decimal(n / 1000, n >= 1000 ? 0 : 1);
-  const parts = [
-    t("ui.minutes.spending", {
-      calls: spending.calls,
-      read: thousands(spending.input_tokens),
+  // Calls and time first: with a subscription that is what is spent. Tokens reread from
+  // the cache cost far less, so they go apart.
+  const cached = spending.cache_read_tokens ?? 0;
+  const lead = [t("ui.minutes.spending", { calls: spending.calls, minutes: spending.minutes })];
+  if (spending.cost !== null && spending.cost !== undefined) lead.push(t("minutes.spending_cost", { cost: decimal(spending.cost, 2) }));
+  const detail = [
+    t("minutes.spending_tokens", {
+      read: thousands(Math.max(spending.input_tokens - cached, 0)),
       written: thousands(spending.output_tokens),
-      minutes: spending.minutes,
     }),
   ];
-  if (spending.cache_read_tokens) parts.push(t("minutes.spending_cached", { cached: thousands(spending.cache_read_tokens) }));
-  parts.push(...spending.models);
-  if (spending.cost !== null && spending.cost !== undefined) parts.push(t("minutes.spending_cost", { cost: decimal(spending.cost, 2) }));
-  return h("p", { class: "spending small" }, h("strong", {}, t("ui.minutes.spending_title")), " ", parts.join(" · "));
+  if (cached) detail.push(t("minutes.spending_cached", { cached: thousands(cached) }));
+  detail.push(...spending.models);
+  return h(
+    "p",
+    { class: "spending small" },
+    h("strong", {}, t("ui.minutes.spending_title")),
+    " ",
+    lead.join(" · "),
+    h("span", { class: "muted" }, " · ", detail.join(" · ")),
+  );
 }
 
 /** `kind` places the section in the two-column layout of wide screens. */
