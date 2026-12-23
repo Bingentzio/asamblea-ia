@@ -108,6 +108,8 @@ class Profile(ProfileData):
     is_builtin: bool = False
     is_retired: bool = False
     source_profile_id: str | None = None
+    # In the catalogue: the built-in profile this copy replaces (the copy in use for it).
+    stands_for: str | None = None
 
     @property
     def label(self) -> str:
@@ -228,6 +230,15 @@ def _tags_by_profile(conn: sqlite3.Connection, profile_ids: list[str]) -> dict[s
     return tags
 
 
+def copy_in_use(column: str) -> str:
+    """SQL for the person's copy that stands for the built-in profile in ``column``: the oldest
+    one not retired. One rule for the catalogue, the teams and changing the model."""
+    return (
+        f"(SELECT c.id FROM profile c WHERE c.source_profile_id = {column}"
+        " AND c.is_builtin = 0 AND c.is_retired = 0 ORDER BY c.created_at, c.id LIMIT 1)"
+    )
+
+
 def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
     return Profile(
         id=row["id"],
@@ -252,6 +263,7 @@ def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
         is_builtin=bool(row["is_builtin"]),
         is_retired=bool(row["is_retired"]),
         source_profile_id=row["source_profile_id"],
+        stands_for=row["stands_for"] if "stands_for" in row.keys() else None,
     )
 
 
@@ -271,15 +283,16 @@ def list_profiles(
 
     ``packs=None`` returns every pack (the full catalogue).
     """
-    sql = "SELECT * FROM profile WHERE 1 = 1"
+    sql = (
+        "SELECT *, CASE WHEN is_builtin = 0 AND id = "
+        + copy_in_use("profile.source_profile_id")
+        + " THEN source_profile_id END AS stands_for FROM profile WHERE 1 = 1"
+    )
     params: list[object] = []
     if not include_retired:
         sql += " AND is_retired = 0"
         # A built-in profile changed by the person appears as its copy, not twice.
-        sql += (
-            " AND NOT (is_builtin = 1 AND EXISTS (SELECT 1 FROM profile c"
-            " WHERE c.source_profile_id = profile.id AND c.is_builtin = 0 AND c.is_retired = 0))"
-        )
+        sql += f" AND NOT (is_builtin = 1 AND {copy_in_use('profile.id')} IS NOT NULL)"
     if packs is not None:
         packs = list(packs)
         sql += " AND (pack IS NULL"
@@ -336,12 +349,8 @@ def set_model(conn: sqlite3.Connection, profile_id: str, model: str) -> Profile:
     model = ProfileData(name=current.name, model=model).model
     target = current
     if current.is_builtin:
-        copy = conn.execute(
-            "SELECT id FROM profile WHERE source_profile_id = ? AND is_builtin = 0"
-            " AND is_retired = 0 ORDER BY created_at LIMIT 1",
-            (profile_id,),
-        ).fetchone()
-        target = get_profile(conn, copy["id"]) if copy else duplicate_profile(conn, profile_id)
+        copy = conn.execute(f"SELECT {copy_in_use('?')}", (profile_id,)).fetchone()[0]
+        target = get_profile(conn, copy) if copy else duplicate_profile(conn, profile_id)
     with transaction(conn):
         conn.execute(
             "UPDATE profile SET model = ?, updated_at = ? WHERE id = ?", (model, utc_now(), target.id)

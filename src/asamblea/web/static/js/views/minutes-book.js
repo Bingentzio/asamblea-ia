@@ -3,6 +3,7 @@
 // date to look back on has come, and tasks overdue, coming and without a date. Approved minutes never change: a task done or how a decision worked out
 // is kept apart.
 import { api } from "../api.js";
+import { longDate, monthOf, shortDate } from "../dates.js";
 import { errorBox } from "../components.js";
 import { h } from "../dom.js";
 import { createScreen } from "../screen.js";
@@ -23,29 +24,6 @@ const FILTERS = ["all", "draft", "accepted", "rejected", "pending"];
 
 function filterOf(entry) {
   return entry.minutes_status === "approved" ? entry.decision : "draft";
-}
-
-/** "23 dic 2026": the date in the margin of each minutes. */
-function shortDate(iso) {
-  const day = iso.length > 10 ? new Date(iso) : new Date(`${iso}T00:00:00`);
-  return day.toLocaleDateString(t("ui.common.locale"), { day: "numeric", month: "short", year: "numeric" });
-}
-
-/** "diciembre de 2026": the heading over the minutes of each month. */
-function monthOf(iso) {
-  const day = iso.length > 10 ? new Date(iso) : new Date(`${iso}T00:00:00`);
-  const text = day.toLocaleDateString(t("ui.common.locale"), { month: "long", year: "numeric" });
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/**
- * "22 de diciembre de 2026", from a day ("2026-12-22") or a moment in UTC
- * ("2026-12-22T23:30:00+00:00"), which is shown on the person's own day.
- */
-export function longDate(iso) {
-  if (!iso) return "";
-  const day = iso.length > 10 ? new Date(iso) : new Date(`${iso}T00:00:00`);
-  return day.toLocaleDateString(t("ui.common.locale"), { day: "numeric", month: "long", year: "numeric" });
 }
 
 export function showMinutesBook(main, projectId) {
@@ -77,6 +55,8 @@ export function showMinutesBook(main, projectId) {
         api.get(`/api/projects/${projectId}/book?q=${encodeURIComponent(state.query)}`),
       ]);
       Object.assign(state, { project, book, error: null });
+      // A search may leave the chosen filter with nothing: back to all, so a chip stays pressed.
+      if (!book.entries.some((e) => filterOf(e) === state.filter)) state.filter = "all";
     } catch (error) {
       state.error = error;
     }
@@ -194,6 +174,7 @@ export function showMinutesBook(main, projectId) {
       return h("p", { class: "muted" }, state.query ? t("ui.book.nothing_found") : t("ui.book.empty"));
     }
     const chosen = book.entries.filter((e) => state.filter === "all" || filterOf(e) === state.filter);
+    if (!chosen.length) return h("p", { class: "muted" }, t("ui.book.nothing_found"));
     const visible = chosen.slice(0, state.shown);
     // Grouped by month, newest first, as the pages of a book.
     const months = [];

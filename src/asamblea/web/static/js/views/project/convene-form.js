@@ -224,7 +224,7 @@ function agendaEditor({ form, redraw }) {
  * A decision to validate is a statement ("El precio será 4,99 €"). A question
  * ("¿Es correcto el precio?", "tendrá público o no") leaves nothing to amend.
  */
-export function looksLikeAQuestion(text) {
+function looksLikeAQuestion(text) {
   const clean = text.trim();
   return clean.includes("?") || /\bo no\.?$/i.test(clean);
 }
@@ -255,7 +255,9 @@ function speakers({ state, form, choosePeople, useTeam }) {
 function teamsRow({ state, form, useTeam }) {
   const teams = state.teams?.teams ?? [];
   if (!teams.length) return h("small", { class: "muted teams-row" }, t("ui.teams.none_in_project"));
-  const same = (team) => team.profile_ids.join() === form.speaker_ids.join();
+  // Compared with its members who fit this project, as useTeam chooses them.
+  const here = new Set(state.profiles.map((p) => p.id));
+  const same = (team) => team.profile_ids.filter((id) => here.has(id)).join() === form.speaker_ids.join();
   return h(
     "div",
     { class: "teams-row", role: "group", "aria-label": t("ui.teams.label") },

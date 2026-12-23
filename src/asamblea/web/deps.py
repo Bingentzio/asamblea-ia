@@ -9,7 +9,6 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from asamblea.engine import workspaces
 from asamblea.texts import text
 from asamblea.web.jobs import ReviewJobs
 
@@ -43,7 +42,7 @@ def conflict(key: str, **values: object) -> HTTPException:
 
 def require_workspace(db: sqlite3.Connection, workspace_id: int) -> None:
     """404 unless the workspace exists."""
-    if not any(w.id == workspace_id for w in workspaces.list_workspaces(db)):
+    if db.execute("SELECT 1 FROM workspace WHERE id = ?", (workspace_id,)).fetchone() is None:
         raise not_found()
 
 

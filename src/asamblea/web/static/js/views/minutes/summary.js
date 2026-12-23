@@ -9,7 +9,7 @@ const CONFIDENCE_COLOUR = { high: "support", medium: "qualify", low: "rebut" };
 const VERDICT_COLOUR = { holds: "support", holds_amended: "qualify", does_not_hold: "rebut", undecided: "qualify" };
 
 /** An agreement on an amended text says so: it is not an agreement on the first one. */
-export function outcomeLabel(item) {
+function outcomeLabel(item) {
   if (item.outcome === "agreement" && item.incorporated?.length) return t("outcomes.agreement_amended");
   return t(`outcomes.${item.outcome}`);
 }
@@ -33,7 +33,7 @@ export function minutesSummary(view, minutes) {
 }
 
 /** The first sentence, as a headline, and the rest. A dot inside a word (notifications.py) does not end it. */
-export function splitHeadline(text) {
+function splitHeadline(text) {
   const match = text.trim().match(/^(.+?[.!?])\s+(\S[\s\S]*)$/);
   return match ? [match[1], match[2]] : [text.trim(), ""];
 }
@@ -360,7 +360,7 @@ function backing(counts) {
 }
 
 /** Calls, tokens, time and model, from the call log. */
-export function spendingLine(spending) {
+function spendingLine(spending) {
   // Written as the interface writes numbers: 1,5 in Spanish.
   const decimal = (n, digits) => n.toFixed(digits).replace(".", t("numbers.decimal_separator"));
   const thousands = (n) => decimal(n / 1000, n >= 1000 ? 0 : 1);

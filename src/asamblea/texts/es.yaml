@@ -313,7 +313,6 @@ ui:
     loading: Cargando…
     error: Algo ha fallado.
     retry: Reintentar
-    close: Cerrar
     cancel: Cancelar
     save: Guardar
     demo_badge: Demo

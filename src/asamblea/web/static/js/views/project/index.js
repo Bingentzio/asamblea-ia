@@ -171,7 +171,7 @@ export function showProject(main, projectId) {
       return;
     }
     // A built-in profile the person changed is there as its copy.
-    const current = (id) => state.profiles.find((p) => p.id === id || p.source_profile_id === id)?.id;
+    const current = (id) => state.profiles.find((p) => p.id === id || p.stands_for === id)?.id;
     form.speaker_ids = DEFAULT_SPEAKERS[form.review_type].map(current).filter(Boolean);
   }
 

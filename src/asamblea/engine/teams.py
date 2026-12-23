@@ -13,6 +13,7 @@ import sqlite3
 from pydantic import BaseModel
 
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.profiles import copy_in_use
 from asamblea.engine.reviews import MAX_SPEAKERS
 
 
@@ -34,9 +35,7 @@ class Team(BaseModel):
 def _members(conn: sqlite3.Connection, team_id: int) -> list[str]:
     # A built-in profile replaced by the person's copy is convened as the copy.
     rows = conn.execute(
-        "SELECT COALESCE(("
-        "  SELECT c.id FROM profile c WHERE c.source_profile_id = m.profile_id AND c.is_builtin = 0"
-        "  ORDER BY c.id LIMIT 1), m.profile_id)"
+        f"SELECT COALESCE({copy_in_use('m.profile_id')}, m.profile_id)"
         " FROM team_member m WHERE m.team_id = ? ORDER BY m.position",
         (team_id,),
     )

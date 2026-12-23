@@ -167,10 +167,10 @@ a.section:hover:not(.active) { background: var(--surface-2); }
 .project-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .projects li.open > .project-name { font-weight: 700; }
 /* The sections of the open project, under its name: smaller, so only one thing is lit. */
-.project-sections { margin: 0 0 6px 22px !important; }
+.menu .project-sections { margin: 0 0 6px 22px; }
 .project-sections .section { min-height: 34px; padding: 5px 10px; font-size: .92rem; font-weight: 500; gap: 8px; }
 .project-sections .section.active { font-weight: 600; }
-.narrow-bar { display: none !important; }
+.menu .narrow-bar { display: none; }
 /* .link.new-project: stronger than .link, which comes later. */
 .link.new-project { align-self: flex-start; margin-top: 4px; padding: 4px 12px; }
 .archived-projects { margin-top: 14px; }
@@ -604,7 +604,7 @@ table.ballot tbody th { font-weight: 700; }
 .segment.vote-against { background: var(--rebut); }
 
 /* What the debate rests on. */
-.backing { list-style: none; padding: 0 !important; display: grid; gap: 8px; }
+.minutes-section .backing, .backing { list-style: none; padding: 0; display: grid; gap: 8px; }
 .backing li { display: grid; grid-template-columns: 220px minmax(80px, 1fr) 30px; gap: 12px; align-items: center; }
 .basis-code { background: var(--support); }
 .basis-document { background: var(--blue); }
@@ -770,8 +770,7 @@ table.ballot tbody th { font-weight: 700; }
   /* Buttons in a header go below its title, and wrap instead of overflowing. */
   .page-header > div:not(:first-child), .page-header > .header-actions { flex: 1 1 100%; justify-content: flex-start; flex-wrap: wrap; }
   .menu .workspace, .menu .menu-title, .menu .projects, .menu > .link, .menu .archived-projects { display: none; }
-  .menu .sections.shared-sections { display: none !important; }
-  .menu .narrow-bar { display: flex !important; }
+  .menu .sections.shared-sections { display: none; }
   .menu .sections { display: flex; gap: 4px; overflow-x: auto; min-width: 0; order: 2; flex: 1 1 100%; }
   .section.disabled, .menu .sections li:has(> .section.disabled) { display: none; }
   .menu .sections .section { white-space: nowrap; }
@@ -779,7 +778,6 @@ table.ballot tbody th { font-weight: 700; }
 /* On a phone the sections share the width, icon above the name, so none is cut off. */
 @media (max-width: 560px) {
   .menu .sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); overflow: visible; gap: 4px; }
-  .menu .narrow-bar { display: grid !important; }
   .menu .sections .section { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 2px;
     font-size: .72rem; white-space: normal; text-align: center; line-height: 1.15; min-height: 52px; }
 }
@@ -859,7 +857,7 @@ table.ballot tbody th { font-weight: 700; }
 .book-task-text { font-weight: 600; font-size: .9rem; line-height: 1.3; color: var(--ink); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 a.book-task-text:hover { text-decoration: underline; }
 .book-task small { font-size: .78rem; }
-.book-task-action { justify-self: start; padding: 0; }
+.book-task-action { justify-self: start; }
 .book-actions { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .book-actions .link, .book-task-action { padding: 0; min-height: 28px; }
 .book-form { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin-top: 6px; }

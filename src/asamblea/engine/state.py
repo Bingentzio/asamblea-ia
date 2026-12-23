@@ -181,8 +181,9 @@ class ReviewState(BaseModel):
         return "\n".join(parts)
 
 
-def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
-    """Everything about a review, read in one go: the engine and the screens work from it."""
+def load_review(conn: sqlite3.Connection, review_id: int, with_contents: bool = True) -> ReviewState:
+    """Everything about a review, read in one go: the engine and the screens work from it.
+    The screens only list the files sent: ``with_contents=False`` leaves their text out."""
     row = conn.execute(
         "SELECT r.*, p.name AS project_name, p.context AS project_context,"
         " p.priorities AS project_priorities"
@@ -205,7 +206,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
             (review_id,),
         )
     ]
-    files, files_on_request, file_fragments = _load_files(conn, review_id)
+    files, files_on_request, file_fragments = _load_files(conn, review_id, with_contents)
     amendments_by_stance = _load_amendments(conn, review_id)
     statements = _load_statements(conn, review_id, amendments_by_stance)
     proposals, versions, originals = _load_proposals(conn, review_id)
@@ -267,15 +268,17 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
 
 
 def _load_files(
-    conn: sqlite3.Connection, review_id: int
+    conn: sqlite3.Connection, review_id: int, with_contents: bool = True
 ) -> tuple[dict[str, str], list[str], dict[str, list[list[int]]]]:
     """The files sent, path -> text; those sent only on request (not whole); and the
     line ranges of library documents sent in pieces."""
     files: dict[str, str] = {}
     files_on_request: list[str] = []
     fragments: dict[str, list[list[int]]] = {}
+    content = "content" if with_contents else "''"
     for r in conn.execute(
-        "SELECT path, content, sent_whole, fragments FROM review_file WHERE review_id = ? ORDER BY path",
+        f"SELECT path, {content} AS content, sent_whole, fragments"
+        " FROM review_file WHERE review_id = ? ORDER BY path",
         (review_id,),
     ):
         files[r["path"]] = r["content"]

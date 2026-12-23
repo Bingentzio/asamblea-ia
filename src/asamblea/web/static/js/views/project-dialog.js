@@ -49,7 +49,7 @@ export function openProjectDialog(project, onSaved) {
   const errorSlot = h("div");
   // Libraries of the workspace, each one ticked if the project uses it (whole).
   const libraryBoxes = h("div", { class: "library-choice" }, h("small", { class: "muted" }, t("ui.common.loading")));
-  let libraryInputs = [];
+  let libraryInputs = null; // null until they are read: then the project's choice is not touched.
   loadLibraries();
 
   async function loadLibraries() {
@@ -74,7 +74,7 @@ export function openProjectDialog(project, onSaved) {
 
   // Teams of the workspace (made in Participantes): which ones this project uses, and its usual one.
   const teamBoxes = h("div", { class: "library-choice team-choice" }, h("small", { class: "muted" }, t("ui.common.loading")));
-  let teamInputs = [];
+  let teamInputs = null; // null until they are read: then the project's choice is not touched.
   loadTeams();
 
   async function loadTeams() {
@@ -114,6 +114,7 @@ export function openProjectDialog(project, onSaved) {
   }
 
   const saveTeams = (projectId) => {
+    if (!teamInputs) return null;
     const used = teamInputs.filter((row) => row.box.checked);
     return api.put(`/api/projects/${projectId}/teams`, {
       team_ids: used.map((row) => row.id),
@@ -122,6 +123,7 @@ export function openProjectDialog(project, onSaved) {
   };
 
   const saveLibraries = (projectId) =>
+    libraryInputs &&
     api.put(
       `/api/projects/${projectId}/libraries`,
       libraryInputs.filter((box) => box.checked).map((box) => ({ library_id: Number(box.value), whole: true })),

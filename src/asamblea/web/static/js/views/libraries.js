@@ -4,6 +4,7 @@
 // and never copies, edits or deletes a file. The folders are checked by themselves each
 // time this screen opens; there is no "refresh" button.
 import { api } from "../api.js";
+import { shortDate } from "../dates.js";
 import { errorBox } from "../components.js";
 import { h } from "../dom.js";
 import { app } from "../app.js";
@@ -262,7 +263,3 @@ export function showLibraries(main) {
   }
 }
 
-function shortDate(iso) {
-  if (!iso) return "";
-  return new Date(iso).toLocaleDateString(t("ui.common.locale"), { day: "numeric", month: "short", year: "numeric" });
-}

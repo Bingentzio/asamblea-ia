@@ -99,7 +99,7 @@ def phase_of(state: ReviewState) -> tuple[Phase, int | None]:
 
 def load_view(conn: sqlite3.Connection, review_id: int, is_running: bool) -> ReviewView:
     """Everything the page draws for a review. Raises LookupError if it does not exist."""
-    state = load_review(conn, review_id)
+    state = load_review(conn, review_id, with_contents=False)  # it is read after every event
     # A removed connection gives None: the page just does not mark it as demo.
     view = review_view(state, is_running, kind_of(conn, state.connection_id))
     view.spending = review_spending(conn, review_id)
