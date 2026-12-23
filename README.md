@@ -89,6 +89,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Al validar una decisión,** el acta dice primero si la decisión, tal como se tomó, se sostiene, se sostiene con condiciones (tu frase sigue entera y las enmiendas solo añaden otras detrás), solo se sostiene con cambios (la frase se cambió) o no se sostiene. Lo calcula con reglas, sin IA. Debajo muestra la decisión original y qué fallaría si se mantiene tal cual.
 - **Respuesta a lo que planteaste:** en cada punto, una frase de la secretaria que contesta a tu pregunta (sí, no, todavía no…) y dice qué se propone.
 - **Qué se vota:** el texto final de cada punto, con sus enmiendas. Se muestra junto a los votos de los ponentes y junto a tus botones, porque puede no coincidir con lo que planteaste.
+- **Textos cortos:** a los participantes y a la secretaria se les pide un máximo de palabras en cada intervención, hallazgo, enmienda y tarea. Es una petición al modelo: la app no recorta nada.
 - **Enmiendas y votos:** cada ponente cuenta una vez, con lo último que dijo. «Prefería la enmienda N» solo aparece si seguía apoyándola al final.
 - **Tu voto** se muestra aparte y nunca se suma al de los ponentes.
 - **Tu decisión:** aceptada, rechazada o pendiente, con su motivo.

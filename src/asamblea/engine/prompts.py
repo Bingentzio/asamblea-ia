@@ -671,7 +671,7 @@ For each agenda item (by its number in "item"):
 that an assembly could amend and vote on. Here the proposal is \
 {PROPOSAL_FOCUS.get(state.review_type, "what to do")}.{same_text}
 In "findings", every distinct thing that matters for the decision (a defect, a risk, a fact, \
-an option), each once, in one or two sentences and concrete enough to be checked: name the \
+an option), each once, in at most 30 words and concrete enough to be checked: name the \
 file and the line, or say that it is general knowledge or an assumption. Give each one \
 citation in "evidence", with a short exact quote: the app checks it. At most \
 {MAX_FINDINGS}, the most serious first.
@@ -693,7 +693,7 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
 FINDINGS_RULES = f"""\
 List the findings of the initial reports in "findings": every distinct claim that matters for \
 the decision (a defect, a risk, a fact, an option), each once. Merge those that say the same \
-thing; keep apart those that differ. Write each in one or two sentences, concrete enough to be \
+thing; keep apart those that differ. Write each in at most 30 words, concrete enough to be \
 checked: name the file, the figure or the fact. In "raised_by" put the id of every speaker who \
 said it. At most {MAX_FINDINGS}, the most important first. Do not add findings of your own and \
 do not drop one because only one speaker saw it: those are the ones worth checking."""
@@ -733,7 +733,8 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
 NO_REPETITION = (
     "Do not repeat what has already been said, by you or by others: add only what is new "
     "(an argument, evidence, a correction, an answer to someone). If you simply agree with "
-    "someone, say so in one sentence. Keep each reason to at most three sentences."
+    "someone, say so in one sentence. Keep each reason to at most 45 words, in short sentences: "
+    "the main argument only, without losing the figure or the fact it rests on."
 )
 
 AMENDMENT_RULES = (
@@ -746,7 +747,9 @@ AMENDMENT_RULES = (
     "otherwise null), and write a text that stands on its own, without mentioning other "
     "amendments by number. To add something, do not hang it on a fragment in the middle of a "
     "sentence: leave \"old_text\" empty and write whole sentences in \"new_text\", which go at "
-    "the end. In \"effort\" say how much work your amendment adds (\"2 hours\", \"none\"): "
+    "the end. \"new_text\" has at most 30 words, one idea only, and the reason of the amendment at "
+    "most 20: every amendment that goes in makes the text everyone votes on longer. "
+    "In \"effort\" say how much work your amendment adds (\"2 hours\", \"none\"): "
     "an amendment that adds work without saying how much makes the plan grow unnoticed. Object "
     "to an amendment that does not fit in the time or money there is."
 )
@@ -770,7 +773,8 @@ FINAL_ROUND_RULES = (
     "pending amendments that end with more support than objection, counting whoever proposed "
     "each; you cannot know which until everyone has spoken. Do not make your vote depend on an "
     "amendment; use "
-    "supports_amendments and objects_to_amendments for that. The vote reason is one sentence."
+    "supports_amendments and objects_to_amendments for that. "
+    "The vote reason is one sentence of at most 20 words."
 )
 
 
@@ -779,8 +783,8 @@ FINDING_RULES = (
     "your material, first those only one speaker saw. Support one only if you checked it "
     "yourself: give the evidence where you saw it and leave \"reason\" empty; a support without "
     "evidence is not recorded, because agreeing is not checking. Rebut one that is wrong or "
-    "qualify one that is only partly right, with evidence and a reason of at most two "
-    "sentences. Leave out the ones you cannot judge and the ones you already answered, unless "
+    "qualify one that is only partly right, with evidence and a reason of at most 25 "
+    "words. Leave out the ones you cannot judge and the ones you already answered, unless "
     "you changed your mind."
 )
 
@@ -866,7 +870,7 @@ belongs, and be brief:
 - summary: a first sentence of at most 15 words that works as a headline, then two or three \
 more. No lists of conditions.
 - confidence_reason: two or three sentences.
-- agreement, per item: what was agreed, in at most three sentences. Do not copy the proposal \
+- agreement, per item: what was agreed, in at most 50 words. Do not copy the proposal \
 text and do not list the tasks again.
 - answer, per item: one sentence of at most 25 words that replies to what the person raised, in \
 the question and in the title of the item. Start with a plain yes, no, not yet, or yes with \
@@ -876,7 +880,7 @@ agreement, say so instead.
 - what_would_change_minds, per item: one short line per participant who said it.
 - disagreements: only those still open at the end, each once. dissents: whoever disagrees with \
 the outcome.
-- tasks: concrete actions. "owner" is the name of a participant, or empty.
+- tasks: concrete actions, each in at most 20 words. "owner" is the name of a participant, or empty.
 - assumptions_to_check: what nobody verified.
 Agreement between participants is not proof: they may share a model. Give weight to what was \
 checked against the material (a finding confirmed by someone else, a verified citation) and to \
