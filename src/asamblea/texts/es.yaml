@@ -311,6 +311,8 @@ minutes:
   effort_over: "Se pasa {over} h de las {available} h disponibles: hay que decidir qué se deja fuera."
   effort_without_figure: "Pasos o enmiendas sin cifra en horas, que no se cuentan: {count}."
   attention: Conviene que lo mires tú
+  attention_left_out: "Ficheros que marcaste y no se enviaron porque no cabían: {count}. Nadie los leyó; la lista está en el contexto."
+  files_left_out: "No cabían y no se enviaron {count}: {files}. Nadie los leyó."
   attention_not_voted: "No dieron su voto en algún punto: {names}. No se les apunta abstención."
   not_voted: "No votó: {names}."
   edited_heading: "Acta n.º {number} · Aprobada el {date} · Decisión: {decision}. El texto que sigue lo corrigió la persona a mano; esta cabecera la añade la app al aprobar."
@@ -967,6 +969,8 @@ ui:
     attention_nothing_own_one: ponente sin aportación propia
     attention_overlap: de coincidencia entre dos ponentes
     attention_uncited: ficheros que nadie citó
+    attention_left_out: ficheros que no se enviaron
+    attention_left_out_one: fichero que no se envió
     attention_not_voted: ponentes que no votaron
     attention_not_voted_one: ponente que no votó
     attention_uncited_one: fichero que nadie citó

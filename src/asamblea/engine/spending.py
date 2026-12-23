@@ -22,7 +22,7 @@ class Spending(BaseModel):
     models: list[str]
     # Only with API connections; None with a subscription or the demo.
     cost: float | None
-    # From the first call to the last, in whole minutes; pauses included.
+    # From when the first call was sent to the last answer, in whole minutes; pauses included.
     minutes: int
     # Every answer came from the demo (and there was at least one).
     is_demo: bool = False
@@ -40,7 +40,8 @@ def review_spending(conn: sqlite3.Connection, review_id: int) -> Spending:
         "SELECT COUNT(*) AS calls, COALESCE(SUM(input_tokens), 0) AS input_tokens,"
         " COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens,"
         " COALESCE(SUM(output_tokens), 0) AS output_tokens, SUM(cost) AS cost, SUM(is_demo) AS demo,"
-        " MIN(created_at) AS first, MAX(created_at) AS last FROM call_log WHERE review_id = ?",
+        " MIN(COALESCE(started_at, created_at)) AS first, MAX(created_at) AS last"
+        " FROM call_log WHERE review_id = ?",
         (review_id,),
     ).fetchone()
     models = [

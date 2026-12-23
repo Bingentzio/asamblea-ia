@@ -147,9 +147,12 @@ def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objec
     answered in round 1 and simply repeated in the last round was answered. A rebuttal
     aimed at another speaker is not an objection to the proposal: it is often its defence.
     Whoever ends up voting for the text has no objection to it left: they were rebutting
-    how it was before the amendments.
+    how it was before the amendments. An initial report is not about the proposal, which
+    did not exist yet: its "rebut" says the code or the idea must change. Only when a
+    decision is validated without a deep reading is the report about the text itself.
     """
     timeline = _timeline(state, agenda_item_id)
+    reports_count = state.review_type == "validate_decision" and not state.deep_reading
     voted_for = {
         v.voter_id for v in state.votes
         if v.voter_kind == "speaker" and v.agenda_item_id == agenda_item_id and v.vote == "for"
@@ -161,8 +164,10 @@ def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objec
     for profile_id, indexes in by_speaker.items():
         kept: list[int] = []  # their last statements in a row that rebut the proposal
         for index in reversed(indexes):
-            stance = timeline[index][3]
+            round_number, _, _, stance = timeline[index]
             if stance.stance != "rebut" or stance.target is not None:
+                break
+            if round_number == 0 and not reports_count:
                 break
             kept.append(index)
         if not kept or profile_id in voted_for:

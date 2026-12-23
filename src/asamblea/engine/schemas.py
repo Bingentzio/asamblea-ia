@@ -15,7 +15,7 @@ import json
 import re
 from typing import Annotated, Literal, TypeVar
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, model_validator
 
 Stance = Literal["support", "qualify", "rebut"]
 Basis = Literal["code", "document", "person", "web", "general_knowledge", "assumption"]
@@ -25,6 +25,16 @@ Confidence = Literal["low", "medium", "high"]
 
 class _Answer(BaseModel):
     model_config = ConfigDict(extra="ignore")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _null_is_left_out(cls, data: object) -> object:
+        """A field given as null is a field not given: models write "owner": null for
+        "nobody" or "evidence": null for "none". One of those does not spoil a whole
+        answer that was paid for; a required field left out still fails."""
+        if isinstance(data, dict):
+            return {key: value for key, value in data.items() if value is not None}
+        return data
 
 
 def _amendment_numbers(value: object) -> object:

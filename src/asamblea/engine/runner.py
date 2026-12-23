@@ -361,6 +361,7 @@ class ReviewRunner:
             # Each participant speaks with the model of their profile; the secretary with
             # the connection's.
             request = request.model_copy(update={"model": speaker.model})
+        started = utc_now()
         try:
             result = self._provider_for(state).complete(request)
         except ProviderError as error:
@@ -368,10 +369,10 @@ class ReviewRunner:
             # it counts towards the cap, so resuming again and again cannot go round it.
             with transaction(self.conn):
                 failed = CompletionResult(text=f"[error] {error}", model=request.model or "")
-                self._log_call(state, request, failed)
+                self._log_call(state, request, failed, started)
             raise
         with transaction(self.conn):
-            call_id = self._log_call(state, request, result)
+            call_id = self._log_call(state, request, result, started)
         return call_id, result
 
     def _log_call(
@@ -379,12 +380,13 @@ class ReviewRunner:
         state: ReviewState,
         request: CompletionRequest,
         result: CompletionResult,
+        started_at: str | None = None,
     ) -> int:
         """Record the call and count it. Runs inside a transaction."""
         call_id = self.conn.execute(
             "INSERT INTO call_log (review_id, task, profile_id, round, system, prompt, response,"
-            " model, is_demo, input_tokens, cache_read_tokens, output_tokens, cost, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " model, is_demo, input_tokens, cache_read_tokens, output_tokens, cost, created_at,"
+            " started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 state.id,
                 request.task,
@@ -400,6 +402,7 @@ class ReviewRunner:
                 result.output_tokens,
                 result.cost,
                 utc_now(),
+                started_at,
             ),
         ).lastrowid
         self.conn.execute(

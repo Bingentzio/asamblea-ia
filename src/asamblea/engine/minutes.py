@@ -98,6 +98,8 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
         "uncited_files": moderator.uncited_files(state),
         "speakers": {p.id: p.label for p in state.speakers},
         "files_sent": len(state.files),
+        # Ticked by the person and not sent because they did not fit: nobody read them.
+        "files_left_out": list(state.context_left_out),
         "files_on_request": len(state.files_on_request),
         "code_commits": state.code_commits,
     }
@@ -468,6 +470,10 @@ def attention_items(payload: dict) -> list[dict]:
         add("not_voted", str(len(silent)), said, len(silent))
     for overlap in brought.get("overlaps", []):
         add("overlap", f"{overlap['percent']} %", overlap_line(overlap, names))
+    left_out = payload.get("files_left_out") or []
+    if left_out:
+        said = text("minutes.attention_left_out", count=len(left_out))
+        add("left_out", str(len(left_out)), said, len(left_out))
     uncited = payload.get("uncited_files") or []
     if uncited:
         add("uncited", str(len(uncited)), text("minutes.attention_uncited", count=len(uncited)),
@@ -770,6 +776,9 @@ def _context(state: ReviewState, payload: dict) -> list[str]:
     out.append(f"- {text('minutes.review_type', review_type=text('review_types.' + state.review_type))}")
     out.append(f"- {text('minutes.speakers', names=', '.join(payload['speakers'].values()))}")
     out.append(f"- {files_line(payload)}")
+    left_out = payload.get("files_left_out") or []
+    if left_out:
+        out.append(f"- {text('minutes.files_left_out', count=len(left_out), files=', '.join(left_out))}")
     for commit in payload["code_commits"].values():
         out.append(f"- {text('minutes.commit', commit=commit[:12])}")
     out.append(f"- {spending_line(Spending(**payload['spending']))}")

@@ -195,7 +195,7 @@ Cada argumento indica su respaldo: código, documento, dato aportado por la pers
 
 **No se busca el consenso:** los participantes pueden compartir modelo y darse la razón. Lo que cuenta es lo que se comprobó contra el material y las objeciones que siguen en pie, no cuántos están de acuerdo.
 
-**Objeción con pruebas:** si alguien se opone con una cita comprobada y nadie la responde, el punto no puede figurar como acuerdo. Queda como desacuerdo, aunque gane la votación. Cuenta como respondida si alguien le contestó desde que la planteó, aunque después la repita: no depende de quién hable el último. Quien acaba votando a favor del texto no mantiene una objeción contra él. Las prioridades del proyecto sirven para desempatar.
+**Objeción con pruebas:** si alguien se opone con una cita comprobada y nadie la responde, el punto no puede figurar como acuerdo. Queda como desacuerdo, aunque gane la votación. Cuenta como respondida si alguien le contestó desde que la planteó, aunque después la repita: no depende de quién hable el último. Quien acaba votando a favor del texto no mantiene una objeción contra él. Lo dicho en un informe previo no es una objeción a la propuesta, que aún no existía, salvo al validar una decisión sin lectura a fondo, donde el informe ya trata del texto. Las prioridades del proyecto sirven para desempatar.
 
 Modo rápido: tres participantes y una ronda.
 

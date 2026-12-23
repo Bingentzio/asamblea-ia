@@ -54,7 +54,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - En la última ronda se vota el texto que queda. Es a ciegas: nadie ve lo que dicen los demás en ella, para que nadie vote siguiendo al primero. Es solo para la postura final y el voto; los hallazgos se comprueban en las rondas anteriores, o en ella si es la única.
 - **Sin repeticiones:** los ponentes no repiten lo ya dicho y la secretaria dice cada cosa una sola vez.
 - **Un modelo por ficha:** con Claude Code, cada ponente habla con el modelo de su ficha (`model:` en su YAML: `opus`, `sonnet`, `haiku` o un nombre completo como `claude-opus-5-5`). Sin él, usa el de la conexión, igual que la secretaria. De serie, Opus para los perfiles más técnicos y el abogado del diablo, Sonnet para la mayoría y Haiku para las voces de usuario. Al convocar se ve al pasar el ratón por cada cara, y se cambia en Participantes, en la propia ficha: en una de serie, el cambio crea una copia tuya que la sustituye en el catálogo, porque las de serie no se tocan.
-- **Citas comprobadas sin IA:** comprobada, encontrada en otro lugar, no encontrada o suposición. Una cita de menos de doce caracteres solo cuenta en el sitio que dice (línea o apartado): un texto tan corto aparece en muchos lugares.
+- **Citas comprobadas sin IA:** comprobada, encontrada en otro lugar, no encontrada o suposición. Una cita escrita en una línea se encuentra aunque el fichero la parta en varias. Una cita de menos de doce caracteres solo cuenta en el sitio que dice (línea o apartado): un texto tan corto aparece en muchos lugares.
 - **Objeción con pruebas:** una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación. Si alguien le contestó, repetirla después no la reabre, y quien acaba votando a favor del texto no cuenta como objeción.
 - **Qué recibe cada ponente:**
   - El código va entero solo en los informes previos, hasta 120 KB por defecto.
@@ -71,6 +71,9 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Respuesta ilegible o incompleta:** si una respuesta no se puede leer, si a la lectura a fondo le falta un punto o si un ponente no vota en la última ronda, se pide una vez más diciendo qué falló. Esa segunda llamada también cuenta para el tope. Si la respuesta sigue sin poder leerse, la asamblea se detiene.
 - **Quien no vota, no vota:** a un ponente que no da su voto no se le apunta una abstención; el acta dice quién no votó.
 - **Seguir tras el tope:** si una asamblea se para por el tope, el botón «Subir el tope y reanudar» lo sube a las llamadas que le faltan, más el margen. Con la conexión demo, lo quita.
+- **Un null no estropea una respuesta:** un campo secundario que llega vacío cuenta como no dado, en vez de invalidar toda la respuesta.
+- **La secretaria no abre ficheros:** redacta con lo dicho en el debate; no recibe el material ni herramientas para leerlo.
+- **Lo que no cupo, se dice:** si marcaste ficheros que no se enviaron porque no cabían, el acta los lista y lo señala en «Conviene que lo mires tú».
 - **Comprobado es visto:** un hallazgo cuenta como comprobado por otro ponente solo si alguna cita de quien lo confirma se encontró en el material.
 - **Acta corregida a mano:** al aprobarla, la app le pone delante una cabecera con el número, la fecha y la decisión, y deja tu texto como estaba.
 - **Validar con lectura a fondo:** si la lectura deja la decisión como se tomó, aunque cambie mayúsculas o un punto, sigue siendo la decisión original y el acta no dice que hubo que enmendarla.

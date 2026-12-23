@@ -451,6 +451,8 @@ def test_a_rebuttal_that_defends_the_proposal_is_not_an_objection():
     class State:
         statements = [statement("b", 1, None), statement("a", 2, "b")]
         votes = []
+        review_type = "code_review"
+        deep_reading = False
 
     # A answered B's objection; A's own rebuttal was aimed at B, not at the proposal.
     assert moderator.unanswered_objections(State, 1) == []
@@ -606,3 +608,60 @@ def test_a_real_connection_gets_the_calls_it_still_needs_not_an_open_cap(db, pro
     cap = db.execute("SELECT max_calls FROM review WHERE id = ?", (review_id,)).fetchone()[0]
     assert cap == estimate_calls(3, 2) + reviews.CALL_CAP_MARGIN
     assert ReviewRunner(db, scripted({})).run(review_id).status == "minutes_draft"
+
+
+def test_a_rebuttal_in_a_report_is_not_an_objection_to_a_proposal_that_did_not_exist(
+    db, convene, scripted
+):
+    report = {"stance": "rebut", "reason": "El código falla", "evidence": VERIFIED}
+    provider = scripted({("initial_report", "qa", 0): report})
+    state = ReviewRunner(db, provider).run(convene())
+    # QA rebutted the code in her report and then said nothing against the proposal.
+    assert moderator.unanswered_objections(state, state.items[0].id) == []
+    # Validating without a reading, the report is about the decision itself: it counts.
+    review_id = convene(review_type="validate_decision",
+                        agenda=[AgendaItemInput(title="Reintentos", description="Reintentar cinco veces")])
+    silent = {"stance": "rebut", "reason": "Sigue fallando", "evidence": VERIFIED,
+              "vote": {"vote": "against", "reason": "no"}}
+    provider = scripted({("initial_report", "qa", 0): report, ("statement", "qa", 1): silent,
+                         ("statement", "qa", 2): silent})
+    state = ReviewRunner(db, provider).run(review_id)
+    assert [o.profile_id for o in moderator.unanswered_objections(state, state.items[0].id)] == ["qa"]
+
+
+def test_the_secretary_gets_no_files_and_voters_are_told_the_real_amendment_rule(db, convene, scripted):
+    provider = scripted({})
+    ReviewRunner(db, provider).run(convene())
+    by_task = {r.task: r for r in provider.requests}
+    assert not by_task["proposal"].read_files and not by_task["minutes"].read_files
+    last = [r for r in provider.requests if r.task == "statement" and r.round == 2][0]
+    assert "more support than objection" in last.prompt
+    assert "nobody objects to" not in last.prompt
+
+
+def test_a_null_in_a_secondary_field_does_not_spoil_the_answer():
+    from asamblea.engine.schemas import MinutesDraft, ModelOutputError, StatementAnswer, parse_answer
+
+    said = parse_answer(
+        '{"items": [{"item": 1, "stance": "support", "reason": "ok", "evidence": null, '
+        '"amendment": null, "target": null}], "findings": null}', StatementAnswer,
+    )
+    assert said.items[0].evidence == [] and said.findings == []
+    draft = parse_answer('{"summary": "Resumen", "items": [], "tasks": null}', MinutesDraft)
+    assert draft.summary == "Resumen"
+    # A required field that is null is still missing.
+    with pytest.raises(ModelOutputError):
+        parse_answer('{"items": [{"item": 1, "stance": null, "reason": "ok"}]}', StatementAnswer)
+
+
+def test_the_time_of_the_first_call_counts(db, convene, scripted):
+    from asamblea.engine.spending import review_spending
+
+    review_id = convene(deep_reading=True)
+    ReviewRunner(db, scripted()).run(review_id)
+    row = db.execute("SELECT started_at, created_at FROM call_log").fetchone()
+    assert row["started_at"] and row["started_at"] <= row["created_at"]
+    # The only call took three minutes: the minutes of the review are not zero.
+    db.execute("UPDATE call_log SET started_at = '2026-12-23T10:00:00+00:00',"
+               " created_at = '2026-12-23T10:03:00+00:00'")
+    assert review_spending(db, review_id).minutes == 3

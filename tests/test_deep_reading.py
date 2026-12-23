@@ -249,3 +249,13 @@ def test_a_reading_short_of_an_item_is_asked_for_again_not_thrown_away(db, conve
     assert state.status == "awaiting_person" and len(state.proposals) == 2
     assert [r.task for r in provider.requests] == ["deep_reading", "deep_reading"]
     assert "No proposal for agenda items [2]" in provider.requests[1].prompt
+
+
+def test_the_minutes_say_which_ticked_files_did_not_fit(db, convene, scripted):
+    review_id = convene(deep_reading=True)
+    ReviewRunner(db, scripted()).run(review_id)
+    db.execute("UPDATE review SET context_left_out = ? WHERE id = ?", ('["big.sql"]', review_id))
+    minutes.keep_reading(db, review_id)
+    result = minutes.get_minutes(db, review_id)
+    assert "No cabían y no se enviaron 1: big.sql. Nadie los leyó." in result["markdown"]
+    assert "left_out" in [item["kind"] for item in result["attention"]]

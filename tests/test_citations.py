@@ -80,3 +80,11 @@ def test_a_short_quote_counts_only_where_the_citation_says():
     assert check(basis="code", path="app.py", quote="RETRIES = 5").status == "not_found"
     assert check(basis="code", path="app.py", line=9, quote="RETRIES = 5").status == "not_found"
     assert check(basis="code", path="DECISIONS.md", quote="RETRIES = 5").status == "not_found"
+
+
+def test_a_quote_written_in_one_line_is_found_when_the_file_wraps_it():
+    wrapped = {"notes.md": "# Notas\n\nSe reintenta cinco veces\ncon espera exponencial\nentre intentos.\n"}
+    quote = "cinco veces con espera exponencial entre intentos"
+    evidence = Evidence(basis="document", path="notes.md", quote=quote)
+    result = check_evidence(evidence, wrapped)
+    assert result.status == "verified" and result.found_line == 3

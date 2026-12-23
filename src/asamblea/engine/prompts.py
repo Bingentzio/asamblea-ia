@@ -724,6 +724,8 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
         system=secretary_system(state),
         prompt=prompt,
         expect_json=True,
+        # The secretary writes down what was said: she gets no files and no tools to open them.
+        read_files=False,
         review=state,
     )
 
@@ -765,7 +767,9 @@ FINAL_ROUND_RULES = (
     "Do not present new amendments: they would not be debated and "
     "would only be recorded as alternatives. Support or object to the pending ones. Vote on "
     "every item. Your vote is on the text that will remain: the proposal on the table plus the "
-    "pending amendments nobody objects to. Do not make your vote depend on an amendment; use "
+    "pending amendments that end with more support than objection, counting whoever proposed "
+    "each; you cannot know which until everyone has spoken. Do not make your vote depend on an "
+    "amendment; use "
     "supports_amendments and objects_to_amendments for that. The vote reason is one sentence."
 )
 
@@ -969,5 +973,6 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
         system=secretary_system(state),
         prompt=prompt,
         expect_json=True,
+        read_files=False,
         review=state,
     )

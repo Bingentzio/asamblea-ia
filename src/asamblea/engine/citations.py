@@ -42,13 +42,21 @@ class CheckResult:
     found_line: int | None = None
 
 
+# A quote written in one line may be wrapped over this many more in the file (Markdown).
+MAX_WRAPPED_LINES = 3
+
+
 def _find_line(lines: list[str], quote: str) -> int | None:
-    """1-based line where the quote starts. Quotes may span several lines."""
+    """1-based line where the quote starts. Quotes may span several lines, and a quote
+    given in one line may be cut over a few in the file: the narrowest window is tried
+    first, so the line found is where the quote begins."""
     target = normalise(quote)
-    for index in range(len(lines)):
-        window = normalise(" ".join(lines[index : index + 1 + quote.count("\n")]))
-        if target in window:
-            return index + 1
+    span = 1 + quote.count("\n")
+    for extra in range(MAX_WRAPPED_LINES + 1):
+        for index in range(len(lines)):
+            window = normalise(" ".join(lines[index : index + span + extra]))
+            if target in window:
+                return index + 1
     return None
 
 
