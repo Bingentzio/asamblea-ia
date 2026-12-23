@@ -404,7 +404,8 @@ export function showProject(main, projectId) {
  * On narrow screens the menu has no room for the projects: this list takes its
  * place, with a way to create one. Hidden on wide screens.
  */
-function projectSwitcher(current) {
+/** Another project, on a narrow screen where the menu hides the list. `to` is where it leads. */
+export function projectSwitcher(current, to = (id) => `#/proyecto/${id}`) {
   const NEW = "new";
   const shown = app.projects.filter((p) => !p.archived || p.id === current.id);
   return h(
@@ -416,7 +417,7 @@ function projectSwitcher(current) {
         if (event.target.value === NEW) {
           event.target.value = String(current.id);
           openNewProject();
-        } else location.hash = `#/proyecto/${event.target.value}`;
+        } else location.hash = to(event.target.value);
       },
     },
     shown.map((p) => h("option", { value: p.id, selected: p.id === current.id }, p.name)),

@@ -1,12 +1,13 @@
-// The minutes book of a project: every minutes, newest first, with a search; and at the
-// side, what is still to do: tasks (overdue first) and decisions whose date to look back
-// on has come. Approved minutes never change: a task done or how a decision worked out
+// The minutes book of a project: every minutes, newest first and by month, with a search,
+// filters and pages; and at the side, what is still to do, in short lists: decisions whose
+// date to look back on has come, and tasks overdue, coming and without a date. Approved minutes never change: a task done or how a decision worked out
 // is kept apart.
 import { api } from "../api.js";
 import { errorBox } from "../components.js";
 import { h } from "../dom.js";
 import { createScreen } from "../screen.js";
 import { t } from "../texts.js";
+import { projectSwitcher } from "./project/index.js";
 
 const DECISION_COLOUR = { accepted: "support", pending: "qualify", rejected: "rebut" };
 const DECISION_ICON = { accepted: "✓", pending: "!", rejected: "✕" };
@@ -14,6 +15,28 @@ const RESULTS = ["pending", "worked", "mixed", "failed"];
 const RESULT_COLOUR = { worked: "support", mixed: "qualify", failed: "rebut" };
 // Typing in the search waits this long before asking the server.
 const SEARCH_DELAY = 250;
+// A long book is shown in pages, and each list of what is pending shows its first few.
+const PAGE = 25;
+const PENDING_SHOWN = 3;
+// The filters over the minutes: what the decision was, or not approved yet.
+const FILTERS = ["all", "draft", "accepted", "rejected", "pending"];
+
+function filterOf(entry) {
+  return entry.minutes_status === "approved" ? entry.decision : "draft";
+}
+
+/** "23 dic 2026": the date in the margin of each minutes. */
+function shortDate(iso) {
+  const day = iso.length > 10 ? new Date(iso) : new Date(`${iso}T00:00:00`);
+  return day.toLocaleDateString(t("ui.common.locale"), { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "diciembre de 2026": the heading over the minutes of each month. */
+function monthOf(iso) {
+  const day = iso.length > 10 ? new Date(iso) : new Date(`${iso}T00:00:00`);
+  const text = day.toLocaleDateString(t("ui.common.locale"), { month: "long", year: "numeric" });
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 /**
  * "22 de diciembre de 2026", from a day ("2026-12-22") or a moment in UTC
@@ -35,6 +58,9 @@ export function showMinutesBook(main, projectId) {
     actionError: null, // An action failed: shown above the lists.
     editing: null, // { kind: "task" | "follow", id }: the one open form.
     draft: {},
+    filter: "all",
+    shown: PAGE, // How many minutes are shown, of those that pass the filter.
+    opened: new Set(), // Lists of what is pending shown whole.
   };
   let searchTimer = null;
 
@@ -59,6 +85,7 @@ export function showMinutesBook(main, projectId) {
 
   function search(value) {
     state.query = value;
+    state.shown = PAGE;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(load, SEARCH_DELAY);
   }
@@ -98,8 +125,16 @@ export function showMinutesBook(main, projectId) {
         h(
           "div",
           {},
+          // Whose book it is, first: each project has its own.
+          h(
+            "p",
+            { class: "book-project" },
+            h("span", { class: "muted" }, t("ui.book.of_project")),
+            h("a", { href: `#/proyecto/${projectId}` }, project.name),
+            projectSwitcher(project, (id) => `#/proyecto/${id}/actas`),
+          ),
           h("h1", {}, t("ui.book.title")),
-          h("p", { class: "muted" }, t("ui.book.subtitle", { name: project.name })),
+          h("p", { class: "muted" }, t("ui.book.subtitle")),
         ),
         h("div", {}, h("a", { class: "button primary", href: `#/proyecto/${projectId}` }, t("ui.book.convene"))),
       ),
@@ -118,8 +153,38 @@ export function showMinutesBook(main, projectId) {
       h(
         "div",
         { class: "book-layout" },
-        h("section", { class: "book-entries", "aria-label": t("ui.book.entries") }, entries(book)),
-        h("aside", { class: "book-side" }, pending(book)),
+        h(
+          "section",
+          { class: "book-entries", "aria-label": t("ui.book.entries") },
+          book.entries.length ? filters(book) : null,
+          entries(book),
+        ),
+        h("aside", { class: "book-side", "aria-label": t("ui.book.pending") }, pending(book)),
+      ),
+    );
+  }
+
+  function filters(book) {
+    const count = (f) => (f === "all" ? book.entries.length : book.entries.filter((e) => filterOf(e) === f).length);
+    return h(
+      "div",
+      { class: "chips book-filters", role: "group", "aria-label": t("ui.book.filter") },
+      FILTERS.filter((f) => f === "all" || count(f)).map((f) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: "chip",
+            "aria-pressed": String(state.filter === f),
+            onClick: () => {
+              state.filter = f;
+              state.shown = PAGE;
+              render();
+            },
+          },
+          t(`ui.book.filters.${f}`),
+          h("span", { class: "chip-count" }, count(f)),
+        ),
       ),
     );
   }
@@ -128,26 +193,61 @@ export function showMinutesBook(main, projectId) {
     if (!book.entries.length) {
       return h("p", { class: "muted" }, state.query ? t("ui.book.nothing_found") : t("ui.book.empty"));
     }
-    return h("ol", { class: "book-list" }, book.entries.map(entry));
+    const chosen = book.entries.filter((e) => state.filter === "all" || filterOf(e) === state.filter);
+    const visible = chosen.slice(0, state.shown);
+    // Grouped by month, newest first, as the pages of a book.
+    const months = [];
+    for (const e of visible) {
+      const month = monthOf(e.date);
+      if (months.at(-1)?.month !== month) months.push({ month, entries: [] });
+      months.at(-1).entries.push(e);
+    }
+    const left = chosen.length - visible.length;
+    return [
+      ...months.map((m) =>
+        h(
+          "div",
+          { class: "book-month" },
+          h("h2", { class: "book-month-title" }, m.month),
+          h("ol", { class: "book-list" }, m.entries.map(entry)),
+        ),
+      ),
+      left
+        ? h(
+            "button",
+            { type: "button", class: "book-more", onClick: () => ((state.shown += PAGE), render()) },
+            t("ui.book.show_more", { count: Math.min(left, PAGE), left }),
+          )
+        : null,
+    ];
   }
 
   function entry(e) {
     const approved = e.minutes_status === "approved";
-    const heading = approved
-      ? t("ui.book.numbered", { number: e.number, date: longDate(e.date) })
-      : t("ui.book.draft_of", { date: longDate(e.date) });
+    const editing = isEditing("follow", e.review_id);
     return h(
       "li",
       { class: "book-entry" },
       h(
         "div",
+        { class: "book-margin" },
+        h("span", { class: "book-number" }, approved ? t("ui.book.number", { number: e.number }) : t("ui.book.draft")),
+        h("small", { class: "muted" }, shortDate(e.date)),
+      ),
+      h(
+        "div",
         { class: "book-entry-text" },
-        h("small", { class: "muted" }, heading, e.archived ? ` · ${t("ui.book.archived")}` : ""),
         h("a", { class: "book-question", href: `#/revision/${e.review_id}/acta` }, e.question),
-        e.headline ? h("p", {}, e.headline) : null,
+        e.headline ? h("p", { class: "book-headline", title: e.headline }, e.headline) : null,
         followUpLine(e),
-        isEditing("follow", e.review_id) ? followUpForm(e) : null,
-        approved && !isEditing("follow", e.review_id)
+        e.archived ? h("small", { class: "muted" }, t("ui.book.archived")) : null,
+        editing ? followUpForm(e) : null,
+      ),
+      h(
+        "div",
+        { class: "book-entry-side" },
+        statusBadge(e),
+        approved && !editing
           ? h(
               "button",
               {
@@ -164,7 +264,6 @@ export function showMinutesBook(main, projectId) {
             )
           : null,
       ),
-      statusBadge(e),
     );
   }
 
@@ -246,14 +345,37 @@ export function showMinutesBook(main, projectId) {
   // --- what is still to do -----------------------------------------------------------------
 
   function pending(book) {
+    const overdue = book.tasks.filter((k) => k.overdue);
+    const coming = book.tasks.filter((k) => !k.overdue && k.due_date);
+    const undated = book.tasks.filter((k) => !k.due_date);
     const nothing = !book.tasks.length && !book.checks.length;
     return [
       h("h2", {}, t("ui.book.pending")),
-      nothing ? h("p", { class: "muted small" }, t("ui.book.nothing_pending")) : null,
-      book.checks.length ? h("ul", { class: "book-pending" }, book.checks.map(check)) : null,
-      book.tasks.length ? h("ul", { class: "book-pending" }, book.tasks.map(task)) : null,
-      h("p", { class: "muted small" }, t("ui.book.pending_hint")),
+      h("p", { class: "muted small" }, nothing ? t("ui.book.nothing_pending") : t("ui.book.pending_hint")),
+      group("checks", book.checks, check),
+      group("overdue", overdue, task),
+      group("coming", coming, task),
+      group("undated", undated, task),
     ];
+  }
+
+  /** One list of what is pending, with its count; the first few, and the rest on request. */
+  function group(key, items, draw) {
+    if (!items.length) return null;
+    const whole = state.opened.has(key) || items.length <= PENDING_SHOWN + 1;
+    return h(
+      "section",
+      { class: `book-group book-group-${key}` },
+      h("h3", {}, t(`ui.book.groups.${key}`), h("span", { class: "chip-count" }, items.length)),
+      h("ul", { class: "book-pending" }, (whole ? items : items.slice(0, PENDING_SHOWN)).map(draw)),
+      whole
+        ? null
+        : h(
+            "button",
+            { type: "button", class: "link small", onClick: () => (state.opened.add(key), render()) },
+            t("ui.book.show_all", { count: items.length }),
+          ),
+    );
   }
 
   function check(c) {
@@ -262,13 +384,13 @@ export function showMinutesBook(main, projectId) {
     return h(
       "li",
       { class: "book-task" },
-      h("strong", {}, c.question),
-      h("small", { class: "muted" }, t("ui.book.check_due", { number: c.number, date: longDate(c.check_on) })),
+      h("a", { class: "book-task-text", href: `#/revision/${c.review_id}/acta` }, c.question),
+      h("small", { class: "muted" }, t("ui.book.check_due", { number: c.number, date: shortDate(c.check_on) })),
       isEditing("check", c.review_id) ? followUpForm({ review_id: c.review_id }) : h(
         "button",
         {
           type: "button",
-          class: "small",
+          class: "link small book-task-action",
           onClick: () =>
             edit("check", c.review_id, { check_on: c.check_on, result: "pending", note: entry?.follow_up?.note ?? "" }),
         },
@@ -279,13 +401,13 @@ export function showMinutesBook(main, projectId) {
 
   function task(k) {
     const when = k.due_date
-      ? t(k.overdue ? "ui.book.overdue_on" : "ui.book.due_on", { date: longDate(k.due_date) })
+      ? t(k.overdue ? "ui.book.overdue_on" : "ui.book.due_on", { date: shortDate(k.due_date) })
       : t("ui.book.no_date");
     const where = [t("ui.book.from_minutes", { number: k.number }), k.owner, when].filter(Boolean).join(" · ");
     return h(
       "li",
       { class: k.overdue ? "book-task overdue" : "book-task" },
-      h("strong", {}, k.description),
+      h("span", { class: "book-task-text", title: k.description }, k.description),
       h(
         "small",
         { class: k.overdue ? "c-rebut" : "muted" },
@@ -319,7 +441,7 @@ export function showMinutesBook(main, projectId) {
             { class: "book-actions" },
             h(
               "button",
-              { type: "button", class: "small", onClick: () => act(() => api.put(`/api/tasks/${k.id}`, { done: true })) },
+              { type: "button", class: "link small", onClick: () => act(() => api.put(`/api/tasks/${k.id}`, { done: true })) },
               h("span", { "aria-hidden": "true" }, "✓ "),
               t("ui.book.done"),
             ),

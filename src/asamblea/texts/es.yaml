@@ -329,13 +329,14 @@ ui:
     label: Principal
     workspace: "Espacio: {name}"
     motto: La decisión es tuya
-    project: Proyecto
+    project: Asambleas
     participants: Participantes
     libraries: Bibliotecas
     minutes_book: Libro de actas
     connections: Conexiones
     later: más adelante
     my_projects: Mis proyectos
+    shared: Para todos los proyectos
     archived: "Archivados ({count})"
     new_project: + Nuevo proyecto
   participants:
@@ -391,18 +392,27 @@ ui:
       web_focus_hint: "Desde su punto de vista, por ejemplo: precios de los servicios que se mencionan. Busca solo en su informe previo, tres búsquedas como mucho."
   book:
     title: Libro de actas
-    subtitle: "Lo que se ha acordado en {name} y qué queda por hacer."
+    of_project: "Proyecto:"
+    subtitle: Lo que se ha acordado en sus asambleas y qué queda por hacer.
     convene: Convocar asamblea
     search: Buscar en las actas
     search_placeholder: "Por ejemplo: animación"
     entries: Actas
     empty: Aún no hay actas. Aparecen aquí en cuanto termina una asamblea.
     nothing_found: Ninguna acta dice eso.
-    numbered: "Acta n.º {number}, {date}"
-    draft_of: "Borrador, {date}"
+    number: "N.º {number}"
+    draft: Borrador
+    filter: Mostrar
+    filters:
+      all: Todas
+      draft: Sin aprobar
+      accepted: Aceptadas
+      rejected: Rechazadas
+      pending: Decisión pendiente
+    show_more: "Ver {count} más (quedan {left})"
     archived: archivada
     not_approved: Sin aprobar
-    look_back: Revisar la decisión más adelante
+    look_back: Revisar más adelante
     change_follow_up: Cambiar la revisión
     check_on: "Revisar el {date}"
     check_on_label: Revisar el
@@ -413,10 +423,16 @@ ui:
       worked: Salió bien
       mixed: Salió a medias
       failed: Salió mal
-    pending: Acuerdos por cumplir
-    nothing_pending: Nada pendiente.
-    pending_hint: Las tareas salen de las actas aprobadas. Marcarlas no cambia el acta.
-    check_due: "Acta n.º {number}. Tocaba ver el {date} si salió bien."
+    pending: Pendiente
+    nothing_pending: Nada pendiente. Aquí salen las tareas de las actas aprobadas y las decisiones que toca revisar.
+    pending_hint: Las tareas de las actas aprobadas y las decisiones que toca revisar. Marcarlas no cambia el acta.
+    groups:
+      checks: Decisiones por revisar
+      overdue: Tareas vencidas
+      coming: Próximas tareas
+      undated: Tareas sin fecha
+    show_all: "Ver las {count}"
+    check_due: "Acta n.º {number} · tocaba el {date}"
     note_result: Anotar resultado
     from_minutes: "Acta n.º {number}"
     due_on: "vence el {date}"

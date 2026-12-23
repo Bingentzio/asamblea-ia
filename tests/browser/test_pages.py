@@ -260,7 +260,7 @@ def test_connections_from_the_menu_to_the_convene_form(app_page, fake_claude):
     expect(card.get_by_text("Responde. Modelo: claude-test-1.")).to_be_visible()
 
     # Before convening, the account that will be used is in sight, and there is a cap.
-    page.get_by_role("link", name="Proyecto", exact=True).click()
+    page.get_by_role("link", name="Asambleas", exact=True).click()
     page.locator(".connection-picker select").select_option(label="Claude personal (Claude Code)")
     expect(page.get_by_text("Cuenta: ane@example.org · Personal")).to_be_visible()
     expect(page.locator(".options summary")).to_contain_text("tope de 20 llamadas")
@@ -563,14 +563,14 @@ def test_the_minutes_book_follows_tasks_and_decisions(app_page, server):
     assert page.request.post(f"{server.url}/api/reviews/{review_id}/approve", headers=WRITE).ok
     page.reload()
     entry = page.locator(".book-entry")
-    expect(entry).to_contain_text("Acta n.º 1")
+    expect(entry).to_contain_text("N.º 1")
     tasks = page.locator(".book-side .book-task")
     count = tasks.count()
     assert count > 0
     tasks.first.get_by_role("button", name="Hecho").click()
     expect(tasks).to_have_count(count - 1)
 
-    entry.get_by_role("button", name="Revisar la decisión más adelante").click()
+    entry.get_by_role("button", name="Revisar más adelante").click()
     entry.get_by_label("¿Salió bien?").select_option("worked")
     entry.get_by_label("Qué pasó").fill("Nadie se quejó")
     entry.get_by_role("button", name="Guardar", exact=True).click()
@@ -675,7 +675,7 @@ def test_a_library_links_a_folder_and_lists_its_documents(app_page, tmp_path):
     expect(app_page.locator(".document-table tr.obsolete")).to_have_count(1)
 
     # The project uses it, and the document can be unticked when convening.
-    app_page.get_by_role("link", name="Proyecto", exact=True).click()
+    app_page.get_by_role("link", name="Asambleas", exact=True).click()
     app_page.get_by_role("button", name="Editar proyecto").click()
     app_page.locator("dialog[open]").get_by_label("Normas").check()
     app_page.locator("dialog[open]").get_by_role("button", name="Guardar", exact=True).click()
