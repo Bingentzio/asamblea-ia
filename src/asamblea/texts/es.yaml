@@ -124,6 +124,8 @@ errors:
     name_taken: "Ya hay un equipo que se llama {detail}."
     usual_not_chosen: El equipo habitual tiene que estar entre los que usa el proyecto.
     team_missing: Alguno de los equipos ya no existe.
+  project:
+    name_taken: "Ya hay un proyecto que se llama {detail}. Si no lo ves, mira entre los archivados."
   library:
     name_required: Ponle un nombre a la biblioteca.
     name_taken: "Ya hay una biblioteca que se llama {detail}."
@@ -196,6 +198,7 @@ outcomes:
 # When validating: whether the decision, as it was taken, holds.
 verdicts:
   holds: Se sostiene tal como se tomó
+  holds_with_conditions: "Se sostiene, con las condiciones que añaden las enmiendas"
   holds_amended: No se sostiene tal como se tomó; solo con cambios
   does_not_hold: No se sostiene
   undecided: Sin veredicto, porque no hubo acuerdo
@@ -272,7 +275,10 @@ minutes:
   item_heading: "Punto {position}. {title}"
   decision_as_taken: La decisión, tal como se tomó
   fails_if_unchanged: Qué fallaría si se mantiene tal cual
-  voted_final_text: "Los ponentes no votaron la decisión original, sino el texto final con las enmiendas: {text}"
+  voted_final_text: "Los ponentes no votaron esta frase, sino el texto final con las enmiendas. Está en «Votación»."
+  answer: "Respuesta a lo que planteaste: {answer}"
+  vote_meaning: "Se vota el texto final de cada punto, con sus enmiendas: «a favor» quiere decir a favor de ese texto, que puede no coincidir con lo que planteaste."
+  text_voted: "Se vota este texto:"
   outcome: "Resultado: {outcome}"
   final_proposal: "Propuesta final: {text}"
   final_proposal_unchanged: "Propuesta final, sin cambios (ninguna enmienda prosperó): {text}"
@@ -950,7 +956,7 @@ ui:
     agreements: Acuerdos
     would_change: "Qué les haría cambiar de opinión ({count})"
     vote: Voto
-    ballot_note: Es consultiva. La decisión es tuya.
+    ballot_note: "Es consultiva: la decisión es tuya. «A favor» quiere decir a favor del texto que se vota, que puede no coincidir con lo que planteaste."
     group_speakers: Ponentes
     group_you: Tú
     no_vote_yet: Sin votar

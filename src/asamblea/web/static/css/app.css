@@ -625,6 +625,9 @@ table.ballot tbody th { font-weight: 700; }
 .markdown ul { padding-left: 22px; margin: 0 0 .8em; }
 .markdown li { margin: 3px 0; overflow-wrap: anywhere; }
 .markdown blockquote { margin: 0 0 .8em; padding: 8px 14px; border-left: 4px solid var(--blue); background: var(--surface-2); border-radius: 0 10px 10px 0; }
+/* Long texts scroll inside, so the votes stay in sight. */
+.voted-text { display: grid; gap: 4px; min-width: 0; }
+.voted-text blockquote { margin: 0; padding: 6px 10px; max-height: 11em; overflow-y: auto; border-left: 3px solid var(--blue); background: var(--surface-2); white-space: pre-line; overflow-wrap: anywhere; font-size: .9rem; }
 .vote-item { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--soft-line); }
 
 /* ==== 10b. The debate map ============================================================ */

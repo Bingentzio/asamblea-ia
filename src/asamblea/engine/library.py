@@ -363,15 +363,22 @@ def _dead_rows(conn: sqlite3.Connection) -> int:
 
 def rebuild_index(conn: sqlite3.Connection) -> None:
     """Index every document again from its file, leaving no stale rows."""
+    query = (
+        "SELECT d.id, d.path, f.path AS folder FROM library_document d"
+        " JOIN library_folder f ON f.id = d.folder_id"
+    )
+
+    def read(row: sqlite3.Row) -> str | None:
+        return _read(Path(row["folder"]) / row["path"])
+
+    # Read before locking the database: the folders may be slow.
+    texts = {row["id"]: read(row) for row in conn.execute(query).fetchall()}
     with transaction(conn):
         conn.execute("INSERT INTO library_fragment_index (library_fragment_index) VALUES ('delete-all')")
         conn.execute("DELETE FROM library_fragment")
-        rows = conn.execute(
-            "SELECT d.id, d.path, f.path AS folder FROM library_document d"
-            " JOIN library_folder f ON f.id = d.folder_id"
-        ).fetchall()
-        for row in rows:
-            text = _read(Path(row["folder"]) / row["path"])
+        for row in conn.execute(query).fetchall():
+            # One indexed by another request meanwhile was not read yet.
+            text = texts[row["id"]] if row["id"] in texts else read(row)
             if text is not None:
                 _index(conn, row["id"], text)
 
@@ -386,24 +393,58 @@ class SyncReport:
     missing_folders: tuple[str, ...] = ()
 
 
-def _sync_folder(conn: sqlite3.Connection, folder_id: int, root: Path, report: SyncReport) -> None:
-    known = {
-        r["path"]: r for r in conn.execute("SELECT * FROM library_document WHERE folder_id = ?", (folder_id,))
-    }
-    seen: set[str] = set()
-    fresh: list[tuple[str, os.stat_result, str]] = []  # new paths, to match with vanished ones
+@dataclass(frozen=True)
+class _Found:
+    """A document seen in a folder; ``text`` is None if its date and size had not changed."""
+
+    path: str
+    stat: os.stat_result
+    text: str | None
+
+
+def _known(conn: sqlite3.Connection, folder_id: int) -> dict[str, sqlite3.Row]:
+    rows = conn.execute("SELECT * FROM library_document WHERE folder_id = ?", (folder_id,))
+    return {r["path"]: r for r in rows}
+
+
+def _same_stat(row: sqlite3.Row | None, stat: os.stat_result) -> bool:
+    return row is not None and row["mtime"] == stat.st_mtime and row["size"] == stat.st_size
+
+
+def _scan(conn: sqlite3.Connection, folder_id: int, root: Path) -> list[_Found]:
+    """Read what is new in a folder. It may be slow (a network disk, a Windows folder
+    seen from WSL), so it runs outside any transaction."""
+    known = _known(conn, folder_id)
+    found: list[_Found] = []
     for path in _walk(root):
         relative = path.relative_to(root).as_posix()
-        stat = path.stat()
-        row = known.get(relative)
-        if row is not None and row["mtime"] == stat.st_mtime and row["size"] == stat.st_size:
-            seen.add(relative)
-            report.unchanged += 1
+        try:
+            stat = path.stat()
+        except OSError:
+            continue  # Gone since it was listed.
+        if _same_stat(known.get(relative), stat):
+            found.append(_Found(relative, stat, None))
             continue
         text = _read(path)
-        if text is None:
-            continue
+        if text is not None:
+            found.append(_Found(relative, stat, text))
+    return found
+
+
+def _sync_folder(
+    conn: sqlite3.Connection, folder_id: int, found: list[_Found], report: SyncReport
+) -> None:
+    """Bring the index up to date with a scan. Reads no files: it holds the write lock."""
+    known = _known(conn, folder_id)  # Again: another request may have indexed meanwhile.
+    seen: set[str] = set()
+    fresh: list[tuple[str, os.stat_result, str]] = []  # new paths, to match with vanished ones
+    for document in found:
+        relative, stat, text = document.path, document.stat, document.text
+        row = known.get(relative)
         seen.add(relative)
+        if text is None or _same_stat(row, stat):
+            report.unchanged += 1
+            continue
         checksum = _sha(text)
         if row is None:
             fresh.append((relative, stat, text))
@@ -456,14 +497,19 @@ def _sync_folder(conn: sqlite3.Connection, folder_id: int, root: Path, report: S
 def sync_folders(conn: sqlite3.Connection, folder_rows: Iterable[sqlite3.Row]) -> SyncReport:
     report = SyncReport()
     missing: list[str] = []
+    scans: list[tuple[int, list[_Found]]] = []
+    for row in folder_rows:
+        root = Path(row["path"])
+        if not root.is_dir():
+            # A folder that is gone (an unplugged disk) keeps its index until it is back.
+            missing.append(row["path"])
+            continue
+        scans.append((row["id"], _scan(conn, row["id"], root.resolve())))
     with transaction(conn):
-        for row in folder_rows:
-            root = Path(row["path"])
-            if not root.is_dir():
-                # A folder that is gone (an unplugged disk) keeps its index until it is back.
-                missing.append(row["path"])
-                continue
-            _sync_folder(conn, row["id"], root.resolve(), report)
+        for folder_id, found in scans:
+            # The person may have removed the folder while it was being read.
+            if conn.execute("SELECT 1 FROM library_folder WHERE id = ?", (folder_id,)).fetchone():
+                _sync_folder(conn, folder_id, found, report)
     report.missing_folders = tuple(missing)
     if _dead_rows(conn) > REBUILD_AFTER_DEAD_ROWS:
         rebuild_index(conn)

@@ -76,6 +76,21 @@ def test_create_and_edit_a_project(client, sample, tmp_path):
     assert edited["ignore_patterns"] == ["*.lock"]
 
 
+def test_a_project_name_in_use_is_explained(client, sample):
+    workspace, project = sample
+    url = f"/api/workspaces/{workspace['id']}/projects"
+    repeated = client.post(url, json={"name": project["name"]}, headers=WRITE)
+    assert repeated.status_code == 422
+    assert project["name"] in repeated.json()["detail"]["message"]
+
+    other = client.post(url, json={"name": "Otro"}, headers=WRITE).json()
+    renamed = client.put(f"/api/projects/{other['id']}", json={"name": project["name"]}, headers=WRITE)
+    assert renamed.status_code == 422
+    # Keeping its own name is fine.
+    kept = client.put(f"/api/projects/{other['id']}", json={"name": "Otro"}, headers=WRITE)
+    assert kept.status_code == 200
+
+
 def test_project_with_a_missing_folder_is_rejected(client, sample, tmp_path):
     workspace, _ = sample
     response = client.post(

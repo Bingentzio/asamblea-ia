@@ -14,7 +14,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from asamblea.engine.db import transaction, utc_now
-from asamblea.engine.errors import NotFound
+from asamblea.engine.errors import NotFound, UserError
 from asamblea.engine.profiles import PACKS
 
 
@@ -52,6 +52,12 @@ def list_workspaces(conn: sqlite3.Connection) -> list[Workspace]:
     return [Workspace(id=r["id"], name=r["name"]) for r in rows]
 
 
+class ProjectError(UserError):
+    """Something the person can fix, such as a name in use."""
+
+    area = "project"
+
+
 class UnknownPack(ValueError):
     """A project asked for a pack of profiles that does not exist."""
 
@@ -78,6 +84,18 @@ def _check_folders(folders: Iterable[str | Path]) -> list[str]:
     return checked
 
 
+def _check_name(
+    conn: sqlite3.Connection, workspace_id: int, name: str, project_id: int | None = None
+) -> None:
+    """Archived projects count too: they keep their name."""
+    taken = conn.execute(
+        "SELECT 1 FROM project WHERE workspace_id = ? AND name = ? AND id IS NOT ?",
+        (workspace_id, name, project_id),
+    ).fetchone()
+    if taken:
+        raise ProjectError("name_taken", name)
+
+
 def create_project(
     conn: sqlite3.Connection,
     workspace_id: int,
@@ -92,6 +110,7 @@ def create_project(
     packs = _check_packs(packs)
     folders = _check_folders(folders)
     with transaction(conn):
+        _check_name(conn, workspace_id, name)
         cursor = conn.execute(
             "INSERT INTO project (workspace_id, name, context, default_connection_id,"
             " ignore_patterns, priorities, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -196,6 +215,7 @@ def update_project(
     packs = _check_packs(packs)
     folders = _check_folders(folders)
     with transaction(conn):
+        _check_name(conn, get_project(conn, project_id).workspace_id, name, project_id)
         conn.execute(
             "UPDATE project SET name = ?, context = ?, priorities = ?, ignore_patterns = ?"
             " WHERE id = ?",

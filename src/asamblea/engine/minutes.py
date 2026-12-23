@@ -55,6 +55,7 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
                 "verdict": moderator.decision_verdict(state, item.id, outcome) if validating else None,
                 "original_proposal": state.original_proposals.get(item.id, ""),
                 "agreement": secretary.agreement if secretary else "",
+                "answer": secretary.answer if secretary else "",
                 "what_would_change_minds": secretary.what_would_change_minds if secretary else [],
                 "fails_if_unchanged": secretary.fails_if_unchanged if secretary and validating else [],
                 "speaker_votes": moderator.tally(state, item.id, "speaker"),
@@ -336,6 +337,8 @@ def _result(payload: dict) -> list[str]:
         else:
             line += outcome_label(item)
         out.append(line)
+        if item.get("answer"):
+            out.append(f"  - {text('minutes.answer', answer=item['answer'])}")
     for item in payload["items"]:
         out += _decision_as_taken(item)
     out += [
@@ -535,7 +538,7 @@ def _decision_as_taken(item: dict) -> list[str]:
         out += ["", f"**{text('minutes.fails_if_unchanged')}**", ""]
         out += [f"- {line}" for line in item["fails_if_unchanged"]]
     if item["final_proposal"] != item["original_proposal"]:
-        out += ["", text("minutes.voted_final_text", text=item["final_proposal"])]
+        out += ["", text("minutes.voted_final_text")]
     return out
 
 
@@ -614,9 +617,14 @@ def _ballot(state: ReviewState, payload: dict) -> list[str]:
     """The speakers' votes, then the person's, apart: they are never added up."""
     names = payload["speakers"]
     out = ["", f"## {text('minutes.ballot')}", "", text("minutes.ballot_note")]
+    if not payload.get("read_only"):
+        out += ["", text("minutes.vote_meaning")]
     for item in payload["items"]:
         counts = item["speaker_votes"]
         out += ["", f"**{_item_heading(item)}**", ""]
+        if item["final_proposal"]:
+            quoted = [f"> {line}".rstrip() for line in item["final_proposal"].splitlines()]
+            out += [text("minutes.text_voted"), "", *quoted, ""]
         if not payload.get("read_only"):  # With the reading alone, no speaker voted.
             out.append("- " + text(
                 "minutes.speaker_votes",
