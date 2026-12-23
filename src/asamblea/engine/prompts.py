@@ -933,7 +933,7 @@ agreement, say so instead.
 outcome, each in at most 15 words with who said it.
 - disagreements: only those still open at the end, each once, in at most 25 words. dissents: \
 whoever disagrees with the outcome, in at most 25 words.
-- tasks: at most seven concrete actions, the ones the outcome needs, each in at most 20 words. \
+- tasks: at most ten concrete actions, the ones the outcome needs, each in at most 20 words. \
 "owner" is the name of a participant, or empty.
 - assumptions_to_check: what nobody verified and would change the outcome if false: at most \
 five, each in at most 20 words.
