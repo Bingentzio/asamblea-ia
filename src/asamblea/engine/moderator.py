@@ -59,8 +59,16 @@ class AmendmentDecision:
     proposal_after: str | None = None
 
 
+def outweighed(amendment: AmendmentRecord) -> bool:
+    """Whether those who object are as many as those who back it, or more. Whoever
+    proposed it backs it, so one objection is enough against an amendment nobody else
+    supported, and not against one that others asked for too."""
+    return len(amendment.objected_by) >= len(amendment.supported_by) + 1
+
+
 def resolve_amendments(state: ReviewState, debated_in_round: int) -> list[AmendmentDecision]:
-    """Decide the amendments proposed in the round before ``debated_in_round``."""
+    """Decide the amendments proposed in the round before ``debated_in_round``: one goes in
+    unless as many object to it as back it. Fixed rule, no AI."""
     proposals = dict(state.proposals)
     decisions: list[AmendmentDecision] = []
     pending = [
@@ -68,7 +76,7 @@ def resolve_amendments(state: ReviewState, debated_in_round: int) -> list[Amendm
     ]
     for amendment in sorted(pending, key=lambda a: a.id):
         current = proposals.get(amendment.agenda_item_id, "")
-        if amendment.objected_by:
+        if amendment.objected_by and outweighed(amendment):
             decisions.append(_alternative(amendment, "objected"))
         elif amendment.old_text and current.count(amendment.old_text) != 1:
             decisions.append(_alternative(amendment, "text_not_found"))

@@ -675,8 +675,9 @@ NO_REPETITION = (
 AMENDMENT_RULES = (
     "Amendments. If a pending amendment already says what you want, support it "
     "(supports_amendments) instead of writing your own. Object to one (objects_to_amendments) "
-    "only if you disagree with what it says, not with its wording: a single objection keeps it "
-    "out of the proposal. Present at most one amendment per item, only for something no pending "
+    "only if you disagree with what it says, not with its wording: an amendment stays out of "
+    "the proposal when as many object to it as back it, counting whoever proposed it. "
+    "Present at most one amendment per item, only for something no pending "
     "amendment covers: change the shortest exact text of the proposal you can (\"amendment\", "
     "otherwise null), and write a text that stands on its own, without mentioning other "
     "amendments by number. To add something, do not hang it on a fragment in the middle of a "

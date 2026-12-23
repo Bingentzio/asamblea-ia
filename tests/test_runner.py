@@ -323,7 +323,7 @@ def test_models_see_numbers_not_database_ids(db, convene, scripted):
     assert {st.agenda_item_id for s in state.statements for st in s.stances} == {i.id for i in state.items}
 
 
-def test_supports_are_recorded_and_an_objection_wins(db, convene, scripted):
+def test_one_objection_does_not_beat_an_amendment_others_back(db, convene, scripted):
     amendment = {"old_text": "con espera", "new_text": "sin espera"}
     provider = scripted({
         ("statement", "qa", 1): {"amendment": amendment},
@@ -333,10 +333,28 @@ def test_supports_are_recorded_and_an_objection_wins(db, convene, scripted):
     state = ReviewRunner(db, provider).run(convene())
     [record] = state.amendments
     assert record.supported_by == ["security"] and record.objected_by == ["senior-developer"]
-    assert record.status == "alternative"
+    # The proposer and one more back it; one objects: it goes in.
+    assert record.status == "incorporated"
+    assert state.proposals[state.items[0].id] == "Reintentar cinco veces sin espera"
     minutes = db.execute("SELECT payload, markdown FROM minutes").fetchone()
+    # The minutes still say who backed it and who did not.
     assert "La apoyaban: Edurne (Analista de seguridad)." in minutes["markdown"]
-    # Security voted for the final text but wanted amendment 1: the minutes say so.
+    assert "Se opusieron: Miren (Desarrolladora sénior)." in minutes["markdown"]
+
+
+def test_one_objection_beats_an_amendment_nobody_else_backs(db, convene, scripted):
+    amendment = {"old_text": "con espera", "new_text": "sin espera"}
+    provider = scripted({
+        ("statement", "qa", 1): {"amendment": amendment},
+        ("statement", "security", 2): {"objects_to_amendments": [1]},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    [record] = state.amendments
+    assert (record.status, record.resolution) == ("alternative", "objected")
+    assert state.proposals[state.items[0].id] == "Reintentar cinco veces con espera"
+    minutes = db.execute("SELECT payload, markdown FROM minutes").fetchone()
+    assert "Se opusieron tantos como la apoyaban, o más" in minutes["markdown"]
+    # QA voted for the final text but wanted its amendment: the minutes say so.
     assert "Prefería la enmienda 1, que quedó fuera." in minutes["markdown"]
 
 

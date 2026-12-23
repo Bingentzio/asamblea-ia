@@ -189,7 +189,7 @@ Cada argumento indica su respaldo: código, documento, dato aportado por la pers
 - Un asistente puede señalar una objeción que nadie haya tratado. Aparece en el acta como cuestión pendiente.
 - Los votos de ponentes, asistentes y persona se muestran por separado y nunca se suman. Indicar que los asistentes no son una encuesta: comparten modelo y no representan a usuarios reales.
 
-**Enmiendas:** indican el texto exacto que cambian, o añaden frases enteras al final de la propuesta, y dicen cuánto trabajo añaden. La app las incorpora, sin IA, si nadie se opone en la ronda siguiente. Si alguien se opone, quedan como alternativa en el acta.
+**Enmiendas:** indican el texto exacto que cambian, o añaden frases enteras al final de la propuesta, y dicen cuánto trabajo añaden. La app las incorpora, sin IA, salvo que en la ronda siguiente se opongan tantos ponentes como la apoyan, o más, contando a quien la presentó: una sola oposición basta contra una enmienda que nadie más pidió, pero no contra una que apoyan varios. Si queda fuera, figura como alternativa en el acta; si entra con alguna oposición, el acta dice quién se opuso.
 
 **Llamadas:** con lectura a fondo, 1 si la persona se queda con ella; con 5 participantes y 2 rondas, 12 como mucho si va a la asamblea: 1 lectura, 10 intervenciones y 1 acta. Con informes previos son 17 como mucho: 5 informes, 1 de hallazgos y propuesta, 10 intervenciones y 1 acta; si tras los informes no hay nada que debatir son 12. Cada 10 asistentes suman 1 llamada.
 
