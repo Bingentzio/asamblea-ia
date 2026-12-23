@@ -124,6 +124,8 @@ errors:
     name_taken: "Ya hay un equipo que se llama {detail}."
     usual_not_chosen: El equipo habitual tiene que estar entre los que usa el proyecto.
     team_missing: Alguno de los equipos ya no existe.
+  project:
+    name_taken: "Ya hay un proyecto que se llama {detail}. Si no lo ves, mira entre los archivados."
   library:
     name_required: Ponle un nombre a la biblioteca.
     name_taken: "Ya hay una biblioteca que se llama {detail}."
