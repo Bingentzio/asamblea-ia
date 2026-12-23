@@ -683,21 +683,32 @@ def test_a_library_links_a_folder_and_lists_its_documents(app_page, tmp_path):
     expect(app_page.locator(".library-docs")).to_have_count(0)
 
 
-def test_the_chosen_speakers_are_saved_as_a_team_and_convened_with_one_click(app_page):
-    app_page.once("dialog", lambda d: d.accept("Revisión técnica"))
-    app_page.get_by_role("button", name="+ Guardar estos ponentes como equipo").click()
-    team = app_page.get_by_role("button", name="Revisión técnica", exact=True)
-    expect(team).to_have_attribute("aria-pressed", "true")
-    # Another choice of speakers, then the team brings the saved one back.
-    before = app_page.locator(".speakers .people li").count()
-    app_page.get_by_role("button", name="Cambiar").first.click()
+def test_a_team_made_in_participants_is_the_usual_one_of_a_project(app_page, server):
+    # Made in Participantes, for every project.
+    app_page.goto(f"{server.url}#/participantes")
+    app_page.get_by_role("button", name="Equipos", exact=True).click()
+    app_page.get_by_role("button", name="+ Nuevo equipo").click()
+    app_page.get_by_label("Nombre del equipo").fill("Revisión técnica")
+    panel = app_page.locator(".profile-panel")
+    for name in ("Edurne", "Mikel"):
+        panel.locator(".catalogue-card").filter(has_text=name).first.click()
+    expect(panel.get_by_text("2 de 8 elegidos")).to_be_visible()
+    panel.get_by_role("button", name="Guardar").click()
+    card = app_page.locator(".team-card").filter(has_text="Revisión técnica")
+    expect(card).to_contain_text("Aún no lo usa ningún proyecto.")
+
+    # Chosen in the project, as its usual one: its members come chosen when convening.
+    app_page.goto(f"{server.url}#/proyecto/1")
+    expect(app_page.get_by_text("Este proyecto no tiene equipos.")).to_be_visible()
+    app_page.get_by_role("button", name="Editar proyecto").click()
     dialog = app_page.locator("dialog[open]")
-    dialog.locator(".catalogue-card.on").first.click()
-    dialog.get_by_role("button", name="Listo").click()
-    expect(team).to_have_attribute("aria-pressed", "false")
-    team.click()
-    expect(app_page.locator(".speakers .people li")).to_have_count(before)
-    expect(team).to_have_attribute("aria-pressed", "true")
+    dialog.locator(".team-choice-row").filter(has_text="Revisión técnica").get_by_label("Habitual").check()
+    dialog.get_by_role("button", name="Guardar", exact=True).click()
+    team = app_page.get_by_role("button", name="Revisión técnica")
+    expect(team).to_be_visible()
+    app_page.reload()
+    expect(app_page.locator(".speakers .people li")).to_have_count(2)
+    expect(app_page.get_by_role("button", name="Revisión técnica")).to_have_attribute("aria-pressed", "true")
 
 
 def test_a_question_is_saved_as_a_template_and_used_again(app_page):

@@ -1,4 +1,4 @@
-"""Teams of a workspace: groups of profiles convened with one click."""
+"""Teams of a workspace, made in Participantes, and the ones each project uses."""
 
 from __future__ import annotations
 
@@ -15,6 +15,11 @@ router = APIRouter(prefix="/api")
 class TeamInput(BaseModel):
     name: str
     profile_ids: list[str]
+
+
+class ProjectTeamsInput(BaseModel):
+    team_ids: list[int]
+    usual_team_id: int | None = None
 
 
 def _invalid(error: teams.TeamError) -> HTTPException:
@@ -57,3 +62,20 @@ def delete_team(db: Db, team_id: int) -> None:
     except LookupError:
         raise not_found() from None
     teams.delete_team(db, team_id)
+
+
+@router.get("/projects/{project_id}/teams")
+def project_teams(db: Db, project_id: int) -> teams.ProjectTeams:
+    if db.execute("SELECT 1 FROM project WHERE id = ?", (project_id,)).fetchone() is None:
+        raise not_found()
+    return teams.project_teams(db, project_id)
+
+
+@router.put("/projects/{project_id}/teams")
+def set_project_teams(db: Db, project_id: int, data: ProjectTeamsInput) -> teams.ProjectTeams:
+    try:
+        return teams.set_project_teams(db, project_id, data.team_ids, data.usual_team_id)
+    except LookupError:
+        raise not_found() from None
+    except teams.TeamError as error:
+        raise _invalid(error) from None

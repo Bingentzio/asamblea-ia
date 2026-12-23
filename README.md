@@ -17,7 +17,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - **Explorar opciones** para hacer algo. Cada ponente propone caminos desde su punto de vista, y el acta los compara en una tabla por coste, riesgo, plazo y quién los apoya, con la que el debate prefiere.
 - **Lo que se lleva a la asamblea:**
   - una pregunta y un orden del día de uno a tres puntos;
-  - de 2 a 8 ponentes, elegidos del catálogo o con un clic en un **equipo** guardado (por ejemplo, «Revisión técnica»). Un equipo guarda solo quién va; si cambias una ficha de serie, el equipo convoca tu copia;
+  - de 2 a 8 ponentes, elegidos del catálogo o con un clic en uno de los **equipos** del proyecto. El habitual ya viene marcado;
   - los documentos de las bibliotecas del proyecto, que se pueden desmarcar;
   - si quieres, una **plantilla**: el tipo, la pregunta y el orden del día guardados de otra vez. Solo guarda las palabras, no los ponentes ni los ficheros;
   - los ficheros que se van a enviar, en un árbol de carpetas con búsqueda, «Todo» y «Nada». Si las carpetas no caben enteras, se empieza sin nada marcado para que elijas.
@@ -83,11 +83,18 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 
 ### El libro de actas
 
-- **Todas las actas del proyecto,** de la más reciente a la más antigua, con su número, la primera frase del resultado y su estado: sin aprobar, aceptada, rechazada o pendiente.
+- **Cada proyecto tiene el suyo:** en el menú, bajo el nombre del proyecto, junto a sus asambleas.
+- **Todas las actas del proyecto,** de la más reciente a la más antigua y agrupadas por mes, una por línea: su número, la primera frase del resultado y su estado. Se filtran por estado (sin aprobar, aceptadas, rechazadas, decisión pendiente) y se enseñan de 25 en 25.
 - **Búsqueda** en la pregunta y en el texto de las actas, sin distinguir mayúsculas ni tildes.
-- **Acuerdos por cumplir:** las tareas de las actas aprobadas, con las vencidas primero y en rojo. Se marcan como hechas o se cambia su fecha.
-- **Revisar una decisión más adelante:** cada acta aprobada admite una fecha para revisarla y el resultado (salió bien, a medias o mal) con una nota. Llegada la fecha, aparece entre los acuerdos por cumplir.
+- **Pendiente:** las decisiones que toca revisar y las tareas de las actas aprobadas (vencidas, próximas y sin fecha), cada lista con sus tres primeras. Las tareas se marcan como hechas o se cambia su fecha.
+- **Revisar una decisión más adelante:** cada acta aprobada admite una fecha para revisarla y el resultado (salió bien, a medias o mal) con una nota. Llegada la fecha, aparece en «Pendiente».
 - **El acta no cambia:** las tareas hechas y el resultado de la decisión se guardan aparte.
+
+### Equipos
+
+- **Grupos de participantes** que se convocan con un clic, por ejemplo «Revisión técnica». Se crean en Participantes, en la pestaña «Equipos», con su nombre y de 1 a 8 participantes.
+- **Cada proyecto elige los suyos** en «Editar proyecto», y uno como habitual: sus participantes vienen marcados al convocar. Los demás salen como botones encima de los ponentes.
+- Un equipo guarda solo quién va. Si cambias una ficha de serie, el equipo convoca tu copia.
 
 ### Bibliotecas
 

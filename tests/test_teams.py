@@ -42,3 +42,22 @@ def test_removing_a_team_keeps_the_profiles(db, workspace_id):
     teams.delete_team(db, team.id)
     assert teams.list_teams(db, workspace_id) == []
     assert profiles.get_profile(db, "qa")
+
+
+def test_a_project_uses_some_teams_and_one_is_its_usual(db, project):
+    ws = project.workspace_id
+    tech = teams.save_team(db, ws, "Técnico", ["senior-developer", "security"])
+    users = teams.save_team(db, ws, "Usuarios", ["end-user"])
+    assert teams.project_teams(db, project.id).teams == []
+    chosen = teams.set_project_teams(db, project.id, [users.id, tech.id], usual_team_id=tech.id)
+    assert [t.name for t in chosen.teams] == ["Técnico", "Usuarios"] and chosen.usual_team_id == tech.id
+    # The usual one must be one of the chosen; a team that does not exist is refused.
+    with pytest.raises(TeamError):
+        teams.set_project_teams(db, project.id, [users.id], usual_team_id=tech.id)
+    with pytest.raises(TeamError):
+        teams.set_project_teams(db, project.id, [999])
+    # Participantes says where each team is used; deleting a team takes it out of the project.
+    assert next(t for t in teams.list_teams(db, ws) if t.id == tech.id).projects == ["Pruebas"]
+    teams.delete_team(db, tech.id)
+    left = teams.project_teams(db, project.id)
+    assert [t.name for t in left.teams] == ["Usuarios"] and left.usual_team_id is None

@@ -26,23 +26,30 @@ export function renderMenu() {
   const archived = app.projects.filter((p) => p.archived);
   // The project open, or the one open last, or else the first: its sections show under it.
   const openId = app.projectId ?? app.lastProjectId ?? active[0]?.id ?? null;
-  const link = (key, projectId = openId) => {
+  const link = (key, projectId = openId, size = 20) => {
     const current = key === app.section && (!PROJECT_SECTIONS.includes(key) || projectId === app.projectId);
     return h(
       "a",
       { href: ADDRESSES[key](projectId), class: current ? "section active" : "section", "aria-current": current ? "page" : null },
-      icon(key, 20),
+      icon(key, size),
       h("span", {}, t(`ui.menu.${key}`)),
     );
   };
+  // In the list, only the project in use (or used last) shows its sections.
+  const inUse = app.projectId ?? app.lastProjectId ?? null;
   const projectLink = (project) => {
-    const open = project.id === openId;
+    const open = project.id === inUse;
     const current = project.id === app.projectId;
     return h(
       "li",
       { class: open ? "open" : null },
-      h("a", { href: ADDRESSES.project(project.id), class: current ? "project-name current" : "project-name" }, project.name),
-      open ? h("ul", { class: "project-sections" }, PROJECT_SECTIONS.map((key) => h("li", {}, link(key, project.id)))) : null,
+      h(
+        "a",
+        { href: ADDRESSES.project(project.id), class: "project-name", "aria-current": current ? "true" : null },
+        h("span", { class: "project-caret", "aria-hidden": "true" }, open ? "▾" : "▸"),
+        h("span", { class: "project-title" }, project.name),
+      ),
+      open ? h("ul", { class: "project-sections" }, PROJECT_SECTIONS.map((key) => h("li", {}, link(key, project.id, 16)))) : null,
     );
   };
   mount(
@@ -60,6 +67,7 @@ export function renderMenu() {
       { class: "sections narrow-bar" },
       [...(openId ? PROJECT_SECTIONS : []), ...SHARED_SECTIONS].map((key) => h("li", {}, link(key))),
     ),
+    h("ul", { class: "sections shared-sections" }, SHARED_SECTIONS.map((key) => h("li", {}, link(key)))),
     h("div", { class: "menu-title" }, t("ui.menu.my_projects")),
     h("ul", { class: "projects" }, active.map(projectLink)),
     h("button", { type: "button", class: "link new-project", onClick: openNewProject }, t("ui.menu.new_project")),
@@ -78,8 +86,6 @@ export function renderMenu() {
           h("ul", { class: "projects" }, archived.map(projectLink)),
         )
       : null,
-    h("div", { class: "menu-title" }, t("ui.menu.shared")),
-    h("ul", { class: "sections shared-sections" }, SHARED_SECTIONS.map((key) => h("li", {}, link(key)))),
     themeSwitch(),
   );
 }

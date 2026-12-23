@@ -8,6 +8,7 @@ import { avatar, byName, errorBox, filterCards, modelName, profileCard, profileS
 import { h } from "../dom.js";
 import { createScreen } from "../screen.js";
 import { t } from "../texts.js";
+import { createTeamsTab } from "./teams-tab.js";
 
 const CATEGORIES = ["development", "tech_leadership", "product", "risk", "business", "general", "warehouse", "games"];
 const STUBBORNNESS = ["low", "medium", "high"];
@@ -31,7 +32,9 @@ export function showParticipants(main) {
     error: null,
     panelError: null,
     notice: null,
+    tab: "profiles", // profiles | teams
   };
+  const teamsTab = createTeamsTab(() => render());
 
   load();
   return () => screen.close();
@@ -146,8 +149,42 @@ export function showParticipants(main) {
 
   // --- the screen --------------------------------------------------------------------------
 
+  function tabs() {
+    return h(
+      "div",
+      { class: "chips tabs", role: "group", "aria-label": t("ui.participants.title") },
+      ["profiles", "teams"].map((key) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: "chip",
+            "aria-pressed": String(state.tab === key),
+            onClick: () => {
+              state.tab = key;
+              if (key === "teams") teamsTab.load();
+              render();
+            },
+          },
+          t(`ui.teams.tab_${key}`),
+        ),
+      ),
+    );
+  }
+
   function render() {
     if (!state.profiles) return screen.drawWaiting(state.error, () => load());
+    if (state.tab === "teams") {
+      return screen.draw(
+        h(
+          "header",
+          { class: "page-header" },
+          h("div", {}, h("h1", {}, t("ui.participants.title")), h("p", { class: "muted" }, t("ui.participants.subtitle"))),
+        ),
+        tabs(),
+        teamsTab.draw(state.profiles),
+      );
+    }
     const shown = state.profiles.filter((p) => state.category === "all" || p.category === state.category);
     const list = h("ul", { class: "catalogue", "aria-label": t("ui.participants.catalogue") }, shown.map(card));
     const empty = h("p", { class: "muted", hidden: true }, t("ui.picker.nobody_found"));
@@ -169,6 +206,7 @@ export function showParticipants(main) {
           h("button", { type: "button", class: "primary", onClick: () => open("new") }, t("ui.participants.new")),
         ),
       ),
+      tabs(),
       h(
         "div",
         { class: "picker-filters" },

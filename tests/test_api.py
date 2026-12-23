@@ -689,6 +689,14 @@ def test_a_team_is_saved_and_listed(client):
     url = f"/api/teams/{created.json()['id']}"
     changed = client.put(url, json={"name": "Técnica", "profile_ids": ["qa"]}, headers=WRITE).json()
     assert changed["profile_ids"] == ["qa"]
+    # A project uses it, as its usual one.
+    team_id = created.json()["id"]
+    project_url = "/api/projects/1/teams"
+    used = client.put(project_url, json={"team_ids": [team_id], "usual_team_id": team_id}, headers=WRITE)
+    assert used.status_code == 200 and used.json()["usual_team_id"] == team_id
+    wrong = client.put(project_url, json={"team_ids": [], "usual_team_id": team_id}, headers=WRITE)
+    assert wrong.status_code == 422
+    assert client.get("/api/projects/999/teams").status_code == 404
     assert client.delete(url, headers=WRITE).status_code == 204
     assert client.delete(url, headers=WRITE).status_code == 404
 

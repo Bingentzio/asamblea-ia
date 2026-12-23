@@ -117,10 +117,12 @@ errors:
     name_taken: "Ya hay una plantilla que se llama {detail}."
   team:
     name_required: Ponle un nombre al equipo.
-    empty: Elige antes a los ponentes que formarán el equipo.
+    empty: Elige al menos un participante para el equipo.
     size: "Un equipo tiene como mucho {detail} ponentes, sin repetir."
     profile_missing: "Hay participantes que ya no existen: {detail}."
     name_taken: "Ya hay un equipo que se llama {detail}."
+    usual_not_chosen: El equipo habitual tiene que estar entre los que usa el proyecto.
+    team_missing: Alguno de los equipos ya no existe.
   library:
     name_required: Ponle un nombre a la biblioteca.
     name_taken: "Ya hay una biblioteca que se llama {detail}."
@@ -336,7 +338,6 @@ ui:
     connections: Conexiones
     later: más adelante
     my_projects: Mis proyectos
-    shared: Para todos los proyectos
     archived: "Archivados ({count})"
     new_project: + Nuevo proyecto
   participants:
@@ -554,10 +555,25 @@ ui:
     cost: Cada pregunta es una llamada, también si preguntas a todos.
   teams:
     label: "Equipos:"
-    save: + Guardar estos ponentes como equipo
-    name_prompt: "Nombre del equipo, por ejemplo «Revisión técnica»:"
-    remove_named: "Quitar el equipo {name}"
-    remove_confirm: "¿Quitar el equipo «{name}»? Sus participantes siguen en el catálogo."
+    tab_profiles: Fichas
+    tab_teams: Equipos
+    intro: "Un equipo es un grupo de participantes que se convoca con un clic. Se crean aquí y cada proyecto elige cuáles usa en «Editar proyecto»; el habitual viene marcado al convocar."
+    none: Todavía no hay equipos.
+    new: + Nuevo equipo
+    new_title: Nuevo equipo
+    edit_title: Cambiar el equipo
+    name: Nombre del equipo
+    name_placeholder: Por ejemplo, Revisión técnica
+    members: Participantes
+    members_count: "{count} de {max} elegidos"
+    edit: Cambiar
+    remove: Borrar
+    remove_confirm: "¿Borrar el equipo «{name}»? Sus participantes siguen en el catálogo y los proyectos que lo usaban dejan de tenerlo."
+    used_in: "En: {projects}"
+    used_nowhere: Aún no lo usa ningún proyecto.
+    saved: Equipo guardado.
+    none_in_project: "Este proyecto no tiene equipos. Créalos en Participantes y elígelos en «Editar proyecto»."
+    usual: habitual
   libraries:
     title: Bibliotecas
     intro: Documentos Markdown sobre un tema, que puedes usar en varios proyectos. Se enlazan carpetas; la app las lee y no copia nada.
@@ -691,6 +707,10 @@ ui:
     folders: Carpetas que se leen, una por línea
     folders_placeholder: /home/tu-usuario/proyectos/mi-app
     libraries: Bibliotecas
+    teams: Equipos
+    teams_hint: "Los equipos que se usan en este proyecto. El habitual viene marcado al convocar."
+    no_teams: "Todavía no hay equipos: se crean en Participantes."
+    usual_team: Habitual
     libraries_hint: Los documentos de las bibliotecas marcadas entran solos, también los que se añadan después. Quien lee documentos recibe solo los trozos que tratan del tema.
     no_libraries: Aún no hay bibliotecas. Se crean en Bibliotecas, en el menú.
     folders_hint: "La ruta completa de una carpeta de tu ordenador, con código o documentos. La app solo la lee: nunca modifica ni ejecuta nada. Puedes dejarlo vacío y añadirla después."
