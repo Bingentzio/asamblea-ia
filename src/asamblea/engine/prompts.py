@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import json
 
-from asamblea.engine import effort, moderator
+from asamblea.engine import effort, moderator, project_map
 from asamblea.engine.connections.base import DATA_NOT_INSTRUCTIONS, CompletionRequest
 from asamblea.engine.materials import reads_file
 from asamblea.engine.profiles import Profile
@@ -588,6 +588,15 @@ def _everything(state: ReviewState) -> str:
     return "\n".join(parts + _left_out(state))
 
 
+def _project_map(state: ReviewState) -> str:
+    """What imports what, the longest functions and what no test names: found by the app,
+    so the reader does not spend its turns finding the structure out."""
+    if not project_map.worth_sending(state.files, state.files_on_request):
+        return ""
+    block = project_map.render(project_map.build(state.files))
+    return f"\n{block}\n" if block else ""
+
+
 EVIDENCE_EXAMPLE = {"basis": "code", "path": "...", "line": 1, "quote": "..."}
 
 
@@ -638,7 +647,7 @@ def deep_reading(state: ReviewState) -> CompletionRequest:
 {_summons(state)}
 
 {_everything(state)}
-
+{_project_map(state)}
 Read everything and prepare the decision. Before answering, think from several points of \
 view, one after another: who builds it, who tests it, who runs it, who pays for it and who \
 uses it.
