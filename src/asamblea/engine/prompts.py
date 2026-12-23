@@ -83,8 +83,10 @@ PROPOSAL_FOCUS = {
     "assess_idea": "the next step, not a yes or no to the idea: the cheapest test that would check what is "
     "most doubtful",
     "explore_options": "the options found, side by side (two to four, the most different ones), each in one "
-    "line with what it is, its rough cost, its main risk and how long it takes, ending with the one that "
-    "looks best for now and why. If what the person asks about does not look like the best way to get "
+    "line with what it is, its rough cost, its main risk and how long it takes. Do not say in this text "
+    "which one looks best: the text is amended in the debate and each speaker says at the end which "
+    "one they would choose, so a favourite written here would go stale. "
+    "If what the person asks about does not look like the best way to get "
     "what they are after, one of the options is the different thing you would do instead",
 }
 
@@ -689,11 +691,13 @@ def deep_reading(state: ReviewState) -> CompletionRequest:
         "plan": [{"step": "...", "effort": "2 h"}],
         "assumptions": ["..."],
     }
-    about = (
-        "whether the decision holds as it was taken and what would make it fail"
-        if validating
-        else f"your answer to the item. {STANCE_MEANING[state.review_type]}"
-    )
+    if validating:
+        about = "whether the decision holds as it was taken and what would make it fail"
+    elif state.review_type == "explore_options":
+        # The favourite goes here and not in the proposal, which the debate rewrites.
+        about = "which option looks best for now and why"
+    else:
+        about = f"your answer to the item. {STANCE_MEANING[state.review_type]}"
     # When validating, a decision that holds is repeated word for word: a rewording
     # would read in the minutes as a decision that had to be amended.
     same_text = (

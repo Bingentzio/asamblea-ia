@@ -139,3 +139,8 @@ def test_each_profile_reads_only_its_material(db, convene):
         state, qa.model_copy(update={"red_line": ""})
     ).prompt
     assert not prompts.statement(state, focused, 1).web
+
+
+def test_exploring_keeps_the_favourite_out_of_the_text_that_is_debated():
+    # The debate rewrites the proposal and ends in preferences: a favourite in it goes stale.
+    assert "Do not say in this text which one looks best" in prompts.PROPOSAL_FOCUS["explore_options"]

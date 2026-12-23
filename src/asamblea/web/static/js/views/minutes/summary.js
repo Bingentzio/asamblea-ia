@@ -407,8 +407,11 @@ function optionsBlock(options, recommended) {
               "tr",
               {},
               h("td", {}, h("strong", {}, o.name), o.what ? h("div", { class: "small muted" }, o.what) : null),
-              cells.map((k) => h("td", {}, o[k] || "")),
-              backed ? h("td", {}, (o.backed_by ?? []).join(", ")) : null,
+              // The label is what a narrow screen shows instead of the column heading.
+              cells.map((k) => h("td", { "data-label": t(`minutes.option_${k}`) }, o[k] || "")),
+              backed
+                ? h("td", { "data-label": t("minutes.option_backed_by") }, (o.backed_by ?? []).join(", "))
+                : null,
             ),
           ),
         ),

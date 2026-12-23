@@ -971,6 +971,16 @@ a.book-task-text:hover { text-decoration: underline; }
 .options-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .options-table th, .options-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--soft-line); }
 .options-table th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.table-scroll { overflow-x: auto; min-width: 0; }
+/* On a phone six columns do not fit: each option becomes a card, with the heading beside each value. */
+@media (max-width: 640px) {
+  .options-table thead { display: none; }
+  .options-table, .options-table tbody, .options-table tr, .options-table td { display: block; }
+  .options-table tr { padding: 10px 0; border-bottom: 1px solid var(--soft-line); }
+  .options-table td { padding: 2px 0; border-bottom: 0; }
+  .options-table td:empty { display: none; }
+  .options-table td[data-label]::before { content: attr(data-label) ": "; font-weight: 700; color: var(--muted); }
+}
 
 /* --- Libraries ------------------------------------------------------------------------- */
 .library-main { display: grid; gap: 18px; min-width: 0; }
