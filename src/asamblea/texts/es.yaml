@@ -247,7 +247,7 @@ minutes:
   status_line: "Estado: {status} · Decisión: {decision} · Fecha: {date}"
   demo_warning: "Hecha con la conexión demo: las respuestas son de ejemplo, no de un modelo."
   result: Resultado
-  confidence: "Confianza: {level}. {reason}"
+  confidence: "**Confianza: {level}.** {reason}"
   context: Contexto
   idea: Valoración de la idea
   idea_must_be_true: "Qué tendría que ser cierto:"
@@ -278,12 +278,14 @@ minutes:
   fails_if_unchanged: Qué fallaría si se mantiene tal cual
   voted_final_text: "Los ponentes no votaron esta frase, sino el texto final con las enmiendas. Está en «Votación»."
   answer: "Respuesta a lo que planteaste: {answer}"
-  vote_meaning: "Se vota el texto final de cada punto, con sus enmiendas: «a favor» quiere decir a favor de ese texto, que puede no coincidir con lo que planteaste."
+  vote_meaning: "Consultiva: decides tú. «A favor» es a favor del texto final, con sus enmiendas, que puede no coincidir con lo que planteaste. Tu voto va aparte y no se suma."
   text_voted: "Se vota este texto:"
   outcome: "Resultado: {outcome}"
   final_proposal: "Propuesta final: {text}"
   final_proposal_unchanged: "Propuesta final, sin cambios (ninguna enmienda prosperó): {text}"
   incorporated: "Enmiendas que entraron en el texto:"
+  incorporated_addition: "Enmienda {number} ({name}): añadir «{new}»."
+  incorporated_change: "Enmienda {number} ({name}): «{old}» pasa a «{new}»."
   tasks: Tareas
   task_owner: "responsable: {owner}"
   task_due: "fecha: {date}"
@@ -328,7 +330,7 @@ minutes:
   attention_not_voted: "No dieron su voto en algún punto: {names}. No se les apunta abstención."
   not_voted: "No votó: {names}."
   edited_heading: "Acta n.º {number} · Aprobada el {date} · Decisión: {decision}. El texto que sigue lo corrigió la persona a mano; esta cabecera la añade la app al aprobar."
-  attention_note: "Lo que la app ha encontrado, sin IA, que no cuadra. Si este apartado no aparece, no ha encontrado nada."
+  attention_note: "Lo que la app ve, sin IA, que no cuadra."
   attention_citations: "La cita de estos hallazgos no se ha encontrado en los ficheros: {numbers}."
   attention_unchecked: "Estos hallazgos los señaló uno solo y nadie más dijo nada: {numbers}."
   attention_nothing_own: "No aportaron nada propio en esta asamblea: {names}."

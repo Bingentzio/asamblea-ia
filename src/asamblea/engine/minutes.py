@@ -11,6 +11,7 @@ text by hand. Approved minutes never change; the database enforces it too.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections import Counter
 from datetime import date
@@ -193,6 +194,24 @@ def keep_reading(conn: sqlite3.Connection, review_id: int) -> None:
 # --- Markdown -------------------------------------------------------------------------------
 
 
+# A sentence ends at a full stop followed by a capital: "0.25 h" and "p. ej." stay whole.
+_SENTENCE_END = re.compile(r"(?<=[.!?…»])\s+(?=[A-ZÁÉÍÓÚÑ¿¡«\"])")
+
+
+def sentences(value: str) -> list[str]:
+    """A text sentence by sentence: a proposal with its amendments is one long paragraph,
+    and nobody reads that."""
+    return [s.strip() for line in value.splitlines() for s in _SENTENCE_END.split(line) if s.strip()]
+
+
+def _as_text(value: str) -> list[str]:
+    """A text to be read: quoted whole if short, one sentence per line if long."""
+    parts = sentences(value)
+    if len(parts) < 3:
+        return [f"> {line}".rstrip() for line in value.splitlines()]
+    return [f"- {part}" for part in parts]
+
+
 def _bullets(lines: list[str]) -> list[str]:
     return [f"- {line}" for line in lines] if lines else [text("minutes.none")]
 
@@ -332,7 +351,11 @@ def outcome_label(item: dict) -> str:
 
 def _result(payload: dict) -> list[str]:
     secretary = payload["secretary"]
-    out = ["", f"## {text('minutes.result')}", "", secretary["summary"], ""]
+    headline, *rest = sentences(secretary["summary"]) or [""]
+    out = ["", f"## {text('minutes.result')}", "", f"**{headline}**"]
+    if rest:
+        out += ["", " ".join(rest)]
+    out.append("")
     for item in payload["items"]:
         line = f"- **{_item_heading(item)}**: "
         if payload.get("read_only"):
@@ -595,7 +618,7 @@ def _agreements(payload: dict) -> list[str]:
             out += ["", item["agreement"]]
         if item["incorporated"]:
             out += ["", text("minutes.incorporated"), ""]
-            out += [f"- {amendment_line(a, names)}" for a in item["incorporated"]]
+            out += [f"- {incorporated_line(a, _short_names(names))}" for a in item["incorporated"]]
     return out
 
 
@@ -617,16 +640,17 @@ def _ballot(state: ReviewState, payload: dict) -> list[str]:
     names = payload["speakers"]
     exploring = state.review_type == "explore_options"
     title = "preferences" if exploring else "ballot"
-    out = ["", f"## {text(f'minutes.{title}')}", "", text(f"minutes.{title}_note")]
-    if not payload.get("read_only") and not exploring:
-        out += ["", text("minutes.vote_meaning")]
+    debated = not payload.get("read_only") and not exploring
+    note = "vote_meaning" if debated else f"{title}_note"  # One note, not two.
+    out = ["", f"## {text(f'minutes.{title}')}", "", text(f"minutes.{note}")]
     for item in payload["items"]:
         counts = item["speaker_votes"]
         out += ["", f"**{_item_heading(item)}**", ""]
-        if item["final_proposal"]:
-            quoted = [f"> {line}".rstrip() for line in item["final_proposal"].splitlines()]
+        # Exploring, the options are already side by side in their table.
+        compared = exploring and payload["secretary"].get("options")
+        if item["final_proposal"] and not compared:
             label = "options_on_table" if exploring else "text_voted"
-            out += [text(f"minutes.{label}"), "", *quoted, ""]
+            out += [text(f"minutes.{label}"), "", *_as_text(item["final_proposal"]), ""]
         if not payload.get("read_only") and not exploring:  # With the reading alone, no speaker voted.
             out.append("- " + text(
                 "minutes.speaker_votes",
@@ -845,6 +869,24 @@ def amendment_line(amendment: dict, names: dict[str, str]) -> str:
         line += " " + text("minutes.supported_by", names=who(amendment["supported_by"]))
     if amendment.get("objected_by"):
         line += " " + text("minutes.objected_by", names=who(amendment["objected_by"]))
+    return line
+
+
+def incorporated_line(amendment: dict, names: dict[str, str]) -> str:
+    """An amendment that went in, briefly: its text is already in the final one, so what
+    is left to say is whose it was, what work it adds and who did not want it."""
+    line = text(
+        "minutes.incorporated_change" if amendment["old_text"] else "minutes.incorporated_addition",
+        number=amendment["number"],
+        name=names.get(amendment["proposer_id"], amendment["proposer_id"]),
+        old=amendment["old_text"],
+        new=amendment["new_text"],
+    )
+    if amendment.get("effort"):
+        line += " " + text("minutes.amendment_effort", effort=amendment["effort"].rstrip("."))
+    if amendment.get("objected_by"):
+        who = ", ".join(names.get(i, i) for i in amendment["objected_by"])
+        line += " " + text("minutes.objected_by", names=who)
     return line
 
 

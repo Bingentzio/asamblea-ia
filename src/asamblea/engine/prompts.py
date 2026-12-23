@@ -917,9 +917,9 @@ JSON shape: {json.dumps(answer, ensure_ascii=False)}"""
 MINUTES_RULES = """\
 Write the minutes. Do not give your own opinion. Say each thing once, in the section where it \
 belongs, and be brief:
-- summary: a first sentence of at most 15 words that works as a headline, then two or three \
-more. No lists of conditions.
-- confidence_reason: two or three sentences.
+- summary: a first sentence of at most 15 words that works as a headline, then at most two \
+more: 50 words in all. No lists of conditions.
+- confidence_reason: at most 35 words: what it rests on and what nobody checked.
 - agreement, per item: what was agreed, in at most 50 words. Do not copy the proposal \
 text and do not list the tasks again.
 - answer, per item: one sentence of at most 25 words that replies to what the person raised, in \
@@ -927,11 +927,16 @@ the question and in the title of the item. Start with a plain yes, no, not yet, 
 conditions, and then say what is proposed. It must match the final text and the outcome: people \
 voted on that text, which may say the opposite of what the person raised. If there was no \
 agreement, say so instead.
-- what_would_change_minds, per item: one short line per participant who said it.
-- disagreements: only those still open at the end, each once. dissents: whoever disagrees with \
-the outcome.
-- tasks: concrete actions, each in at most 20 words. "owner" is the name of a participant, or empty.
-- assumptions_to_check: what nobody verified.
+- what_would_change_minds, per item: at most three lines, the ones that would change the \
+outcome, each in at most 15 words with who said it.
+- disagreements: only those still open at the end, each once, in at most 25 words. dissents: \
+whoever disagrees with the outcome, in at most 25 words.
+- tasks: at most seven concrete actions, the ones the outcome needs, each in at most 20 words. \
+"owner" is the name of a participant, or empty.
+- assumptions_to_check: what nobody verified and would change the outcome if false: at most \
+five, each in at most 20 words.
+Whoever reads the minutes decides with them: every line you add is one more to read, so leave \
+out what would not change the decision.
 Agreement between participants is not proof: they may share a model. Give weight to what was \
 checked against the material (a finding confirmed by someone else, a verified citation) and to \
 objections that still stand, not to how many agree. A finding that only one participant saw and \
@@ -964,7 +969,8 @@ def _minutes_by_type(state: ReviewState, outcomes: dict[int, str], example: dict
             f"{verdicts}\n"
             "The first sentence of the summary says that verdict plainly. In fails_if_unchanged, per "
             "item, list what the debate showed would go wrong if the decision stayed exactly as it "
-            "was taken: one concrete line each, with who showed it. Empty if nothing would."
+            "was taken: at most four lines, the gravest first, each in at most 20 words with who "
+            "showed it. Empty if nothing would."
         )
     if state.review_type == "assess_idea":
         example["idea"] = {"must_be_true": ["..."], "most_doubtful": "...", "cheapest_test": "..."}

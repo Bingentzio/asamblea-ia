@@ -338,9 +338,8 @@ def test_one_objection_does_not_beat_an_amendment_others_back(db, convene, scrip
     assert record.status == "incorporated"
     assert state.proposals[state.items[0].id] == "Reintentar cinco veces sin espera"
     minutes = db.execute("SELECT payload, markdown FROM minutes").fetchone()
-    # The minutes still say who backed it and who did not.
-    assert "La apoyaban: Edurne (Analista de seguridad)." in minutes["markdown"]
-    assert "Se opusieron: Miren (Desarrolladora sénior)." in minutes["markdown"]
+    # The minutes still say who did not want it.
+    assert "Se opusieron: Miren." in minutes["markdown"]
 
 
 def test_one_objection_beats_an_amendment_nobody_else_backs(db, convene, scripted):
@@ -426,8 +425,7 @@ def test_validating_says_whether_the_decision_holds_as_it_was_taken(db, convene,
     assert "Con espera fija, los reintentos saturan el servidor." in markdown
     assert "no votaron esta frase, sino el texto final" in markdown
     # The amendment that went in is named, not only counted.
-    assert "Enmienda 1, de Amaia (Ingeniera de QA): cambiar «con espera» por «con espera exponencial». " \
-        "Entró en el texto final." in markdown
+    assert "Enmienda 1 (Amaia): «con espera» pasa a «con espera exponencial»." in markdown
 
 
 def test_the_vote_shows_its_text_and_the_minutes_answer_the_person(db, convene, scripted):

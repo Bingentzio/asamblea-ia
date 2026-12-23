@@ -107,13 +107,23 @@ function answers(items) {
 }
 
 /** The text a vote is about, always beside the vote: it may not be what the person raised. */
+/** A proposal with its amendments is one long paragraph: shown a sentence per line when long. */
+function asSentences(value) {
+  const parts = value
+    .split("\n")
+    .flatMap((line) => line.split(/(?<=[.!?…»])\s+(?=[A-ZÁÉÍÓÚÑ¿¡«"])/))
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length < 3 ? value : h("ul", { class: "sentences" }, parts.map((part) => h("li", {}, part)));
+}
+
 export function votedText(item, exploring = false) {
   if (!item?.final_proposal) return null;
   return h(
     "div",
     { class: "voted-text" },
     h("div", { class: "label" }, t(exploring ? "minutes.options_on_table" : "minutes.text_voted")),
-    h("blockquote", { tabindex: "0" }, item.final_proposal),
+    h("blockquote", { tabindex: "0" }, asSentences(item.final_proposal)),
   );
 }
 
@@ -128,10 +138,10 @@ function finalProposals(items, readOnly) {
     h("div", { class: "label" }, t(changed ? "ui.minutes.voted_text" : "ui.minutes.final_proposal")),
     items.map((item) =>
       h(
-        "p",
-        {},
+        "div",
+        { class: "proposal-text" },
         several ? h("strong", {}, t("ui.room.item_number", { n: item.position }), " ") : null,
-        item.final_proposal,
+        asSentences(item.final_proposal),
         item.incorporated.length
           ? h("span", { class: "small muted" }, " ", t("ui.minutes.amended", { count: item.incorporated.length }))
           : readOnly ? null : h("span", { class: "small muted" }, " ", t("ui.minutes.unchanged")),
