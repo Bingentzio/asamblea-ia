@@ -132,6 +132,11 @@ export function openProjectDialog(project, onSaved) {
   const field = (label, input, hint) =>
     h("label", { class: "field" }, h("span", {}, label), input, hint ? h("small", { class: "muted" }, hint) : null);
 
+  // Set once the project exists: if its libraries or teams fail to save, trying again
+  // updates it instead of creating another one.
+  let existing = project;
+  let saving = false;
+
   const dialog = h(
     "dialog",
     { class: "dialog" },
@@ -141,6 +146,8 @@ export function openProjectDialog(project, onSaved) {
         method: "dialog",
         onSubmit: async (event) => {
           event.preventDefault();
+          if (saving) return; // A second click while the first is still on its way.
+          saving = true;
           const body = {
             name: fields.name.value.trim(),
             context: fields.context.value.trim(),
@@ -151,9 +158,10 @@ export function openProjectDialog(project, onSaved) {
           };
           let saved;
           try {
-            saved = project
-              ? await api.put(`/api/projects/${project.id}`, body)
+            saved = existing
+              ? await api.put(`/api/projects/${existing.id}`, body)
               : await api.post(`/api/workspaces/${app.workspace.id}/projects`, body);
+            existing = saved;
             await Promise.all([saveLibraries(saved.id), saveTeams(saved.id)]);
             // Saved: whatever fails afterwards (reloading the lists) shows on the screen, not
             // in a dialog that is already closed.
@@ -161,6 +169,8 @@ export function openProjectDialog(project, onSaved) {
           } catch (error) {
             errorSlot.replaceChildren(errorBox(error));
             return;
+          } finally {
+            saving = false;
           }
           await onSaved(saved);
         },

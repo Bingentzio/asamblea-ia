@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Literal
@@ -184,14 +185,15 @@ def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objec
     return found
 
 
-Verdict = Literal["holds", "holds_amended", "does_not_hold", "undecided"]
+Verdict = Literal["holds", "holds_with_conditions", "holds_amended", "does_not_hold", "undecided"]
 
 
 def decision_verdict(state: ReviewState, agenda_item_id: int, outcome: str) -> Verdict:
     """When validating: whether the decision, as it was taken, holds. By rules, without AI.
 
     The speakers vote on the final text, so an agreement on an amended decision is not an
-    agreement on the decision that was taken.
+    agreement on the decision that was taken. If its words stay whole and the amendments
+    only add sentences after them, it holds with conditions; if they changed, it does not.
     """
     if outcome == "rejected":
         return "does_not_hold"
@@ -199,15 +201,28 @@ def decision_verdict(state: ReviewState, agenda_item_id: int, outcome: str) -> V
         return "undecided"
     original = state.original_proposals.get(agenda_item_id, "")
     final = state.proposals.get(agenda_item_id, "")
-    return "holds" if same_text(final, original) else "holds_amended"
+    if same_text(final, original):
+        return "holds"
+    return "holds_with_conditions" if _only_adds(final, original) else "holds_amended"
+
+
+def _plain(value: str) -> str:
+    return " ".join(value.casefold().split()).strip(" .;:,«»\"'")
 
 
 def same_text(first: str, second: str) -> bool:
     """Whether two proposals say the same words: capitals, spaces and the punctuation
     around them are not a change to a decision."""
-    def plain(value: str) -> str:
-        return " ".join(value.casefold().split()).strip(" .;:,«»\"'")
-    return plain(first) == plain(second)
+    return _plain(first) == _plain(second)
+
+
+def _only_adds(final: str, original: str) -> bool:
+    """Whether ``final`` is ``original`` untouched, followed by whole sentences. Going on
+    with the same sentence ("..., but not always") is a change."""
+    start, whole = _plain(original), _plain(final)
+    if not start or not whole.startswith(start):
+        return False
+    return re.match(r"[»\"']?[.;!?][»\"']?\s", whole[len(start):]) is not None
 
 
 def item_outcome(state: ReviewState, agenda_item_id: int) -> Outcome:

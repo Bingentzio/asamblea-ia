@@ -4,6 +4,7 @@ import time
 import pytest
 
 from asamblea.engine import library, workspaces
+from asamblea.engine.db import connect, transaction
 from asamblea.engine.library import LibraryError, ProjectLibrary
 
 NOTIFICATIONS = """# Notificaciones
@@ -236,3 +237,55 @@ def test_a_document_changed_just_before_convening_is_indexed_again_and_sent(db, 
     os.utime(docs / "notificaciones.md", (stat.st_atime, stat.st_mtime))
     found = library.search(db, project.id, "No enviamos SMS teléfono", 10_000)
     assert any("No enviamos SMS" in f.text for f in found)
+
+
+@pytest.mark.parametrize("action", [library.sync_library, lambda conn, _: library.rebuild_index(conn)])
+def test_a_slow_folder_does_not_lock_the_database(db, tmp_path, docs, shelf, monkeypatch, action):
+    """Reading files happens before the write lock: others can write meanwhile."""
+    _touch_later(docs / "prestamos.md", LOANS + "\nOtra línea.\n")
+    other = connect(tmp_path / "test.db")
+    other.execute("PRAGMA busy_timeout = 0")
+    read, reads = library._read, []
+
+    def read_while_someone_writes(path):
+        with transaction(other):
+            reads.append(path)
+        return read(path)
+
+    monkeypatch.setattr(library, "_read", read_while_someone_writes)
+    action(db, shelf.id)
+    other.close()
+    assert reads
+
+
+def test_two_syncs_at_once_index_a_document_once(db, tmp_path, docs, shelf, monkeypatch):
+    (docs / "nuevo.md").write_text("# Nuevo\n\nHorario de verano.\n", encoding="utf-8")
+    other = connect(tmp_path / "test.db")
+    read = library._read
+
+    def read_while_another_syncs(path):
+        monkeypatch.setattr(library, "_read", read)
+        library.sync_library(other, shelf.id)
+        return read(path)
+
+    monkeypatch.setattr(library, "_read", read_while_another_syncs)
+    report = library.sync_library(db, shelf.id)
+    other.close()
+    assert (report.added, report.unchanged) == (0, 3)
+    assert len(library.list_documents(db, shelf.id)) == 3
+
+
+def test_a_folder_removed_while_it_is_read_is_not_indexed(db, tmp_path, docs, shelf, monkeypatch):
+    (docs / "nuevo.md").write_text("# Nuevo\n", encoding="utf-8")
+    other = connect(tmp_path / "test.db")
+    read = library._read
+
+    def read_while_removed(path):
+        monkeypatch.setattr(library, "_read", read)
+        library.remove_folder(other, shelf.id, str(docs.resolve()))
+        return read(path)
+
+    monkeypatch.setattr(library, "_read", read_while_removed)
+    library.sync_library(db, shelf.id)
+    other.close()
+    assert library.list_documents(db, shelf.id) == []

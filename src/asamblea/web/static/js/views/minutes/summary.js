@@ -6,7 +6,7 @@ import { h } from "../../dom.js";
 import { t, tn } from "../../texts.js";
 
 const CONFIDENCE_COLOUR = { high: "support", medium: "qualify", low: "rebut" };
-const VERDICT_COLOUR = { holds: "support", holds_amended: "qualify", does_not_hold: "rebut", undecided: "qualify" };
+const VERDICT_COLOUR = { holds: "support", holds_with_conditions: "support", holds_amended: "qualify", does_not_hold: "rebut", undecided: "qualify" };
 
 /** An agreement on an amended text says so: it is not an agreement on the first one. */
 function outcomeLabel(item) {
@@ -56,6 +56,7 @@ function resultCard(view, payload) {
     payload.is_demo ? h("p", { class: "small muted" }, t("minutes.demo_warning")) : null,
     h("h1", {}, headline),
     rest ? h("p", { class: "lead" }, rest) : null,
+    answers(items),
     items.map(decisionAsTaken),
     finalProposals(items, payload.read_only),
     h(
@@ -87,6 +88,32 @@ function decisionAsTaken(item) {
     item.fails_if_unchanged?.length
       ? [h("div", { class: "label" }, t("minutes.fails_if_unchanged")), list(item.fails_if_unchanged)]
       : null,
+  );
+}
+
+/** What was agreed as a reply to what the person raised. Older minutes do not have it. */
+function answers(items) {
+  const several = items.length > 1;
+  return items
+    .filter((item) => item.answer)
+    .map((item) =>
+      h(
+        "p",
+        {},
+        several ? h("strong", {}, t("ui.room.item_number", { n: item.position }), " ") : null,
+        t("minutes.answer", { answer: item.answer }),
+      ),
+    );
+}
+
+/** The text a vote is about, always beside the vote: it may not be what the person raised. */
+export function votedText(item) {
+  if (!item?.final_proposal) return null;
+  return h(
+    "div",
+    { class: "voted-text" },
+    h("div", { class: "label" }, t("minutes.text_voted")),
+    h("blockquote", { tabindex: "0" }, item.final_proposal),
   );
 }
 
@@ -467,6 +494,7 @@ function ballot(view, items) {
         const mine = voteOf("person", null, item.id);
         return [
           several ? h("div", { class: "label" }, t("minutes.item_heading", { position: item.position, title: item.title })) : null,
+          votedText(item),
           voteBar(t("ui.minutes.group_speakers"), item.speaker_votes),
           voteBar(t("ui.minutes.group_you"), mine ? { [mine.vote]: 1 } : {}),
         ];

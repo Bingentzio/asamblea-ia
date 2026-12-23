@@ -3,6 +3,7 @@
 import { h } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { t } from "../../texts.js";
+import { votedText } from "./summary.js";
 
 const VOTES = ["for", "against", "abstain"];
 const VOTE_ICON = { for: "support", against: "rebut", abstain: "qualify" };
@@ -21,11 +22,13 @@ export function yourVoteCard(ctx, approved) {
 
 function voteOnItem({ state, vote }, item, approved) {
   const mine = state.view.votes.find((v) => v.voter_kind === "person" && v.agenda_item_id === item.id);
+  const inMinutes = state.minutes.payload.items.find((i) => i.id === item.id);
   state.voteReasons[item.id] ??= mine?.reason ?? "";
   return h(
     "div",
     { class: "vote-item" },
     h("div", { class: "strong" }, `${item.position}. ${item.title}`),
+    votedText(inMinutes),
     h(
       "div",
       { class: "chips", role: "group", "aria-label": `${t("ui.minutes.your_vote")} ${item.position}` },

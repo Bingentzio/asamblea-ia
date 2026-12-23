@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -423,10 +424,46 @@ def test_validating_says_whether_the_decision_holds_as_it_was_taken(db, convene,
     markdown = db.execute("SELECT markdown FROM minutes").fetchone()[0]
     assert "No se sostiene tal como se tomó; solo con cambios (Acuerdo sobre el texto enmendado)" in markdown
     assert "Con espera fija, los reintentos saturan el servidor." in markdown
-    assert "no votaron la decisión original, sino el texto final" in markdown
+    assert "no votaron esta frase, sino el texto final" in markdown
     # The amendment that went in is named, not only counted.
     assert "Enmienda 1, de Amaia (Ingeniera de QA): cambiar «con espera» por «con espera exponencial». " \
         "Entró en el texto final." in markdown
+
+
+def test_the_vote_shows_its_text_and_the_minutes_answer_the_person(db, convene, scripted):
+    decision = "Reintentar cinco veces."
+    provider = scripted({
+        ("statement", "qa", 1): {"amendment": {"old_text": "", "new_text": "Se avisa al terminar."}},
+        ("minutes", None, None): {"items": [
+            {"item": 1, "agreement": "Se acepta.", "answer": "Sí, avisando al terminar."},
+        ]},
+    })
+    review_id = convene(
+        review_type="validate_decision",
+        agenda=[reviews.AgendaItemInput(title="Reintentos", description=decision)],
+    )
+    ReviewRunner(db, provider).run(review_id)
+    payload, markdown = db.execute("SELECT payload, markdown FROM minutes").fetchone()
+    [item] = json.loads(payload)["items"]
+    # The decision stays whole and a sentence was added: conditions, not a change.
+    assert item["verdict"] == "holds_with_conditions"
+    assert "Se sostiene, con las condiciones" in markdown
+    result, ballot = markdown.split("## Votación")
+    assert "Respuesta a lo que planteaste: Sí, avisando al terminar." in result
+    assert "Se vota este texto:" in ballot and f"> {item['final_proposal']}" in ballot
+    assert "Se avisa al terminar." in item["final_proposal"]
+
+
+@pytest.mark.parametrize(("final", "verdict"), [
+    ("El precio será 4 €", "holds"),
+    ("El precio será 4 €. Se revisa en junio.", "holds_with_conditions"),
+    ("El precio será 4 €, pero solo en junio.", "holds_amended"),
+    ("El precio será 4 € o menos.", "holds_amended"),
+    ("El precio será 5 €. Se revisa en junio.", "holds_amended"),
+])
+def test_added_sentences_are_conditions_and_other_edits_are_changes(final, verdict):
+    state = SimpleNamespace(original_proposals={1: "El precio será 4 €."}, proposals={1: final})
+    assert moderator.decision_verdict(state, 1, "agreement") == verdict
 
 
 def test_evidence_from_a_web_page_is_kept_unchecked(db, convene, scripted):

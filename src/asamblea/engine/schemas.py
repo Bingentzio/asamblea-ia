@@ -241,6 +241,8 @@ class DeepReading(_Answer):
 class MinutesItem(_Answer):
     item: int
     agreement: str
+    # What was agreed, as a reply to what the person raised: yes, no, not yet...
+    answer: str = ""
     what_would_change_minds: list[str] = []
     # Only when validating a decision: what would go wrong if it stayed as it was taken.
     fails_if_unchanged: list[str] = []
