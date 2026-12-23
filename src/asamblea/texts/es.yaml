@@ -345,6 +345,22 @@ minutes:
   seen_by_one: Lo que solo vio uno
   seen_by_one_note: "Hallazgos que señaló un solo ponente y sobre los que nadie más dijo nada. No son acuerdos: conviene comprobarlos."
   findings: Hallazgos
+  findings_note: "Primero los rebatidos, los matizados y los que nadie contrastó: son los que conviene mirar."
+  finding_col_number: "N.º"
+  finding_col_item: Punto
+  finding_col_text: Hallazgo
+  finding_col_by: Lo señaló
+  finding_col_fate: Qué fue de él
+  finding_by_reading: Lectura a fondo
+  fate_rebutted_by: "Rebatido: {names}"
+  fate_qualified_by: "Matizado: {names}"
+  fate_confirmed_by: "Comprobado: {names}"
+  fate_unchecked: Nadie lo contrastó
+  fate_citation_found: Cita encontrada
+  fate_citation_not_found: Cita no encontrada
+  fate_no_citation: Sin cita que comprobar
+  annex: "Anexo: en qué se apoya"
+  annex_note: "Lo de arriba basta para decidir. Aquí está el detalle, por si quieres comprobar algo."
   finding: "Hallazgo {number} (punto {position}): {text}"
   finding_raised_by: "Lo señaló: {names}."
   finding_confirmed_by: "Lo comprobó: {names}."

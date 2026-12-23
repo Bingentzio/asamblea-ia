@@ -624,6 +624,10 @@ table.ballot tbody th { font-weight: 700; }
 .markdown h4 { font-size: 1.05rem; margin: 1.1em 0 .4em; }
 .markdown ul { padding-left: 22px; margin: 0 0 .8em; }
 .markdown li { margin: 3px 0; overflow-wrap: anywhere; }
+.markdown .table-scroll { overflow-x: auto; margin: 0 0 .8em; }
+.markdown table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+.markdown th, .markdown td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.markdown th { font-weight: 700; white-space: nowrap; }
 .markdown blockquote { margin: 0 0 .8em; padding: 8px 14px; border-left: 4px solid var(--blue); background: var(--surface-2); border-radius: 0 10px 10px 0; }
 /* Long texts scroll inside, so the votes stay in sight. */
 .voted-text { display: grid; gap: 4px; min-width: 0; }

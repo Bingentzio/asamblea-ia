@@ -3,7 +3,8 @@
 // Markdown is shown as text, never interpreted.
 //
 // Supports what the minutes use: headings (#, ##, ###), paragraphs, lists
-// (- item, with one level of nesting), block quotes (>) and **bold**.
+// (- item, with one level of nesting), block quotes (>), **bold** and tables
+// (| a | b |, the first row being the header).
 import { h } from "./dom.js";
 
 function inline(text) {
@@ -23,6 +24,7 @@ export function renderMarkdown(markdown) {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   let paragraph = [];
   let list = null; // { el, last }
+  let table = null; // The <tbody> being filled, or null.
 
   const flushParagraph = () => {
     if (paragraph.length) root.append(h("p", {}, inline(paragraph.join(" "))));
@@ -31,11 +33,32 @@ export function renderMarkdown(markdown) {
   const closeList = () => {
     list = null;
   };
+  const cellsOf = (line) =>
+    line
+      .replace(/^\|/, "")
+      .replace(/\|$/, "")
+      .split("|")
+      .map((cell) => cell.trim());
 
   for (const raw of lines) {
     const line = raw.replace(/\s+$/, "");
     const heading = line.match(/^(#{1,3})\s+(.*)$/);
     const item = line.match(/^(\s*)-\s+(.*)$/);
+    if (line.startsWith("|")) {
+      flushParagraph();
+      closeList();
+      const cells = cellsOf(line);
+      if (cells.every((cell) => /^:?-+:?$/.test(cell))) continue; // The |---|---| row.
+      if (!table) {
+        const head = h("tr", {}, cells.map((cell) => h("th", {}, inline(cell))));
+        table = h("tbody");
+        root.append(h("div", { class: "table-scroll" }, h("table", {}, h("thead", {}, head), table)));
+      } else {
+        table.append(h("tr", {}, cells.map((cell) => h("td", {}, inline(cell)))));
+      }
+      continue;
+    }
+    table = null;
     if (!line.trim()) {
       flushParagraph();
       closeList();

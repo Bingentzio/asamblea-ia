@@ -188,6 +188,18 @@ def test_correcting_the_draft_survives_other_actions(app_page, server):
     expect(app_page.get_by_role("heading", name="Mi corrección")).to_be_visible()
 
 
+def test_the_full_minutes_show_the_findings_as_a_table(app_page, server):
+    review_id = convene_by_api(app_page, server)
+    wait_until_stopped(app_page, server, review_id)
+    app_page.goto(f"{server.url}/#/revision/{review_id}/acta")
+    app_page.get_by_text("El acta completa").click()
+    table = app_page.locator(".markdown table")
+    expect(table.locator("th").first).to_have_text("N.º")
+    expect(table.locator("tbody tr").first).to_be_visible()
+    # What it takes to decide comes first; the detail, in the annex.
+    expect(app_page.get_by_role("heading", name="Anexo: en qué se apoya")).to_be_visible()
+
+
 def test_options_stay_open_while_changing_them(app_page):
     app_page.get_by_text("Opciones: 2 rondas").click()
     app_page.locator("details.options select").select_option("3")
