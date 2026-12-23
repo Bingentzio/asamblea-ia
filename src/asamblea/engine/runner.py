@@ -27,12 +27,7 @@ from typing import TypeVar
 
 from asamblea.engine import moderator, prompts
 from asamblea.engine.citations import check_evidence
-from asamblea.engine.connections import (
-    CLAUDE_CODE_DEFAULT_MODEL,
-    SECRETARY_MODEL,
-    get_connection,
-    provider_for,
-)
+from asamblea.engine.connections import get_connection, provider_for
 from asamblea.engine.connections.base import (
     CompletionRequest,
     CompletionResult,
@@ -251,17 +246,6 @@ class ReviewRunner:
             self._provider = self._wrap_provider(found)
         return self._provider
 
-    def _secretary_model(self, state: ReviewState) -> str:
-        """The secretary orders what was said; she does not look for defects. With Claude
-        Code she writes with a mid-range model, unless the connection names one. Empty:
-        the connection's model."""
-        if state.connection_id is None:
-            return ""
-        connection = get_connection(self.conn, state.connection_id)
-        if connection.kind == "claude_code" and connection.model == CLAUDE_CODE_DEFAULT_MODEL:
-            return SECRETARY_MODEL
-        return ""
-
     def _call(
         self, state: ReviewState, request: CompletionRequest
     ) -> tuple[int, CompletionResult]:
@@ -277,10 +261,9 @@ class ReviewRunner:
         )
         speaker = state.speaker(request.speaker_id) if request.speaker_id else None
         if speaker and speaker.model:
-            # Each participant speaks with the model of their profile.
+            # Each participant speaks with the model of their profile; the secretary with
+            # the connection's.
             request = request.model_copy(update={"model": speaker.model})
-        elif speaker is None and not request.model:
-            request = request.model_copy(update={"model": self._secretary_model(state)})
         try:
             result = self._provider_for(state).complete(request)
         except ProviderError as error:
