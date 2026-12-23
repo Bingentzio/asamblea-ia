@@ -17,8 +17,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.11", "3.13"]
+        # Both ends of the supported Python on Linux; the newest on Windows and macOS,
+        # which are slower to set up.
+        include:
+          - { os: ubuntu-latest, python: "3.11" }
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.13" }
+          - { os: macos-latest, python: "3.13" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,7 +34,25 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev,browser]"
-          python -m playwright install --with-deps chromium
+      # The browser for the page tests is kept between runs: downloading it is the slow part.
+      - name: Versión de Playwright
+        id: playwright
+        shell: bash
+        run: echo "version=$(python -c "import importlib.metadata as m; print(m.version('playwright'))")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/Library/Caches/ms-playwright
+            ~\AppData\Local\ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Navegador para las pruebas
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: python -m playwright install chromium
+      - name: Dependencias del navegador (Linux)
+        if: runner.os == 'Linux'
+        run: python -m playwright install-deps chromium
       - name: Estilo
         run: ruff check src tests
       - name: Pruebas
