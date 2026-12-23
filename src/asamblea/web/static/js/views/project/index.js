@@ -89,6 +89,43 @@ export function showProject(main, projectId) {
       state.speakersTouched = true;
       changed();
     },
+    /** Fill the type, question and agenda from a saved template. */
+    useTemplate(template) {
+      form.question = template.question;
+      form.agenda = template.agenda.length
+        ? template.agenda.map((i) => ({ title: i.title, description: i.description }))
+        : [{ title: "", description: "" }];
+      state.templateNote = null;
+      ctx.setReviewType(template.review_type);
+    },
+    async saveTemplate() {
+      const name = prompt(t("ui.templates.name_prompt"));
+      if (!name?.trim()) return;
+      try {
+        await api.post(`/api/workspaces/${app.workspace.id}/templates`, {
+          name,
+          review_type: form.review_type,
+          question: form.question,
+          agenda: form.agenda,
+        });
+        await loadTemplates();
+        state.templateNote = { text: t("ui.templates.saved", { name: name.trim() }) };
+      } catch (error) {
+        state.templateNote = { error };
+      }
+      render();
+    },
+    async removeTemplate(template) {
+      if (!confirm(t("ui.templates.remove_confirm", { name: template.name }))) return;
+      try {
+        await api.delete(`/api/templates/${template.id}`);
+        await loadTemplates();
+        state.templateNote = null;
+      } catch (error) {
+        state.templateNote = { error };
+      }
+      render();
+    },
     /** Convene a team: its members who fit this project (a pack may leave some out). */
     useTeam(team) {
       const here = new Set(state.profiles.map((p) => p.id));
@@ -137,7 +174,7 @@ export function showProject(main, projectId) {
       }
       loadAccount();
       if (!state.speakersTouched) pickDefaultSpeakers();
-      await Promise.all([loadFiles(), loadLibraryDocuments(), loadTeams()]);
+      await Promise.all([loadFiles(), loadLibraryDocuments(), loadTeams(), loadTemplates()]);
       await refreshPreview();
     } catch (error) {
       state.error = error;
@@ -149,6 +186,14 @@ export function showProject(main, projectId) {
     // A built-in profile the person changed is there as its copy.
     const current = (id) => state.profiles.find((p) => p.id === id || p.source_profile_id === id)?.id;
     form.speaker_ids = DEFAULT_SPEAKERS[form.review_type].map(current).filter(Boolean);
+  }
+
+  async function loadTemplates() {
+    try {
+      state.templates = await api.get(`/api/workspaces/${app.workspace.id}/templates`);
+    } catch {
+      state.templates = []; // never stops the project screen
+    }
   }
 
   async function loadTeams() {

@@ -18,6 +18,7 @@ export function conveneForm(ctx) {
     "section",
     { class: "card main-card" },
     h("h1", {}, t("ui.project.headline")),
+    templatesRow(ctx),
     typeChooser(ctx),
     questionField(ctx),
     agendaEditor(ctx),
@@ -111,6 +112,47 @@ function typeChooser({ form, setReviewType }) {
       ),
     ),
     h("p", { id: "review-type-hint", class: "small type-hint" }, t(`review_type_hints.${form.review_type}`)),
+  );
+}
+
+/** Saved questions: start from one, or keep this one for next time. */
+function templatesRow({ state, useTemplate, saveTemplate, removeTemplate }) {
+  // The question is typed without drawing again, so "save" is always offered: with
+  // nothing written, the app says so.
+  const templates = state.templates ?? [];
+  const select = h(
+    "select",
+    {
+      onChange: (event) => {
+        const chosen = templates.find((tpl) => String(tpl.id) === event.target.value);
+        if (chosen) useTemplate(chosen);
+      },
+    },
+    h("option", { value: "" }, t("ui.templates.none_chosen")),
+    templates.map((tpl) => h("option", { value: String(tpl.id) }, tpl.name)),
+  );
+  const note = state.templateNote;
+  return h(
+    "div",
+    { class: "templates-row" },
+    templates.length ? h("label", { class: "field inline" }, h("span", { class: "small" }, t("ui.templates.use")), select) : null,
+    h("button", { type: "button", class: "link small", onClick: saveTemplate }, t("ui.templates.save")),
+    templates.length
+      ? h(
+          "details",
+          { class: "templates-manage" },
+          h("summary", { class: "small muted" }, t("ui.templates.manage")),
+          h(
+            "ul",
+            { class: "plain-list" },
+            templates.map((tpl) =>
+              h("li", {}, tpl.name, " ", h("button", { type: "button", class: "link small", onClick: () => removeTemplate(tpl) }, t("ui.templates.remove"))),
+            ),
+          ),
+        )
+      : null,
+    note?.text ? h("small", { class: "muted", role: "status" }, note.text) : null,
+    note?.error ? errorBox(note.error) : null,
   );
 }
 

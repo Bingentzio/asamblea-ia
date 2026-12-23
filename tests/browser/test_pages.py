@@ -698,3 +698,16 @@ def test_the_chosen_speakers_are_saved_as_a_team_and_convened_with_one_click(app
     team.click()
     expect(app_page.locator(".speakers .people li")).to_have_count(before)
     expect(team).to_have_attribute("aria-pressed", "true")
+
+
+def test_a_question_is_saved_as_a_template_and_used_again(app_page):
+    app_page.once("dialog", lambda d: d.accept("Dependencia nueva"))
+    app_page.get_by_role("button", name="Validar una decisión").click()
+    app_page.locator(".main-card textarea").first.fill("¿Añadimos la librería X?")
+    app_page.get_by_role("button", name="Guardar como plantilla").click()
+    expect(app_page.get_by_text("Plantilla «Dependencia nueva» guardada.")).to_be_visible()
+    app_page.reload()
+    app_page.get_by_label("Partir de una plantilla").select_option(label="Dependencia nueva")
+    expect(app_page.locator(".main-card textarea").first).to_have_value("¿Añadimos la librería X?")
+    validate = app_page.get_by_role("button", name="Validar una decisión")
+    expect(validate).to_have_attribute("aria-pressed", "true")

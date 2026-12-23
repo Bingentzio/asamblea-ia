@@ -941,3 +941,9 @@ table.ballot tbody th { font-weight: 700; }
 .teams-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
 .team-chip { display: inline-flex; align-items: center; gap: 2px; }
 .team-chip .link { padding: 0 4px; color: var(--muted); }
+
+/* --- Saved questions, above the type of review ------------------------------------------- */
+.templates-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: -4px 0 12px; }
+.templates-row .field.inline select { max-width: 280px; }
+.templates-manage summary { cursor: pointer; }
+.templates-manage .plain-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }

@@ -19,6 +19,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - una pregunta y un orden del día de uno a tres puntos;
   - de 2 a 8 ponentes, elegidos del catálogo o con un clic en un **equipo** guardado (por ejemplo, «Revisión técnica»). Un equipo guarda solo quién va; si cambias una ficha de serie, el equipo convoca tu copia;
   - los documentos de las bibliotecas del proyecto, que se pueden desmarcar;
+  - si quieres, una **plantilla**: el tipo, la pregunta y el orden del día guardados de otra vez. Solo guarda las palabras, no los ponentes ni los ficheros;
   - los ficheros que se van a enviar, en un árbol de carpetas con búsqueda, «Todo» y «Nada». Si las carpetas no caben enteras, se empieza sin nada marcado para que elijas.
 - **Antes de lanzar:**
   - aviso de quórum si falta un punto de vista importante;
@@ -216,7 +217,7 @@ Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de
 - **Conexiones por API** con Claude y OpenAI, con tope en dinero, y varios espacios (por ejemplo, Personal y Trabajo).
 - **Asistentes:** muchos perfiles que escuchan y votan sin debatir, sin disparar el gasto.
 - **Más formas de participar:** preguntas previas, ruegos y preguntas a un participante, a todos o a la secretaria, y continuar una asamblea.
-- **Listas y plantillas.**
+- **Listas** de comprobaciones que se asignan a fichas.
 - **Más gráficos:** vista por argumento, evolución de posturas, matriz de riesgos y respaldo de las conclusiones.
 
 ## Conectar la IA
