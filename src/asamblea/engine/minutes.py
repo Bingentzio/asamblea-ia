@@ -58,6 +58,7 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
                 "what_would_change_minds": secretary.what_would_change_minds if secretary else [],
                 "fails_if_unchanged": secretary.fails_if_unchanged if secretary and validating else [],
                 "speaker_votes": moderator.tally(state, item.id, "speaker"),
+                "not_voted": _not_voted(state, item.id),
                 "votes": [
                     {**v.model_dump(), "preferred": _preferred_alternatives(state, item.id, v.voter_id)}
                     for v in state.votes
@@ -97,6 +98,8 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
         "uncited_files": moderator.uncited_files(state),
         "speakers": {p.id: p.label for p in state.speakers},
         "files_sent": len(state.files),
+        # Ticked by the person and not sent because they did not fit: nobody read them.
+        "files_left_out": list(state.context_left_out),
         "files_on_request": len(state.files_on_request),
         "code_commits": state.code_commits,
     }
@@ -305,6 +308,15 @@ def _heading(state: ReviewState, payload: dict, decision: str, number: int | Non
     return out
 
 
+def _not_voted(state: ReviewState, agenda_item_id: int) -> list[str]:
+    """Speakers who gave no vote on an item, once the assembly voted at all."""
+    votes = [v for v in state.votes if v.voter_kind == "speaker"]
+    if not votes:
+        return []
+    voted = {v.voter_id for v in votes if v.agenda_item_id == agenda_item_id}
+    return [p.id for p in state.speakers if p.id not in voted]
+
+
 def outcome_label(item: dict) -> str:
     """An agreement on an amended text says so: it is not an agreement on the first one."""
     if item["outcome"] == "agreement" and item.get("incorporated"):
@@ -419,34 +431,58 @@ def overlap_line(overlap: dict, names: dict[str, str]) -> str:
     })
 
 
-def attention_lines(payload: dict) -> list[str]:
+def attention_items(payload: dict) -> list[dict]:
     """Only what the person should look at themselves: what the app found that does not
-    add up. Nothing is listed when everything does. The screens say the same sentences."""
-    lines = []
+    add up. Nothing is listed when everything does. Each item has its kind, the figure
+    that sums it up and the sentence; the screens draw the figure and the Markdown says
+    the sentence."""
+    items = []
+
+    def add(kind: str, figure: str, sentence: str, count: int = 2) -> None:
+        # ``count`` only tells the screens whether the label is singular.
+        items.append({"kind": kind, "figure": figure, "count": count, "text": sentence})
+
     work = payload.get("effort") or {}
     if work.get("over_by"):
-        lines.append(text(
+        add("hours", f"+{_hours(work['over_by'])} h", text(
             "minutes.effort_over", available=_hours(work["available"]), over=_hours(work["over_by"])
         ))
     findings = payload.get("findings") or []
     missing = [f["number"] for f in findings if (f.get("citations") or {}).get("not_found")]
     if missing:
-        lines.append(text("minutes.attention_citations", numbers=_numbers(missing)))
+        said = text("minutes.attention_citations", numbers=_numbers(missing))
+        add("citations", str(len(missing)), said, len(missing))
     if not payload.get("read_only"):
         alone = [f["number"] for f in findings if f["seen_by_one"] and not f["rebutted_by"]]
         if alone:
-            lines.append(text("minutes.attention_unchecked", numbers=_numbers(alone)))
+            said = text("minutes.attention_unchecked", numbers=_numbers(alone))
+            add("unchecked", str(len(alone)), said, len(alone))
     brought = payload.get("speakers_contribution") or {}
     names = payload.get("speakers") or {}
     idle = [names.get(e["profile_id"], e["profile_id"]) for e in brought.get("speakers", [])
             if e["nothing_own"]] if brought.get("spoke") else []
     if idle:
-        lines.append(text("minutes.attention_nothing_own", names=", ".join(idle)))
-    lines += [overlap_line(o, names) for o in brought.get("overlaps", [])]
+        said = text("minutes.attention_nothing_own", names=", ".join(idle))
+        add("nothing_own", str(len(idle)), said, len(idle))
+    silent = sorted({p for item in payload.get("items", []) for p in item.get("not_voted", [])})
+    if silent:
+        said = text("minutes.attention_not_voted", names=", ".join(names.get(p, p) for p in silent))
+        add("not_voted", str(len(silent)), said, len(silent))
+    for overlap in brought.get("overlaps", []):
+        add("overlap", f"{overlap['percent']} %", overlap_line(overlap, names))
+    left_out = payload.get("files_left_out") or []
+    if left_out:
+        said = text("minutes.attention_left_out", count=len(left_out))
+        add("left_out", str(len(left_out)), said, len(left_out))
     uncited = payload.get("uncited_files") or []
     if uncited:
-        lines.append(text("minutes.attention_uncited", count=len(uncited)))
-    return lines
+        add("uncited", str(len(uncited)), text("minutes.attention_uncited", count=len(uncited)),
+            len(uncited))
+    return items
+
+
+def attention_lines(payload: dict) -> list[str]:
+    return [item["text"] for item in attention_items(payload)]
 
 
 def _attention(payload: dict) -> list[str]:
@@ -585,6 +621,10 @@ def _ballot(state: ReviewState, payload: dict) -> list[str]:
             out.append("- " + text(
                 "minutes.speaker_votes",
                 for_=counts["for"], against=counts["against"], abstain=counts["abstain"],
+            ))
+        if item.get("not_voted"):
+            out.append("- " + text(
+                "minutes.not_voted", names=", ".join(names.get(p, p) for p in item["not_voted"])
             ))
         for vote in item["votes"]:
             line = (
@@ -736,6 +776,9 @@ def _context(state: ReviewState, payload: dict) -> list[str]:
     out.append(f"- {text('minutes.review_type', review_type=text('review_types.' + state.review_type))}")
     out.append(f"- {text('minutes.speakers', names=', '.join(payload['speakers'].values()))}")
     out.append(f"- {files_line(payload)}")
+    left_out = payload.get("files_left_out") or []
+    if left_out:
+        out.append(f"- {text('minutes.files_left_out', count=len(left_out), files=', '.join(left_out))}")
     for commit in payload["code_commits"].values():
         out.append(f"- {text('minutes.commit', commit=commit[:12])}")
     out.append(f"- {spending_line(Spending(**payload['spending']))}")
@@ -851,8 +894,15 @@ def approve(conn: sqlite3.Connection, review_id: int) -> None:
         number = conn.execute(
             "SELECT last_minutes_number FROM project WHERE id = ?", (state.project_id,)
         ).fetchone()[0]
-        markdown = row["markdown"]
-        if not row["is_edited"]:
+        if row["is_edited"]:
+            # The person's own text is kept as they left it, under a heading written now:
+            # whatever it still says of "draft" or "pending", the minutes say what is true.
+            reason = f" {row['decision_reason']}" if row["decision_reason"] else ""
+            markdown = "> " + text(
+                "minutes.edited_heading", number=number, date=date.today().isoformat(),
+                decision=text(f"decisions.{row['decision']}"),
+            ) + reason + "\n\n" + row["markdown"]
+        else:
             # Render once more so the text says "approved" and carries the number.
             markdown = render_markdown(
                 state, json.loads(row["payload"]), row["decision"], row["decision_reason"], number=number
@@ -873,7 +923,7 @@ def get_minutes(conn: sqlite3.Connection, review_id: int) -> dict:
         "status": row["status"],
         "markdown": row["markdown"],
         "payload": (payload := json.loads(row["payload"])),
-        "attention": attention_lines(payload),
+        "attention": attention_items(payload),
         "decision": row["decision"],
         "decision_reason": row["decision_reason"],
         "is_edited": bool(row["is_edited"]),

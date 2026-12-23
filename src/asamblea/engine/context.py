@@ -14,6 +14,7 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import os
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -179,22 +180,39 @@ def fit_to_budget(
     return ContextSelection(included, left_out, on_request)
 
 
+_COMMIT_ID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+_REF_NAME = re.compile(r"refs/[\w./-]+")
+
+
+def _commit_id(text: str) -> str | None:
+    """Only something that looks like a commit is ever returned: never a file's content."""
+    text = text.strip()
+    return text if _COMMIT_ID.fullmatch(text) else None
+
+
 def git_commit(folder: Path | str) -> str | None:
-    """Commit checked out in ``folder``, read from ``.git`` without running git."""
+    """Commit checked out in ``folder``, read from ``.git`` without running git.
+
+    The analysed folder is data: a ``HEAD`` written to point outside ``.git`` is not
+    followed, and nothing but a commit id comes out of here."""
     git_dir = Path(folder) / ".git"
     try:
         head = (git_dir / "HEAD").read_text(encoding="utf-8").strip()
         if not head.startswith("ref: "):
-            return head or None
-        ref = head.removeprefix("ref: ")
+            return _commit_id(head)
+        ref = head.removeprefix("ref: ").strip()
+        if not _REF_NAME.fullmatch(ref) or ".." in ref:
+            return None
         ref_file = git_dir / ref
         if ref_file.is_file():
-            return ref_file.read_text(encoding="utf-8").strip()
+            if not ref_file.resolve().is_relative_to(git_dir.resolve()):
+                return None
+            return _commit_id(ref_file.read_text(encoding="utf-8"))
         packed = git_dir / "packed-refs"
         for line in packed.read_text(encoding="utf-8").splitlines():
             parts = line.split()
             if len(parts) == 2 and parts[1] == ref:
-                return parts[0]
-    except OSError:
+                return _commit_id(parts[0])
+    except (OSError, UnicodeDecodeError):
         return None
     return None

@@ -229,6 +229,7 @@ export function showProject(main, projectId) {
       deep_reading: form.deep_reading,
       files: fitting(state.files, form.selected, form.budget).sent.map(({ path, size }) => ({ path, size })),
       connection_id: form.connection_id,
+      project_id: projectId,
     });
     if (asked === state.previewAsked) state.preview = preview;
   }

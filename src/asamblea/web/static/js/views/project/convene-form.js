@@ -5,7 +5,7 @@
 // change the estimate call `changed`, which redraws.
 import { errorBox, linkButton, person } from "../../components.js";
 import { h } from "../../dom.js";
-import { t } from "../../texts.js";
+import { t, tn } from "../../texts.js";
 import { accountName } from "../connections.js";
 import { options } from "./options.js";
 
@@ -54,14 +54,17 @@ export function conveneForm(ctx) {
 
 /** "Unas 17 llamadas y unos 130 mil tokens". */
 function estimate(preview, deepReading) {
+  const size = (tokens) =>
+    tokens === undefined ? "…" : tokens >= 1000 ? t("ui.project.thousands", { count: Math.round(tokens / 1000) }) : tokens;
   // With a deep reading first: one call, and the total only if it goes to the assembly.
-  if (deepReading) return t("ui.project.estimate_reading", { calls: preview?.estimated_calls ?? "…" });
-  if (!preview) return t("ui.project.estimate", { calls: "…", tokens: "…" });
-  const tokens = preview.estimated_tokens;
-  return t("ui.project.estimate", {
-    calls: preview.estimated_calls,
-    tokens: tokens >= 1000 ? t("ui.project.thousands", { count: Math.round(tokens / 1000) }) : tokens,
-  });
+  const text = deepReading
+    ? t("ui.project.estimate_reading", {
+        calls: preview?.estimated_calls ?? "…", reading: size(preview?.reading_tokens), tokens: size(preview?.estimated_tokens),
+      })
+    : t("ui.project.estimate", { calls: preview?.estimated_calls ?? "…", tokens: size(preview?.estimated_tokens) });
+  // Said only when the figure comes from this project's own real assemblies.
+  const past = preview?.estimate_from_reviews;
+  return past ? `${text} · ${tn("ui.project.estimate_from_reviews", past, { n: past })}` : text;
 }
 
 function connectionPicker({ state, form, setConnection }) {
@@ -295,6 +298,7 @@ function readingNotices({ state }) {
   const preview = state.preview;
   if (!preview) return null;
   const names = preview.searching_web ?? [];
+  const both = preview.reading_and_searching ?? [];
   const idle = preview.nothing_to_read ?? [];
   return [
     preview.nobody_reads_deep ? h("div", { class: "notice warning" }, t("ui.project.nobody_reads_deep")) : null,
@@ -303,6 +307,7 @@ function readingNotices({ state }) {
       : null,
     idle.length ? h("p", { class: "small notice" }, t("ui.project.nothing_to_read", { names: idle.join(", ") })) : null,
     names.length ? h("p", { class: "small notice" }, t("ui.project.searching_web", { names: names.join(", ") })) : null,
+    both.length ? h("div", { class: "notice warning" }, t("ui.project.reading_and_searching", { names: both.join(", ") })) : null,
   ];
 }
 

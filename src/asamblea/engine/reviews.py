@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from functools import cache
 from importlib import resources
 from pathlib import Path
+from statistics import median
 from typing import Literal, get_args
 
 import yaml
@@ -174,8 +175,12 @@ def estimate_tokens(
     connection_kind: str = "demo",
     read_chars: list[int] | None = None,
     searchers: int = 0,
+    deep_reading: bool = False,
 ) -> int:
     """Approximate tokens of a whole review, read and written.
+
+    With a deep reading first there are no reports: the reading reads everything once
+    (``estimate_reading_tokens``) and the rounds and the minutes follow.
 
     ``read_chars`` says how much of the material each speaker reads (by default,
     all of it): it goes whole in their initial report, and each round sends them
@@ -184,14 +189,62 @@ def estimate_tokens(
     """
     reads = read_chars if read_chars is not None else [context_chars] * speakers
     code = [chars // CHARS_PER_TOKEN for chars in reads]
-    total = speakers * _INSTRUCTIONS + sum(code) + searchers * _SEARCH
-    total += _INSTRUCTIONS + speakers * _STATEMENT  # the secretary: findings and proposal
+    per_call = _ANSWER + PROVIDER_OVERHEAD.get(connection_kind, 0)
+    if deep_reading:
+        total = estimate_reading_tokens(context_chars, connection_kind) - per_call
+    else:
+        total = speakers * _INSTRUCTIONS + sum(code) + searchers * _SEARCH
+        total += _INSTRUCTIONS + speakers * _STATEMENT  # the secretary: findings and proposal
     fragments = sum(min(c, _FRAGMENTS) for c in code) / speakers if speakers else 0
     for spoken in range(speakers, speakers * (rounds + 1)):
         total += _INSTRUCTIONS + round(fragments) + spoken * _STATEMENT
     total += _INSTRUCTIONS + speakers * (rounds + 1) * _STATEMENT
+    return total + estimate_calls(speakers, rounds, review_type, deep_reading) * per_call
+
+
+def estimate_reading_tokens(context_chars: int, connection_kind: str = "demo") -> int:
+    """Approximate tokens of the deep reading alone: everything sent, once, and its answer."""
     per_call = _ANSWER + PROVIDER_OVERHEAD.get(connection_kind, 0)
-    return total + estimate_calls(speakers, rounds, review_type) * per_call
+    return _INSTRUCTIONS + context_chars // CHARS_PER_TOKEN + per_call
+
+
+def typical_spending(conn: sqlite3.Connection, project_id: int, connection_id: int) -> dict:
+    """What a call of each task really spent in this project with this connection: the
+    median of tokens read (without the cache) and written, and how many assemblies it
+    comes from. The project's own past says more than any formula: same material, same
+    connection. Demo calls never count."""
+    rows = conn.execute(
+        "SELECT c.task, c.review_id,"
+        " c.input_tokens - c.cache_read_tokens + c.output_tokens AS tokens"
+        " FROM call_log c JOIN review r ON r.id = c.review_id"
+        " WHERE r.project_id = ? AND r.connection_id = ? AND c.is_demo = 0"
+        " AND c.response NOT LIKE '[error]%'",
+        (project_id, connection_id),
+    ).fetchall()
+    by_task: dict[str, list[int]] = {}
+    for row in rows:
+        by_task.setdefault(row["task"], []).append(row["tokens"])
+    return {
+        "per_call": {task: round(median(spent)) for task, spent in by_task.items()},
+        "reviews": len({row["review_id"] for row in rows}),
+    }
+
+
+def estimate_from_history(
+    typical: dict, speakers: int, rounds: int, deep_reading: bool
+) -> tuple[int, int] | None:
+    """(tokens of the reading, tokens of the whole review) from what past calls spent, or
+    None when the project has no real call of some task the review would make."""
+    spent = typical["per_call"]
+    before = ["deep_reading"] if deep_reading else ["initial_report", "proposal"]
+    if any(task not in spent for task in [*before, "statement", "minutes"]):
+        return None
+    if deep_reading:
+        first = spent["deep_reading"]
+    else:
+        first = speakers * spent["initial_report"] + spent["proposal"]
+    total = first + speakers * rounds * spent["statement"] + spent["minutes"]
+    return (first if deep_reading else 0), total
 
 
 def default_call_cap(connection_kind: str, estimated_calls: int) -> int | None:
@@ -469,6 +522,8 @@ def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | 
 
     Only while the review is unfinished, never below one call, and without a cap only
     with the demo: a subscription is not paid per call, so its cap is the only brake.
+    Asked for no cap, a real connection gets instead the calls the review still needs,
+    plus the usual margin: the person can go on from the screen, and the brake stays.
     """
     if max_calls is not None and max_calls < 1:
         raise ConveneError("call_limit", "at least 1 call")
@@ -483,11 +538,27 @@ def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | 
         if row["status"] in ("minutes_draft", "approved"):
             raise ReviewStateError("The review is finished: its call cap no longer changes")
         if max_calls is None and row["kind"] != "demo":
-            raise ConveneError("call_limit_needed", "a cap is needed")
+            max_calls = _cap_to_finish(conn, review_id)
         conn.execute(
             "UPDATE review SET max_calls = ?, updated_at = ? WHERE id = ?",
             (max_calls, utc_now(), review_id),
         )
+
+
+def _cap_to_finish(conn: sqlite3.Connection, review_id: int) -> int:
+    """The calls already made plus those the review can still need, and the margin."""
+    row = conn.execute(
+        "SELECT calls_made, rounds_planned, review_type, deep_reading,"
+        " (SELECT COUNT(*) FROM review_speaker s WHERE s.review_id = review.id) AS speakers"
+        " FROM review WHERE id = ?",
+        (review_id,),
+    ).fetchone()
+    whole = estimate_calls(
+        row["speakers"], row["rounds_planned"], row["review_type"], bool(row["deep_reading"])
+    )
+    # Past the estimate (retries, a closing round): one more round and the minutes.
+    left = max(whole - row["calls_made"], row["speakers"] + 1)
+    return row["calls_made"] + left + CALL_CAP_MARGIN
 
 
 # --- reviews that stopped without saying so ---------------------------------------------

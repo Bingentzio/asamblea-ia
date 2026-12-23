@@ -49,6 +49,8 @@ class PreviewInput(BaseModel):
     # The files that would be sent (ticked and fitting), to estimate tokens and see who reads what.
     files: list[SentFile] = []
     connection_id: int | None = None
+    # With it, the estimate comes from what this project's real assemblies spent.
+    project_id: int | None = None
 
 
 class MissingViewpoint(BaseModel):
@@ -62,11 +64,18 @@ class Preview(BaseModel):
     # The calls made before the person decides whether the assembly meets (0: no reading).
     reading_calls: int = 0
     estimated_tokens: int
+    # Of those, the deep reading alone (0: no reading).
+    reading_tokens: int = 0
+    # How many real assemblies of this project the estimate comes from (0: a formula).
+    estimate_from_reviews: int = 0
     # The cap a review gets if the person sets none (None: no cap, as in the demo).
     default_max_calls: int | None = None
     missing_viewpoints: list[MissingViewpoint]
     # Speakers who search the internet: what they look up goes to a search engine.
     searching_web: list[str] = []
+    # Of those, who also reads material: a file with hidden instructions could try to
+    # make them search for what they read.
+    reading_and_searching: list[str] = []
     # Nobody reads everything, with code or documents ticked.
     nobody_reads_deep: bool = False
     # The only speaker who reads everything, when there is exactly one: what it misses, nobody sees.
@@ -92,24 +101,41 @@ def preview(db: Db, data: PreviewInput) -> Preview:
     sent = data.files
     reading = {p.id: [f for f in sent if reads_file(p.reads, f.path)] for p in found}
     deep = [p.name for p in found if "all" in p.reads]
+    size = sum(f.size for f in sent)
+    tokens = reviews.estimate_tokens(
+        len(found),
+        data.rounds,
+        data.review_type,
+        size,
+        kind,
+        read_chars=[sum(f.size for f in reading[p.id]) for p in found],
+        searchers=0 if data.deep_reading else sum(p.web for p in found),
+        deep_reading=data.deep_reading,
+    )
+    reading_tokens = reviews.estimate_reading_tokens(size, kind) if data.deep_reading else 0
+    from_reviews = 0
+    if data.project_id is not None and data.connection_id is not None and found:
+        # This project's own real assemblies say more than the formula.
+        typical = reviews.typical_spending(db, data.project_id, data.connection_id)
+        past = reviews.estimate_from_history(typical, len(found), data.rounds, data.deep_reading)
+        if past:
+            (reading_tokens, tokens), from_reviews = past, typical["reviews"]
     return Preview(
         estimated_calls=calls,
         reading_calls=reviews.READING_CALLS if data.deep_reading else 0,
-        estimated_tokens=reviews.estimate_tokens(
-            len(found),
-            data.rounds,
-            data.review_type,
-            sum(f.size for f in sent),
-            kind,
-            read_chars=[sum(f.size for f in reading[p.id]) for p in found],
-            searchers=sum(p.web for p in found),
-        ),
+        estimated_tokens=tokens,
+        reading_tokens=reading_tokens,
+        estimate_from_reviews=from_reviews,
         default_max_calls=reviews.default_call_cap(kind, calls),
         missing_viewpoints=[
             MissingViewpoint(slug=s, label=labels.get(s, s))
             for s in reviews.quorum_warnings(data.review_type, found)
         ],
-        searching_web=[p.name for p in found if p.web],
+        # Speakers search only in their initial report: after a deep reading there is none.
+        searching_web=[p.name for p in found if p.web and not data.deep_reading],
+        reading_and_searching=[
+            p.name for p in found if p.web and reading[p.id] and not data.deep_reading
+        ],
         nobody_reads_deep=bool(found and sent) and not deep,
         one_reads_deep=deep[0] if sent and len(deep) == 1 else None,
         nothing_to_read=[

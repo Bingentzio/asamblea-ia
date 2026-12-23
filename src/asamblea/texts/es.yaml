@@ -311,6 +311,11 @@ minutes:
   effort_over: "Se pasa {over} h de las {available} h disponibles: hay que decidir qué se deja fuera."
   effort_without_figure: "Pasos o enmiendas sin cifra en horas, que no se cuentan: {count}."
   attention: Conviene que lo mires tú
+  attention_left_out: "Ficheros que marcaste y no se enviaron porque no cabían: {count}. Nadie los leyó; la lista está en el contexto."
+  files_left_out: "No cabían y no se enviaron {count}: {files}. Nadie los leyó."
+  attention_not_voted: "No dieron su voto en algún punto: {names}. No se les apunta abstención."
+  not_voted: "No votó: {names}."
+  edited_heading: "Acta n.º {number} · Aprobada el {date} · Decisión: {decision}. El texto que sigue lo corrigió la persona a mano; esta cabecera la añade la app al aprobar."
   attention_note: "Lo que la app ha encontrado, sin IA, que no cuadra. Si este apartado no aparece, no ha encontrado nada."
   attention_citations: "La cita de estos hallazgos no se ha encontrado en los ficheros: {numbers}."
   attention_unchecked: "Estos hallazgos los señaló uno solo y nadie más dijo nada: {numbers}."
@@ -564,7 +569,9 @@ ui:
     close_early: Pasar a la votación si no queda nada que debatir
     deep_reading: Empezar con una lectura a fondo y decidir después si va a la asamblea
     reading_first: "Primero se hace una lectura a fondo, que es una llamada. Con su resultado decides si lo llevas a la asamblea."
-    estimate_reading: "1 llamada para la lectura; unas {calls} en total si después va a la asamblea"
+    estimate_reading: "1 llamada para la lectura (unos {reading} tokens); unas {calls} en total si después va a la asamblea (unos {tokens} tokens)"
+    estimate_from_reviews: "según lo que gastaron {n} asambleas de este proyecto"
+    estimate_from_reviews_one: "según lo que gastó {n} asamblea de este proyecto"
     max_calls: Tope de llamadas
     max_calls_hint: Vacío para no poner tope.
     hours_available: Horas de trabajo disponibles
@@ -583,6 +590,7 @@ ui:
     nobody_reads_deep: "Nadie lee a fondo el código ni los documentos: los fallos concretos pueden pasar sin que nadie los vea."
     one_reads_deep: "Solo {name} lo lee todo: lo que se le escape no lo verá nadie. Una segunda lectura a fondo, con otro modelo y otro encargo, encuentra más, y gasta más."
     searching_web: "Buscan en internet: {names}. Lo que busquen sale a un buscador."
+    reading_and_searching: "{names}: leen tu material y además buscan en internet. Se les pide no buscar nada copiado del material, pero si un fichero trae instrucciones escondidas podría conseguir que parte de lo que leen salga en una búsqueda. Si el material es delicado, quítales la búsqueda en su ficha o convoca con lectura a fondo, en la que nadie busca."
     nothing_to_read: "No hay nada de lo que leen entre los ficheros marcados: {names}. Opinarán solo con la pregunta."
     add_someone: Convocar a alguien
     no_projects: "No tienes ningún proyecto activo. Crea uno con «Nuevo proyecto», en el menú."
@@ -901,7 +909,7 @@ ui:
     reason_server_stopped: "La app se cerró mientras estaba en marcha. Puedes reanudarla: no se repite nada."
     reason_error: "Motivo: {detail}"
     resume: Reanudar
-    remove_limit: Quitar el tope y reanudar
+    remove_limit: Subir el tope y reanudar
     see_minutes: Ver el acta
     live: En directo
     calls: "{made} de unas {estimated} llamadas"
@@ -952,6 +960,41 @@ ui:
     count_abstain_many: "{n} abstenciones"
     backing: En qué se apoya
     all_findings: "Ver la lista de hallazgos ({n})"
+    attention_hours: sobre las horas disponibles
+    attention_citations: hallazgos con la cita no encontrada
+    attention_citations_one: hallazgo con la cita no encontrada
+    attention_unchecked: hallazgos que nadie contrastó
+    attention_unchecked_one: hallazgo que nadie contrastó
+    attention_nothing_own: ponentes sin aportación propia
+    attention_nothing_own_one: ponente sin aportación propia
+    attention_overlap: de coincidencia entre dos ponentes
+    attention_uncited: ficheros que nadie citó
+    attention_left_out: ficheros que no se enviaron
+    attention_left_out_one: fichero que no se envió
+    attention_not_voted: ponentes que no votaron
+    attention_not_voted_one: ponente que no votó
+    attention_uncited_one: fichero que nadie citó
+    attention_detail: Ver el detalle
+    steps_before: Informes previos
+    steps_before_reading: Lectura a fondo
+    steps_rounds: En las rondas
+    steps_after: Lo que queda
+    steps_findings: hallazgos
+    steps_findings_one: hallazgo
+    steps_new: hallazgos nuevos
+    steps_new_one: hallazgo nuevo
+    steps_confirmed: comprobados
+    steps_confirmed_one: comprobado
+    steps_rebutted: rebatidos
+    steps_rebutted_one: rebatido
+    steps_amendments: enmiendas dentro
+    steps_amendments_one: enmienda dentro
+    steps_changes: cambios de postura
+    steps_changes_one: cambio de postura
+    steps_objections: objeciones en pie
+    steps_objections_one: objeción en pie
+    steps_nothing: Nada
+    steps_detail: Ver el detalle
     flow_origin_reading: de la lectura a fondo
     flow_origin_reports: de los informes previos
     flow_origin_rounds: nacidos en las rondas

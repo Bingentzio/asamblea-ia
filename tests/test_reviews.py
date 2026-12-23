@@ -82,3 +82,30 @@ def test_only_what_fits_is_sent_and_stored(db, convene, project_folder, monkeypa
     assert list(state.files) == ["DECISIONS.md", "app.py"]
     assert state.context_left_out == ["big.py"]
     assert context.MAX_CONTEXT_CHARS == 120_000
+
+
+def test_a_deep_reading_is_estimated_apart_and_costs_less_than_the_reports():
+    reading = reviews.estimate_reading_tokens(40_000, "claude_code")
+    with_reading = reviews.estimate_tokens(5, 2, "code_review", 40_000, "claude_code", deep_reading=True)
+    with_reports = reviews.estimate_tokens(5, 2, "code_review", 40_000, "claude_code")
+    assert 0 < reading < with_reading < with_reports
+
+
+def test_the_estimate_comes_from_what_the_project_really_spent(db, project, convene, scripted):
+    from asamblea.engine.runner import ReviewRunner
+
+    connection = project.default_connection_id
+    # No real call yet: nothing to go by.
+    empty = reviews.typical_spending(db, project.id, connection)
+    assert reviews.estimate_from_history(empty, 3, 2, deep_reading=False) is None
+    review_id = convene()
+    ReviewRunner(db, scripted({})).run(review_id)
+    for task, tokens in (("initial_report", 1000), ("proposal", 500), ("statement", 2000), ("minutes", 3000)):
+        db.execute("UPDATE call_log SET input_tokens = ?, cache_read_tokens = 100, output_tokens = 100"
+                   " WHERE task = ?", (tokens, task))
+    typical = reviews.typical_spending(db, project.id, connection)
+    assert typical["reviews"] == 1 and typical["per_call"]["statement"] == 2000
+    # 3 reports + the secretary + 3 speakers x 2 rounds + the minutes; the cache is not counted.
+    assert reviews.estimate_from_history(typical, 3, 2, deep_reading=False) == (0, 3000 + 500 + 12000 + 3000)
+    # This project never had a deep reading: the formula stays.
+    assert reviews.estimate_from_history(typical, 3, 2, deep_reading=True) is None

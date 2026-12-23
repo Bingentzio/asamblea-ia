@@ -56,7 +56,12 @@ def test_hand_edits_are_kept(db, finished):
     minutes.edit_draft(db, finished, "# Mi acta")
     minutes.decide(db, finished, "rejected", "No")
     minutes.approve(db, finished)
-    assert minutes.get_minutes(db, finished)["markdown"] == "# Mi acta"
+    markdown = minutes.get_minutes(db, finished)["markdown"]
+    # The person's text is kept whole, under a heading that says what is true now.
+    assert markdown.endswith("\n\n# Mi acta")
+    heading = markdown.splitlines()[0]
+    assert "Acta n.º 1" in heading and "Decisión: Rechazada" in heading and "No" in heading
+    assert "Borrador" not in markdown
 
 
 def test_tasks_are_saved(db, finished):

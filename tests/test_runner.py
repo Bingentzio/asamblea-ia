@@ -451,6 +451,8 @@ def test_a_rebuttal_that_defends_the_proposal_is_not_an_objection():
     class State:
         statements = [statement("b", 1, None), statement("a", 2, "b")]
         votes = []
+        review_type = "code_review"
+        deep_reading = False
 
     # A answered B's objection; A's own rebuttal was aimed at B, not at the proposal.
     assert moderator.unanswered_objections(State, 1) == []
@@ -475,9 +477,9 @@ def test_the_minutes_say_what_each_speaker_brought(db, convene, scripted):
 
 
 def test_two_speakers_who_look_at_the_same_and_judge_alike_are_pointed_out(db, convene, scripted):
-    quotes = ["MAX_RETRIES = 5", "def send_reminder", "time.sleep", "return False"]
+    quotes = {3: "MAX_RETRIES = 5", 6: "def send(message):", 8: "time.sleep(2 ** attempt)", 9: "return False"}
     same = {"evidence": [{"basis": "code", "path": "app.py", "line": n, "quote": q}
-                         for n, q in enumerate(quotes, start=1)]}
+                         for n, q in quotes.items()]}
     provider = scripted({
         ("statement", "qa", 1): same,
         ("statement", "security", 1): same,
@@ -505,3 +507,161 @@ def test_the_minutes_only_point_at_what_does_not_add_up():
     lines = minutes.attention_lines(loud)
     assert len(lines) == 3
     assert "Se pasa 1,5 h de las 15 h" in lines[0] and "3" in lines[1] and "2" in lines[2]
+
+
+def test_an_unreadable_answer_is_asked_for_once_more(db, convene, scripted):
+    class Garbled(scripted):
+        """The first statement of QA comes back cut; the second time it is whole."""
+        garbled = 0
+
+        def complete(self, request):
+            result = super().complete(request)
+            key = (request.task, request.speaker_id, request.round)
+            if key == ("statement", "qa", 1) and not self.garbled:
+                self.garbled += 1
+                return result.model_copy(update={"text": result.text[:20]})
+            return result
+
+    provider = Garbled({})
+    review_id = convene()
+    state = ReviewRunner(db, provider).run(review_id)
+    assert state.status == "minutes_draft" and state.statement_of("qa", 1)
+    asked = [r for r in provider.requests if (r.task, r.speaker_id, r.round) == ("statement", "qa", 1)]
+    assert len(asked) == 2 and "could not be read" in asked[1].prompt
+    # The second call was made and counts.
+    calls = db.execute("SELECT calls_made FROM review WHERE id = ?", (review_id,)).fetchone()[0]
+    assert calls == len(provider.requests)
+
+
+def test_an_answer_unreadable_twice_stops_the_assembly(db, convene, scripted):
+    class Broken(scripted):
+        def complete(self, request):
+            result = super().complete(request)
+            if (request.task, request.speaker_id) == ("statement", "qa"):
+                return result.model_copy(update={"text": "no json here"})
+            return result
+
+    provider = Broken({})
+    state = ReviewRunner(db, provider).run(convene())
+    assert state.status == "interrupted" and "ModelOutputError" in state.stop_reason
+    assert len([r for r in provider.requests if r.speaker_id == "qa" and r.task == "statement"]) == 2
+
+
+def test_a_speaker_who_gives_no_vote_is_asked_again_and_never_counted_as_abstaining(
+    db, convene, scripted
+):
+    class NoVote(scripted):
+        """QA never votes; security forgets the first time."""
+        forgot = 0
+
+        def complete(self, request):
+            result = super().complete(request)
+            if request.task != "statement" or request.round != request.review.final_round:
+                return result
+            forgets = request.speaker_id == "security" and not self.forgot
+            if request.speaker_id == "qa" or forgets:
+                self.forgot += request.speaker_id == "security"
+                body = json.loads(result.text)
+                for item in body["items"]:
+                    item.pop("vote", None)
+                return result.model_copy(update={"text": json.dumps(body)})
+            return result
+
+    provider = NoVote({})
+    review_id = convene()
+    state = ReviewRunner(db, provider).run(review_id)
+    assert state.status == "minutes_draft"
+    votes = {v.voter_id: v.vote for v in state.votes if v.voter_kind == "speaker"}
+    # Security voted the second time it was asked; QA was asked twice and has no vote.
+    assert votes == {"senior-developer": "for", "security": "for"}
+    final = [r.speaker_id for r in provider.requests if r.task == "statement" and r.round == 2]
+    assert final.count("qa") == 2 and final.count("security") == 2
+    markdown = db.execute("SELECT markdown FROM minutes").fetchone()[0]
+    assert "No votó: Amaia (Ingeniera de QA)." in markdown
+    assert "Abstención" not in markdown.split("## Votación")[1].split("##")[0]
+
+
+def test_a_finding_is_checked_only_by_a_citation_that_exists(db, convene, scripted):
+    raised = {"new_findings": [{"item": 1, "text": "No hay espera", "evidence": VERIFIED}]}
+    def confirm(evidence):
+        return {"findings": [{"number": 1, "stance": "support", "reason": "", "evidence": evidence}]}
+    provider = scripted({
+        ("statement", "senior-developer", 1): {"_top": raised},
+        ("statement", "security", 2): {"_top": confirm(INVENTED)},
+        ("statement", "qa", 2): {"_top": confirm([{"basis": "general_knowledge"}])},
+    })
+    state = ReviewRunner(db, provider).run(convene(rounds=3))
+    [finding] = [f for f in moderator.findings_summary(state) if f["text"] == "No hay espera"]
+    # An invented quote and "general knowledge" confirm nothing: one speaker saw it.
+    assert finding["confirmed_by"] == [] and finding["seen_by_one"]
+
+
+def test_a_real_connection_gets_the_calls_it_still_needs_not_an_open_cap(db, project, convene, scripted):
+    from asamblea.engine.connections import create_claude_code_connection
+
+    real = create_claude_code_connection(db, project.workspace_id, "Claude")
+    review_id = convene(connection_id=real.id, max_calls=4)
+    state = ReviewRunner(db, scripted({})).run(review_id)
+    assert (state.stop_reason, state.calls_made) == ("call_limit", 4)
+    # What the screen sends to go on: no figure. The cap rises to what is left, plus the margin.
+    reviews.raise_call_limit(db, review_id, None)
+    cap = db.execute("SELECT max_calls FROM review WHERE id = ?", (review_id,)).fetchone()[0]
+    assert cap == estimate_calls(3, 2) + reviews.CALL_CAP_MARGIN
+    assert ReviewRunner(db, scripted({})).run(review_id).status == "minutes_draft"
+
+
+def test_a_rebuttal_in_a_report_is_not_an_objection_to_a_proposal_that_did_not_exist(
+    db, convene, scripted
+):
+    report = {"stance": "rebut", "reason": "El código falla", "evidence": VERIFIED}
+    provider = scripted({("initial_report", "qa", 0): report})
+    state = ReviewRunner(db, provider).run(convene())
+    # QA rebutted the code in her report and then said nothing against the proposal.
+    assert moderator.unanswered_objections(state, state.items[0].id) == []
+    # Validating without a reading, the report is about the decision itself: it counts.
+    review_id = convene(review_type="validate_decision",
+                        agenda=[AgendaItemInput(title="Reintentos", description="Reintentar cinco veces")])
+    silent = {"stance": "rebut", "reason": "Sigue fallando", "evidence": VERIFIED,
+              "vote": {"vote": "against", "reason": "no"}}
+    provider = scripted({("initial_report", "qa", 0): report, ("statement", "qa", 1): silent,
+                         ("statement", "qa", 2): silent})
+    state = ReviewRunner(db, provider).run(review_id)
+    assert [o.profile_id for o in moderator.unanswered_objections(state, state.items[0].id)] == ["qa"]
+
+
+def test_the_secretary_gets_no_files_and_voters_are_told_the_real_amendment_rule(db, convene, scripted):
+    provider = scripted({})
+    ReviewRunner(db, provider).run(convene())
+    by_task = {r.task: r for r in provider.requests}
+    assert not by_task["proposal"].read_files and not by_task["minutes"].read_files
+    last = [r for r in provider.requests if r.task == "statement" and r.round == 2][0]
+    assert "more support than objection" in last.prompt
+    assert "nobody objects to" not in last.prompt
+
+
+def test_a_null_in_a_secondary_field_does_not_spoil_the_answer():
+    from asamblea.engine.schemas import MinutesDraft, ModelOutputError, StatementAnswer, parse_answer
+
+    said = parse_answer(
+        '{"items": [{"item": 1, "stance": "support", "reason": "ok", "evidence": null, '
+        '"amendment": null, "target": null}], "findings": null}', StatementAnswer,
+    )
+    assert said.items[0].evidence == [] and said.findings == []
+    draft = parse_answer('{"summary": "Resumen", "items": [], "tasks": null}', MinutesDraft)
+    assert draft.summary == "Resumen"
+    # A required field that is null is still missing.
+    with pytest.raises(ModelOutputError):
+        parse_answer('{"items": [{"item": 1, "stance": null, "reason": "ok"}]}', StatementAnswer)
+
+
+def test_the_time_of_the_first_call_counts(db, convene, scripted):
+    from asamblea.engine.spending import review_spending
+
+    review_id = convene(deep_reading=True)
+    ReviewRunner(db, scripted()).run(review_id)
+    row = db.execute("SELECT started_at, created_at FROM call_log").fetchone()
+    assert row["started_at"] and row["started_at"] <= row["created_at"]
+    # The only call took three minutes: the minutes of the review are not zero.
+    db.execute("UPDATE call_log SET started_at = '2026-12-23T10:00:00+00:00',"
+               " created_at = '2026-12-23T10:03:00+00:00'")
+    assert review_spending(db, review_id).minutes == 3

@@ -147,9 +147,12 @@ def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objec
     answered in round 1 and simply repeated in the last round was answered. A rebuttal
     aimed at another speaker is not an objection to the proposal: it is often its defence.
     Whoever ends up voting for the text has no objection to it left: they were rebutting
-    how it was before the amendments.
+    how it was before the amendments. An initial report is not about the proposal, which
+    did not exist yet: its "rebut" says the code or the idea must change. Only when a
+    decision is validated without a deep reading is the report about the text itself.
     """
     timeline = _timeline(state, agenda_item_id)
+    reports_count = state.review_type == "validate_decision" and not state.deep_reading
     voted_for = {
         v.voter_id for v in state.votes
         if v.voter_kind == "speaker" and v.agenda_item_id == agenda_item_id and v.vote == "for"
@@ -161,8 +164,10 @@ def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objec
     for profile_id, indexes in by_speaker.items():
         kept: list[int] = []  # their last statements in a row that rebut the proposal
         for index in reversed(indexes):
-            stance = timeline[index][3]
+            round_number, _, _, stance = timeline[index]
             if stance.stance != "rebut" or stance.target is not None:
+                break
+            if round_number == 0 and not reports_count:
                 break
             kept.append(index)
         if not kept or profile_id in voted_for:
@@ -193,7 +198,16 @@ def decision_verdict(state: ReviewState, agenda_item_id: int, outcome: str) -> V
     if outcome != "agreement":
         return "undecided"
     original = state.original_proposals.get(agenda_item_id, "")
-    return "holds" if state.proposals.get(agenda_item_id, "") == original else "holds_amended"
+    final = state.proposals.get(agenda_item_id, "")
+    return "holds" if same_text(final, original) else "holds_amended"
+
+
+def same_text(first: str, second: str) -> bool:
+    """Whether two proposals say the same words: capitals, spaces and the punctuation
+    around them are not a change to a decision."""
+    def plain(value: str) -> str:
+        return " ".join(value.casefold().split()).strip(" .;:,«»\"'")
+    return plain(first) == plain(second)
 
 
 def item_outcome(state: ReviewState, agenda_item_id: int) -> Outcome:
@@ -212,6 +226,9 @@ def item_outcome(state: ReviewState, agenda_item_id: int) -> Outcome:
 # --- findings --------------------------------------------------------------------------------
 
 
+FOUND = ("verified", "found_elsewhere")
+
+
 def finding_status(state: ReviewState, finding: FindingRecord) -> dict:
     """Who confirmed, qualified and rebutted a finding, by the last thing each one said.
 
@@ -228,9 +245,17 @@ def finding_status(state: ReviewState, finding: FindingRecord) -> dict:
         kind: [p for p, s in last.items() if s.stance == kind]
         for kind in ("support", "qualify", "rebut")
     }
-    confirmed = [p for p in by["support"] if p not in finding.raised_by]
+    # Checked means seen: a confirmation counts only if one of its citations was found
+    # in the material. An invented quote or "general knowledge" confirms nothing.
+    confirmed = [
+        p for p in by["support"]
+        if p not in finding.raised_by
+        and any(e.check_status in FOUND for e in last[p].evidence)
+    ]
     qualified = [p for p in by["qualify"] if p not in finding.raised_by]
-    answered = any(p not in finding.raised_by for p in last)
+    answered = any(
+        p not in finding.raised_by for p in [*confirmed, *by["qualify"], *by["rebut"]]
+    )
     return {
         "confirmed_by": confirmed,
         "qualified_by": qualified,

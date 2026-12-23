@@ -24,6 +24,9 @@ CheckStatus = Literal["verified", "found_elsewhere", "not_found", "assumption", 
 LINE_TOLERANCE = 2
 # Shorter quotes are found almost anywhere, so they prove nothing.
 MIN_QUOTE_CHARS = 4
+# A quote this short ("self", "return x") is in many places: it counts only where the
+# citation says it is, by line or by section, never for being somewhere in the material.
+SHORT_QUOTE_CHARS = 12
 _SPACES = re.compile(r"\s+")
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
 
@@ -39,13 +42,21 @@ class CheckResult:
     found_line: int | None = None
 
 
+# A quote written in one line may be wrapped over this many more in the file (Markdown).
+MAX_WRAPPED_LINES = 3
+
+
 def _find_line(lines: list[str], quote: str) -> int | None:
-    """1-based line where the quote starts. Quotes may span several lines."""
+    """1-based line where the quote starts. Quotes may span several lines, and a quote
+    given in one line may be cut over a few in the file: the narrowest window is tried
+    first, so the line found is where the quote begins."""
     target = normalise(quote)
-    for index in range(len(lines)):
-        window = normalise(" ".join(lines[index : index + 1 + quote.count("\n")]))
-        if target in window:
-            return index + 1
+    span = 1 + quote.count("\n")
+    for extra in range(MAX_WRAPPED_LINES + 1):
+        for index in range(len(lines)):
+            window = normalise(" ".join(lines[index : index + span + extra]))
+            if target in window:
+                return index + 1
     return None
 
 
@@ -89,12 +100,17 @@ def check_evidence(evidence: Evidence, files: dict[str, str], person_text: str =
 
     path = (evidence.path or "").strip().removeprefix("./")
     cited = files.get(path)
+    short = len(normalise(evidence.quote)) < SHORT_QUOTE_CHARS
     if cited is not None:
         lines = cited.splitlines()
         start, end = _cited_place(evidence, lines)
+        placed = (start, end) != (0, len(lines))
         line = _find_line(lines[start:end], evidence.quote)
-        if line is not None:
+        if line is not None and (placed or not short):
             return CheckResult("verified", path, start + line)
+    if short:
+        return CheckResult("not_found")
+    if cited is not None:
         line = _find_line(lines, evidence.quote)
         if line is not None:
             return CheckResult("found_elsewhere", path, line)

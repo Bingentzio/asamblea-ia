@@ -214,3 +214,48 @@ def test_without_any_citation_no_file_is_listed_as_uncited(db, convene, scripted
     result = minutes.get_minutes(db, review_id)
     assert result["payload"]["uncited_files"] == []
     assert "Ficheros que nadie citó" not in result["markdown"]
+
+
+def test_a_reading_that_only_rewords_the_decision_does_not_amend_it(db, convene, scripted):
+    decision = "Usamos SQLite y no PostgreSQL"
+    provider = scripted({("deep_reading", None, None): {"proposal": "usamos SQLite  y no PostgreSQL."}})
+    review_id = convene(
+        deep_reading=True, assembly_after_reading=True, review_type="validate_decision",
+        agenda=[AgendaItemInput(title="Base de datos", description=decision)],
+    )
+    state = ReviewRunner(db, provider).run(review_id)
+    item_id = state.items[0].id
+    # The decision stays the text on the table, and voted as it is it holds as taken.
+    assert state.proposals[item_id] == decision
+    assert moderator.decision_verdict(state, item_id, "agreement") == "holds"
+    assert "word for word" in provider.requests[0].prompt
+
+
+def test_a_reading_short_of_an_item_is_asked_for_again_not_thrown_away(db, convene, scripted):
+    class Short(scripted):
+        def complete(self, request):
+            result = super().complete(request)
+            first = len([r for r in self.requests if r.task == "deep_reading"]) == 1
+            if request.task == "deep_reading" and first:
+                import json
+                body = json.loads(result.text)
+                body["items"] = body["items"][:1]
+                return result.model_copy(update={"text": json.dumps(body)})
+            return result
+
+    provider = Short()
+    agenda = [AgendaItemInput(title="Reintentos"), AgendaItemInput(title="Avisos")]
+    state = ReviewRunner(db, provider).run(convene(deep_reading=True, agenda=agenda))
+    assert state.status == "awaiting_person" and len(state.proposals) == 2
+    assert [r.task for r in provider.requests] == ["deep_reading", "deep_reading"]
+    assert "No proposal for agenda items [2]" in provider.requests[1].prompt
+
+
+def test_the_minutes_say_which_ticked_files_did_not_fit(db, convene, scripted):
+    review_id = convene(deep_reading=True)
+    ReviewRunner(db, scripted()).run(review_id)
+    db.execute("UPDATE review SET context_left_out = ? WHERE id = ?", ('["big.sql"]', review_id))
+    minutes.keep_reading(db, review_id)
+    result = minutes.get_minutes(db, review_id)
+    assert "No cabían y no se enviaron 1: big.sql. Nadie los leyó." in result["markdown"]
+    assert "left_out" in [item["kind"] for item in result["attention"]]

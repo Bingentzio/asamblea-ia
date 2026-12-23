@@ -32,7 +32,7 @@ export function minutesSummary(view, minutes) {
     findings(view, minutes.payload.findings, readOnly),
     assumptions(secretary.assumptions_to_check),
     alternatives(view, items),
-    readOnly ? null : contribution(view, minutes.payload.contribution, Boolean(reading)),
+    readOnly ? null : contribution(view, minutes.payload.contribution, Boolean(reading), minutes.payload.findings),
     speakersBlock(view, minutes.payload.speakers_contribution),
     backing(minutes.payload.evidence_basis),
     uncited(minutes.payload.uncited_files),
@@ -279,7 +279,7 @@ function hoursBar(work) {
   );
 }
 
-function contribution(view, added, afterReading) {
+function contribution(view, added, afterReading, all) {
   if (!added) return null;
   // After a deep reading there are no reports: the rounds are compared with the reading.
   const after = afterReading ? "_reading" : "";
@@ -307,8 +307,8 @@ function contribution(view, added, afterReading) {
   return section(
     "contribution",
     t("minutes.contribution"),
-    h("p", { class: "small muted" }, t(`minutes.contribution_note${after}`)),
-    list(lines),
+    debateSteps(added, all, afterReading),
+    h("details", {}, h("summary", {}, t("ui.minutes.steps_detail")), h("p", { class: "small muted" }, t(`minutes.contribution_note${after}`)), list(lines)),
   );
 }
 
@@ -539,13 +539,56 @@ function speakerLine(entry) {
 
 /** What each speaker brought, and who looked at the same things. Counted without AI. */
 /** Only what the person should look at; the engine writes the sentences, as in the Markdown. */
-function attentionBlock(lines) {
-  if (!lines?.length) return null;
+function attentionBlock(items) {
+  if (!items?.length) return null;
   return section(
     "attention",
     t("minutes.attention"),
-    h("p", { class: "small muted" }, t("minutes.attention_note")),
-    h("div", { class: "notice warning" }, list(lines)),
+    h(
+      "ul",
+      { class: "tiles" },
+      items.map((item) =>
+        h("li", { class: `tile tile-${item.kind}`, title: item.text }, h("strong", {}, item.figure), h("span", {}, tn(`ui.minutes.attention_${item.kind}`, item.count ?? 2))),
+      ),
+    ),
+    h("details", {}, h("summary", {}, t("ui.minutes.attention_detail")), h("p", { class: "small muted" }, t("minutes.attention_note")), list(items.map((item) => item.text))),
+  );
+}
+
+/** One step of the debate, as figures: the big number first, what it counts after. */
+function step(title, figures) {
+  const shown = figures.filter(([count]) => count);
+  return h(
+    "div",
+    { class: "step" },
+    h("span", { class: "step-title" }, title),
+    shown.length
+      ? shown.map(([count, key, tone]) => h("span", { class: tone ? `figure figure-${tone}` : "figure" }, h("strong", {}, String(count)), " ", tn(`ui.minutes.steps_${key}`, count)))
+      : h("span", { class: "figure muted" }, t("ui.minutes.steps_nothing")),
+  );
+}
+
+/** What the debate added, as three steps joined by arrows: before it, in the rounds, and what is left. */
+function debateSteps(added, all, afterReading) {
+  const before = (all ?? []).filter((f) => f.round === 0).length;
+  const count = (kind) => added[`${kind}_numbers`]?.length ?? added[`findings_${kind}`] ?? 0;
+  const arrow = () => h("span", { class: "step-arrow", "aria-hidden": "true" }, "→");
+  return h(
+    "div",
+    { class: "steps" },
+    step(t(`ui.minutes.steps_before${afterReading ? "_reading" : ""}`), [[before, "findings"]]),
+    arrow(),
+    step(t("ui.minutes.steps_rounds"), [
+      [added.findings_in_rounds?.length ?? 0, "new", "new"],
+      [count("confirmed"), "confirmed", "support"],
+      [count("rebutted"), "rebutted", "rebut"],
+    ]),
+    arrow(),
+    step(t("ui.minutes.steps_after"), [
+      [added.amendments_incorporated.length, "amendments", "support"],
+      [added.position_changes.length, "changes"],
+      [added.objections_standing ?? 0, "objections", "rebut"],
+    ]),
   );
 }
 

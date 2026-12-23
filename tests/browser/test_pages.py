@@ -47,7 +47,9 @@ def test_first_screen_is_the_sample_project(app_page):
     expect(app_page.get_by_text("notifications.py", exact=True)).to_be_visible()
     expect(app_page.get_by_text("Solo se leen. Tus ficheros no se tocan.")).to_be_visible()
     # A deep reading comes first: one call, and the rest only if it goes to the assembly.
-    estimate = "1 llamada para la lectura; unas 12 en total si después va a la asamblea"
+    estimate = re.compile(
+        r"1 llamada para la lectura \(unos .+ tokens\); unas 12 en total si después va a la asamblea"
+    )
     expect(app_page.get_by_text(estimate)).to_be_visible()
     expect(app_page.get_by_text("Primero se hace una lectura a fondo, que es una llamada.")).to_be_visible()
 
@@ -790,6 +792,10 @@ def test_the_room_lists_the_findings_and_the_minutes_what_only_one_saw(app_page,
     expect(flow.locator(".flow-origin")).to_contain_text("de los informes previos")
     expect(flow.locator(".flow-part").first).to_have_attribute("title", re.compile(r"hallazgos \d"))
     expect(flow.locator(".flow-legend")).to_contain_text("Comprobados por otro")
+    # What the debate added is three steps joined by arrows, with the sentences folded.
+    steps = app_page.locator(".section-contribution .steps")
+    expect(steps.locator(".step")).to_have_count(3)
+    expect(steps.locator(".step-title").first).to_have_text("Informes previos")
     expect(app_page.get_by_role("heading", name="Qué aportó el debate")).to_be_visible()
 
 
