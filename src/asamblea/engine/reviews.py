@@ -6,6 +6,7 @@ be sent. After that the runner (``runner.py``) takes over.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from collections.abc import Iterable
@@ -17,6 +18,7 @@ from typing import Literal, get_args
 import yaml
 from pydantic import BaseModel, Field
 
+from asamblea.engine import library
 from asamblea.engine.connections import get_connection, reads_files
 from asamblea.engine.context import (
     MAX_CONTEXT_BUDGET,
@@ -84,6 +86,8 @@ class ConveneRequest(BaseModel):
     # Characters sent whole in each initial report (an advanced option).
     context_budget: int = Field(MAX_CONTEXT_CHARS, ge=MIN_CONTEXT_BUDGET, le=MAX_CONTEXT_BUDGET)
     language: str = "es"
+    # Library documents the person unticked before launching.
+    excluded_documents: list[int] = []
 
 
 # --- before convening: what will be sent, how much it costs, who is missing ------
@@ -247,6 +251,7 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
         connection.kind,
         estimate_calls(len(speakers), request.rounds, request.review_type),
     )
+    fragments = _library_fragments(conn, project.id, request, speakers)
     now = utc_now()
     with transaction(conn):
         review_id = conn.execute(
@@ -288,7 +293,44 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
             [(review_id, f.path, f.content, f.sha256, 1) for f in context.included]
             + [(review_id, f.path, f.content, f.sha256, 0) for f in context.on_request],
         )
+        # Library fragments are kept as they were sent: what the document said that day.
+        conn.executemany(
+            "INSERT INTO review_file (review_id, path, content, sha256, sent_whole, fragments)"
+            " VALUES (?, ?, ?, ?, 1, ?)",
+            [
+                (review_id, path, content, hashlib.sha256(content.encode()).hexdigest(), json.dumps(ranges))
+                for path, content, ranges in library.as_review_files(fragments)
+            ],
+        )
     return review_id
+
+
+LIBRARY_FOLDER = "bibliotecas"
+# Characters of library fragments sent to a review, all speakers together.
+LIBRARY_BUDGET = 30_000
+
+
+def _library_fragments(
+    conn: sqlite3.Connection, project_id: int, request: ConveneRequest, speakers: list[Profile]
+) -> list[library.Fragment]:
+    """The library fragments that match what is debated, for those who read documents.
+
+    Folders are checked first, so nothing stale is sent. The search uses the question,
+    the agenda and what the speakers who read documents look for; without AI.
+    """
+    readers = [p for p in speakers if "all" in p.reads or "docs" in p.reads]
+    if not readers or not library.project_libraries(conn, project_id):
+        return []
+    library.sync_project(conn, project_id)
+    looked_for = [request.question]
+    looked_for += [f"{i.title} {i.description}" for i in request.agenda]
+    looked_for += [f"{p.concerns} {' '.join(p.review_focus)}" for p in readers]
+    found = library.search(
+        conn, project_id, "\n".join(looked_for), LIBRARY_BUDGET, excluded=request.excluded_documents
+    )
+    return [
+        library.Fragment(**{**f.__dict__, "path": f"{LIBRARY_FOLDER}/{f.path}"}) for f in found
+    ]
 
 
 # --- what the person does while the review runs --------------------------------------

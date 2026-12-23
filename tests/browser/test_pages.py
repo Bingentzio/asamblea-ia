@@ -655,3 +655,29 @@ def test_the_speaker_picker_is_alphabetical_and_searches_name_and_role(app_page)
     expect(dialog.locator(".catalogue li:visible")).to_contain_text("Iñaki")
     search.fill("nadie se llama así")
     expect(dialog.get_by_text("Nadie con ese nombre o rol.")).to_be_visible()
+
+
+def test_a_library_links_a_folder_and_lists_its_documents(app_page, tmp_path):
+    notes = tmp_path / "notas"
+    (notes / ".obsidian").mkdir(parents=True)
+    (notes / "avisos.md").write_text("# Avisos\n\nNunca enviamos SMS.\n", encoding="utf-8")
+    (notes / ".obsidian" / "ajustes.md").write_text("# Ajustes\n", encoding="utf-8")
+    app_page.get_by_role("link", name="Bibliotecas").click()
+    app_page.get_by_label("Nombre").fill("Normas")
+    app_page.get_by_role("button", name="Crear la biblioteca").click()
+    app_page.get_by_label("Enlazar una carpeta").fill(str(notes))
+    app_page.get_by_role("button", name="Enlazar", exact=True).click()
+    # The tool folder is skipped; the interface says the files are not touched.
+    expect(app_page.locator(".document-table tbody tr")).to_have_count(1)
+    expect(app_page.get_by_text("Avisos", exact=True)).to_be_visible()
+    expect(app_page.get_by_text("Tus ficheros no se tocan", exact=False)).to_be_visible()
+    app_page.get_by_role("checkbox", name="obsoleto").check()
+    expect(app_page.locator(".document-table tr.obsolete")).to_have_count(1)
+
+    # The project uses it, and the document can be unticked when convening.
+    app_page.get_by_role("link", name="Proyecto", exact=True).click()
+    app_page.get_by_role("button", name="Editar proyecto").click()
+    app_page.locator("dialog[open]").get_by_label("Normas").check()
+    app_page.locator("dialog[open]").get_by_role("button", name="Guardar").click()
+    # Obsolete documents are not offered.
+    expect(app_page.locator(".library-docs")).to_have_count(0)

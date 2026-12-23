@@ -119,6 +119,9 @@ class ReviewState(BaseModel):
     # Stored files that did not fit whole in the initial reports: speakers open
     # them with their tools (Claude Code). Empty for connections without tools.
     files_on_request: list[str]
+    # Library documents sent in pieces: path -> line ranges (1-based, inclusive). The
+    # rest of their text is left blank, so line numbers match the document that day.
+    file_fragments: dict[str, list[list[int]]] = {}
     statements: list[StatementRecord]
     proposals: dict[int, str]
     proposal_versions: dict[int, int]
@@ -202,7 +205,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
             (review_id,),
         )
     ]
-    files, files_on_request = _load_files(conn, review_id)
+    files, files_on_request, file_fragments = _load_files(conn, review_id)
     amendments_by_stance = _load_amendments(conn, review_id)
     statements = _load_statements(conn, review_id, amendments_by_stance)
     proposals, versions, originals = _load_proposals(conn, review_id)
@@ -252,6 +255,7 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
         speakers=speakers,
         files=files,
         files_on_request=files_on_request,
+        file_fragments=file_fragments,
         statements=statements,
         proposals=proposals,
         proposal_versions=versions,
@@ -262,18 +266,24 @@ def load_review(conn: sqlite3.Connection, review_id: int) -> ReviewState:
     )
 
 
-def _load_files(conn: sqlite3.Connection, review_id: int) -> tuple[dict[str, str], list[str]]:
-    """The files sent, path -> text, and those sent only on request (not whole)."""
+def _load_files(
+    conn: sqlite3.Connection, review_id: int
+) -> tuple[dict[str, str], list[str], dict[str, list[list[int]]]]:
+    """The files sent, path -> text; those sent only on request (not whole); and the
+    line ranges of library documents sent in pieces."""
     files: dict[str, str] = {}
     files_on_request: list[str] = []
+    fragments: dict[str, list[list[int]]] = {}
     for r in conn.execute(
-        "SELECT path, content, sent_whole FROM review_file WHERE review_id = ? ORDER BY path",
+        "SELECT path, content, sent_whole, fragments FROM review_file WHERE review_id = ? ORDER BY path",
         (review_id,),
     ):
         files[r["path"]] = r["content"]
         if not r["sent_whole"]:
             files_on_request.append(r["path"])
-    return files, files_on_request
+        if r["fragments"]:
+            fragments[r["path"]] = json.loads(r["fragments"])
+    return files, files_on_request, fragments
 
 
 def _load_amendments(conn: sqlite3.Connection, review_id: int) -> dict[int, AmendmentRecord]:

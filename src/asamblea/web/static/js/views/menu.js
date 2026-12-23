@@ -7,7 +7,7 @@ import { openNewProject } from "./project-dialog.js";
 
 const SECTIONS = ["project", "participants", "libraries", "minutes_book", "connections"];
 // Sections that work; the rest arrive in later phases.
-const ADDRESSES = { participants: "#/participantes", connections: "#/conexiones" };
+const ADDRESSES = { participants: "#/participantes", libraries: "#/bibliotecas", connections: "#/conexiones" };
 // Sections of the project open: they need one.
 const PROJECT_ADDRESSES = { minutes_book: (id) => `#/proyecto/${id}/actas` };
 

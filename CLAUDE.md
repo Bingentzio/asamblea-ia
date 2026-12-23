@@ -299,7 +299,7 @@ Indicar que el acuerdo es entre agentes y no mide quién tiene razón.
 8. Gráficos, caras y pulido visual.
 9. README definitivo, licencia, flujo de GitHub Actions, proyecto de ejemplo inventado y acceso directo en el escritorio para Linux, Windows y macOS, probado en los tres. (La instalación con `pipx` y abrir el navegador al arrancar ya están hechos.)
 
-Hasta la fase 5, los documentos se dejan en una carpeta del proyecto y se leen igual que el código.
+Desde la fase 5, los documentos que sirven a varios proyectos van en bibliotecas; una carpeta del proyecto se sigue leyendo igual que el código.
 
 Mantener el README al día en cada fase: solo debe describir lo que ya funciona.
 

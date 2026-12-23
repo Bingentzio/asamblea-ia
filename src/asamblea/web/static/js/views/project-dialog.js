@@ -47,6 +47,36 @@ export function openProjectDialog(project, onSaved) {
     h("input", { type: "checkbox", value: pack, checked: project?.packs?.includes(pack) }),
   );
   const errorSlot = h("div");
+  // Libraries of the workspace, each one ticked if the project uses it (whole).
+  const libraryBoxes = h("div", { class: "library-choice" }, h("small", { class: "muted" }, t("ui.common.loading")));
+  let libraryInputs = [];
+  loadLibraries();
+
+  async function loadLibraries() {
+    try {
+      const [all, used] = await Promise.all([
+        api.get(`/api/workspaces/${app.workspace.id}/libraries`),
+        project ? api.get(`/api/projects/${project.id}/libraries`) : { chosen: [] },
+      ]);
+      const chosen = new Set(used.chosen.map((c) => c.library_id));
+      libraryInputs = all.map((library) =>
+        h("input", { type: "checkbox", value: String(library.id), checked: chosen.has(library.id) }),
+      );
+      libraryBoxes.replaceChildren(
+        ...(all.length
+          ? libraryInputs.map((box, i) => h("label", { class: "check" }, box, all[i].name))
+          : [h("small", { class: "muted" }, t("ui.edit_project.no_libraries"))]),
+      );
+    } catch (error) {
+      libraryBoxes.replaceChildren(errorBox(error));
+    }
+  }
+
+  const saveLibraries = (projectId) =>
+    api.put(
+      `/api/projects/${projectId}/libraries`,
+      libraryInputs.filter((box) => box.checked).map((box) => ({ library_id: Number(box.value), whole: true })),
+    );
 
   const field = (label, input, hint) =>
     h("label", { class: "field" }, h("span", {}, label), input, hint ? h("small", { class: "muted" }, hint) : null);
@@ -73,6 +103,7 @@ export function openProjectDialog(project, onSaved) {
             saved = project
               ? await api.put(`/api/projects/${project.id}`, body)
               : await api.post(`/api/workspaces/${app.workspace.id}/projects`, body);
+            await saveLibraries(saved.id);
             // Saved: whatever fails afterwards (reloading the lists) shows on the screen, not
             // in a dialog that is already closed.
             dialog.close();
@@ -88,6 +119,13 @@ export function openProjectDialog(project, onSaved) {
       field(t("ui.edit_project.name"), fields.name),
       field(t("ui.edit_project.context"), fields.context, t("ui.edit_project.context_hint")),
       field(t("ui.edit_project.folders"), fields.folders, t("ui.edit_project.folders_hint")),
+      h(
+        "fieldset",
+        { class: "field" },
+        h("legend", {}, t("ui.edit_project.libraries")),
+        h("small", { class: "muted" }, t("ui.edit_project.libraries_hint")),
+        libraryBoxes,
+      ),
       h(
         "details",
         { class: "more-options", open: usesMoreOptions(project) },

@@ -12,6 +12,7 @@ import { openPicker } from "../picker.js";
 import { openNewProject, openProjectDialog, setProjectArchived } from "../project-dialog.js";
 import { conveneForm } from "./convene-form.js";
 import { buildTree, filesBlock, firstChoice, fitting, keptChoice } from "./files.js";
+import { libraryBlock } from "./library-block.js";
 import { recentReviews } from "./side.js";
 
 // Sensible first choice of speakers per review type; the person changes it at will.
@@ -60,6 +61,7 @@ export function showProject(main, projectId) {
     connection_id: null,
     selected: new Set(), // Paths of the files ticked.
     budget: 0, // Characters sent whole in each initial report (advanced option).
+    excludedDocuments: new Set(), // Library documents unticked for this review.
   };
 
   // What the pieces of the screen may read and do.
@@ -108,7 +110,7 @@ export function showProject(main, projectId) {
       }
       loadAccount();
       if (!state.speakersTouched) pickDefaultSpeakers();
-      await loadFiles();
+      await Promise.all([loadFiles(), loadLibraryDocuments()]);
       await refreshPreview();
     } catch (error) {
       state.error = error;
@@ -120,6 +122,15 @@ export function showProject(main, projectId) {
     // A built-in profile the person changed is there as its copy.
     const current = (id) => state.profiles.find((p) => p.id === id || p.source_profile_id === id)?.id;
     form.speaker_ids = DEFAULT_SPEAKERS[form.review_type].map(current).filter(Boolean);
+  }
+
+  // Documents of the project's libraries; the person can untick some for this review.
+  async function loadLibraryDocuments() {
+    try {
+      state.libraryDocuments = (await api.get(`/api/projects/${projectId}/libraries`)).documents;
+    } catch {
+      state.libraryDocuments = []; // never stops the project screen
+    }
   }
 
   async function loadFiles() {
@@ -226,6 +237,7 @@ export function showProject(main, projectId) {
       context_budget: form.budget,
       // In the order they are listed, which is the order they are sent in.
       included_paths: state.files.filter((f) => form.selected.has(f.path)).map((f) => f.path),
+      excluded_documents: [...form.excludedDocuments],
     };
   }
 
@@ -295,7 +307,7 @@ export function showProject(main, projectId) {
         "div",
         { class: "columns" },
         conveneForm(ctx),
-        h("aside", { class: "side" }, filesBlock(ctx), recentReviews(ctx)),
+        h("aside", { class: "side" }, filesBlock(ctx), libraryBlock(ctx), recentReviews(ctx)),
       ),
     );
     keepFilesPlace();

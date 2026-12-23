@@ -101,6 +101,12 @@ errors:
   project_name_mismatch: El nombre no coincide. Escríbelo tal cual para borrar el proyecto.
   minutes_not_ready: El acta todavía no está lista.
   minutes_approved: El acta está aprobada y ya no se puede cambiar.
+  library:
+    name_required: Ponle un nombre a la biblioteca.
+    name_taken: "Ya hay una biblioteca que se llama {detail}."
+    folder_missing: "No se encuentra la carpeta {detail}."
+    folder_in_other_library: "Esa carpeta ya está en la biblioteca {detail}. Una carpeta va en una sola biblioteca."
+    library_missing: Esa biblioteca ya no existe.
   convene:
     agenda_size: El orden del día lleva de uno a tres puntos.
     duplicate_speaker: Hay un ponente repetido.
@@ -431,6 +437,10 @@ ui:
     select_none: Nada
     files_found: "{count} encontrados"
     files_found_one: "1 encontrado"
+    library_documents: Documentos de las bibliotecas
+    library_ticked: "({count} de {total})"
+    library_ticked_one: "(1 de {total})"
+    library_documents_hint: Quien lee documentos recibe solo los trozos que tratan de la pregunta. Desmarca lo que no venga a cuento.
     select_found: Marcarlos
     unselect_found: Desmarcarlos
     no_files_found: Ningún fichero tiene ese nombre.
@@ -481,6 +491,37 @@ ui:
     review_search: Buscar una asamblea
     no_reviews: Todavía no hay ninguna asamblea en este proyecto.
     write_question: Escribe qué llevas a la asamblea.
+  libraries:
+    title: Bibliotecas
+    intro: Documentos Markdown sobre un tema, que puedes usar en varios proyectos. Se enlazan carpetas; la app las lee y no copia nada.
+    none: Todavía no hay bibliotecas. Crea una a la derecha y enlaza una carpeta, por ejemplo una bóveda de Obsidian o la carpeta docs/ de un repositorio.
+    list: Tus bibliotecas
+    documents_count: "{count} documentos"
+    documents_count_one: 1 documento
+    new: Nueva biblioteca
+    name: Nombre
+    description: De qué trata (opcional)
+    create: Crear la biblioteca
+    formats_title: Formatos
+    formats: "Solo se leen ficheros Markdown (.md) y de texto (.txt). Para un PDF o un Word, conviértelo antes fuera de la app, por ejemplo con MarkItDown o Docling, y guarda el resultado en la carpeta."
+    untouched: "Tus ficheros no se tocan: quitar una carpeta o la biblioteca solo deshace el enlace y su índice."
+    folders: Carpetas enlazadas
+    no_folders: Ninguna carpeta todavía.
+    folder_gone: no se encuentra ahora
+    add_folder: Enlazar una carpeta
+    folder_placeholder: Ruta completa, por ejemplo /home/tu/notas
+    link: Enlazar
+    remove_folder: Quitar
+    remove_folder_confirm: "¿Quitar la carpeta {path} de la biblioteca? Tus ficheros no se tocan."
+    remove: Quitar la biblioteca
+    remove_confirm: "¿Quitar la biblioteca «{name}»? Se quitan sus enlaces y su índice. Tus ficheros no se tocan."
+    skipped: "Se saltan las carpetas de herramientas (.obsidian, .trash, .git), los ficheros temporales y los que parecen guardar secretos. Los cambios en las carpetas se ven solos cada vez que entras aquí."
+    no_documents: No hay documentos Markdown ni de texto en estas carpetas.
+    document: Documento
+    date: Fecha
+    obsolete: Obsoleto
+    obsolete_mark: obsoleto
+
   connections:
     title: Conexiones
     intro: "Con qué IA debaten los participantes. La demo no gasta nada. Claude Code usa tu suscripción, con la sesión que inicias tú en tu terminal."
@@ -582,6 +623,9 @@ ui:
     context_hint: Todos los participantes lo leen antes de opinar.
     folders: Carpetas que se leen, una por línea
     folders_placeholder: /home/tu-usuario/proyectos/mi-app
+    libraries: Bibliotecas
+    libraries_hint: Los documentos de las bibliotecas marcadas entran solos, también los que se añadan después. Quien lee documentos recibe solo los trozos que tratan del tema.
+    no_libraries: Aún no hay bibliotecas. Se crean en Bibliotecas, en el menú.
     folders_hint: "La ruta completa de una carpeta de tu ordenador, con código o documentos. La app solo la lee: nunca modifica ni ejecuta nada. Puedes dejarlo vacío y añadirla después."
     more: Más opciones
     priorities: Prioridades

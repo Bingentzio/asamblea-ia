@@ -640,3 +640,39 @@ def test_a_profile_is_exported_and_imported_as_a_file(client):
     assert imported.status_code == 201 and imported.json()["name"] == "Amaia"
     refused = client.post("/api/profiles/import", json={"text": "hola"}, headers=WRITE)
     assert refused.status_code == 422 and "no es una ficha" in refused.json()["detail"]["message"]
+
+
+# --- libraries -------------------------------------------------------------------------------
+
+
+def test_a_library_from_a_folder_to_a_review(client, sample, tmp_path):
+    _, project = sample
+    folder = tmp_path / "notas"
+    folder.mkdir()
+    (folder / "avisos.md").write_text("# Avisos\n\nNunca enviamos SMS a los socios.\n", encoding="utf-8")
+    created = client.post("/api/workspaces/1/libraries", json={"name": "Normas"}, headers=WRITE).json()
+    url = f"/api/libraries/{created['id']}"
+    view = client.post(f"{url}/folders", json={"path": str(folder)}, headers=WRITE).json()
+    assert [d["title"] for d in view["documents"]] == ["Avisos"]
+    # Same name again, or a folder that does not exist: a clear message.
+    taken = client.post("/api/workspaces/1/libraries", json={"name": "Normas"}, headers=WRITE)
+    assert taken.status_code == 422 and "Normas" in taken.json()["detail"]["message"]
+    missing = client.post(f"{url}/folders", json={"path": str(tmp_path / "no")}, headers=WRITE)
+    assert missing.status_code == 422
+
+    # A new file is picked up by itself the next time the library is shown.
+    (folder / "plazos.md").write_text("# Plazos\n\nTres semanas.\n", encoding="utf-8")
+    assert len(client.get(url).json()["documents"]) == 2
+
+    chosen = [{"library_id": created["id"], "whole": True}]
+    linked = client.put(f"/api/projects/{project['id']}/libraries", json=chosen, headers=WRITE).json()
+    assert len(linked["documents"]) == 2
+    review_id = convene(client, project, question="¿Enviamos SMS a los socios?",
+                        speaker_ids=["senior-developer", "end-user"]).json()["id"]
+    view = run_to_stop(client, review_id)
+    assert view["status"] == "minutes_draft"
+
+    # Removing the folder and the library never touches the files.
+    client.post(f"{url}/folders/remove", json={"path": str(folder.resolve())}, headers=WRITE)
+    assert client.delete(url, headers=WRITE).status_code == 204
+    assert (folder / "avisos.md").exists()

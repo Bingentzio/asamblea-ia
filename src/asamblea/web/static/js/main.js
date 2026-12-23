@@ -14,6 +14,7 @@ import { renderMenu } from "./views/menu.js";
 import { showMap } from "./views/map/index.js";
 import { showMinutes } from "./views/minutes/index.js";
 import { showMinutesBook } from "./views/minutes-book.js";
+import { showLibraries } from "./views/libraries.js";
 import { showParticipants } from "./views/participants.js";
 import { showProject } from "./views/project/index.js";
 import { showRoom } from "./views/room/index.js";
@@ -30,6 +31,7 @@ function route() {
   const hash = location.hash;
   const connections = hash === "#/conexiones";
   const participants = hash === "#/participantes";
+  const libraries = hash === "#/bibliotecas";
   const room = hash.match(/^#\/revision\/(\d+)$/);
   const minutes = hash.match(/^#\/revision\/(\d+)\/acta$/);
   const map = hash.match(/^#\/revision\/(\d+)\/mapa$/);
@@ -37,18 +39,28 @@ function route() {
   const book = hash.match(/^#\/proyecto\/(\d+)\/actas$/);
   // No screen in the address: the first project not archived.
   const first = app.projects.find((p) => !p.archived);
-  if (!connections && !participants && !room && !minutes && !map && !project && !book && first) {
+  const elsewhere = connections || participants || libraries;
+  if (!elsewhere && !room && !minutes && !map && !project && !book && first) {
     location.replace(`#/proyecto/${first.id}`);
     return; // The address changed: route() runs again.
   }
   // The menu is drawn once, knowing the screen. A review sets its project once loaded.
-  app.section = connections ? "connections" : participants ? "participants" : book ? "minutes_book" : "project";
+  app.section = connections
+    ? "connections"
+    : participants
+      ? "participants"
+      : libraries
+        ? "libraries"
+        : book
+          ? "minutes_book"
+          : "project";
   if (project || book) app.projectId = Number((project ?? book)[1]);
   if (app.projectId) app.lastProjectId = app.projectId;
-  else if (!room && !minutes && !map && !connections && !participants) app.projectId = null;
+  else if (!room && !minutes && !map && !elsewhere) app.projectId = null;
   renderMenu();
   if (connections) app.cleanup = showConnections(main);
   else if (participants) app.cleanup = showParticipants(main);
+  else if (libraries) app.cleanup = showLibraries(main);
   else if (minutes) app.cleanup = showMinutes(main, Number(minutes[1]));
   else if (room) app.cleanup = showRoom(main, Number(room[1]));
   else if (map) app.cleanup = showMap(main, Number(map[1]));

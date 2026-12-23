@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import threading
 from contextlib import asynccontextmanager
 from importlib import resources
 from pathlib import Path
@@ -17,7 +19,7 @@ from asamblea.engine.db import connect
 from asamblea.engine.reviews import mark_abandoned
 from asamblea.web.events import EventBroker
 from asamblea.web.jobs import ReviewJobs
-from asamblea.web.routes import book, catalog, projects, reviews
+from asamblea.web.routes import book, catalog, libraries, projects, reviews
 from asamblea.web.security import local_only_middleware
 
 STATIC_DIR = Path(str(resources.files("asamblea.web") / "static"))
@@ -36,6 +38,19 @@ class RevalidatedStaticFiles(StaticFiles):
         return response
 
 
+def _check_library_folders(db_path: Path) -> None:
+    from asamblea.engine import library
+
+    conn = connect(db_path)
+    try:
+        for (workspace_id,) in conn.execute("SELECT id FROM workspace").fetchall():
+            library.sync_workspace(conn, workspace_id)
+    except Exception:  # a folder that cannot be read never stops the app: it is checked again later
+        logging.getLogger(__name__).exception("checking library folders")
+    finally:
+        conn.close()
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
 
@@ -49,6 +64,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             mark_abandoned(conn)
         finally:
             conn.close()
+        # Linked library folders are checked when the app opens, without delaying it.
+        threading.Thread(target=_check_library_folders, args=(settings.db_path,), daemon=True).start()
         yield
 
     app = FastAPI(title="Asamblea", version=__version__, lifespan=lifespan)
@@ -57,7 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.jobs = ReviewJobs(settings.db_path, app.state.broker, settings.demo_delay)
     app.middleware("http")(local_only_middleware(extra_hosts=[settings.host]))
 
-    for module in (book, catalog, projects, reviews):
+    for module in (book, catalog, libraries, projects, reviews):
         app.include_router(module.router)
     app.mount("/static", RevalidatedStaticFiles(directory=STATIC_DIR), name="static")
 

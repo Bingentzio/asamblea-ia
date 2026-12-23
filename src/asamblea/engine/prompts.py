@@ -226,6 +226,17 @@ def _numbered(lines: list[str], first: int) -> str:
     return "\n".join(f"{n:>5}  {line}" for n, line in enumerate(lines, first))
 
 
+def _whole_file(state: ReviewState, path: str) -> str:
+    """A file as sent; a library document, only in the pieces that matched the debate."""
+    lines = state.files[path].splitlines()
+    ranges = state.file_fragments.get(path)
+    if not ranges:
+        return f'<file path="{path}">\n{_numbered(lines, 1)}\n</file>'
+    pieces = [_numbered(lines[start - 1 : end], start) for start, end in ranges]
+    body = "\n   ...\n".join(pieces)
+    return f'<file path="{path}" fragments="only these lines of the document">\n{body}\n</file>'
+
+
 def _left_out(state: ReviewState) -> list[str]:
     if not state.context_left_out:
         return []
@@ -255,7 +266,7 @@ def _material(state: ReviewState, profile: Profile) -> str:
     whole = [p for p in paths if p not in on_request]
     if whole:
         parts.append("Files you read (line numbers on the left are not part of the file):")
-        parts += [f'<file path="{p}">\n{_numbered(state.files[p].splitlines(), 1)}\n</file>' for p in whole]
+        parts += [_whole_file(state, p) for p in whole]
     wanted = [p for p in paths if p in on_request]
     if wanted:
         parts.append(

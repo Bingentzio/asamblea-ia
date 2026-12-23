@@ -2,7 +2,7 @@
 
 Plantea una decisión, un código o una idea y deja que varios participantes con perfiles distintos la debatan. Al final tienes conclusiones por escrito. La decisión sigue siendo tuya.
 
-> **En desarrollo.** Ya se instala y se usa en tu equipo, con la conexión demo o con Claude Code. Está terminada la fase 4 de 9: falta lo que se indica en [Lo que falta](#lo-que-falta).
+> **En desarrollo.** Ya se instala y se usa en tu equipo, con la conexión demo o con Claude Code. Están terminadas las fases 4 y 5 de 9 (la fase 5, sin probar aún con casos reales): falta lo que se indica en [Lo que falta](#lo-que-falta).
 
 ## Qué funciona ya
 
@@ -81,6 +81,17 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Acuerdos por cumplir:** las tareas de las actas aprobadas, con las vencidas primero y en rojo. Se marcan como hechas o se cambia su fecha.
 - **Revisar una decisión más adelante:** cada acta aprobada admite una fecha para revisarla y el resultado (salió bien, a medias o mal) con una nota. Llegada la fecha, aparece entre los acuerdos por cumplir.
 - **El acta no cambia:** las tareas hechas y el resultado de la decisión se guardan aparte.
+
+### Bibliotecas
+
+- **Documentos por temas,** reutilizables en varios proyectos: cada biblioteca enlaza una o varias carpetas, por ejemplo una bóveda de Obsidian o la carpeta `docs/` de un repositorio. La app no copia nada: la carpeta es la fuente y se edita fuera.
+- **Solo Markdown y texto.** Se saltan las carpetas de herramientas (`.obsidian/`, `.trash/`, `.git/`), los ficheros temporales y los que parecen guardar secretos.
+- **Índice sin texto y sin IA:** SQLite FTS5 por apartados, en español y en inglés, sin tildes. El índice guarda las palabras y dónde está cada trozo (fichero, líneas y suma de comprobación), nunca el texto.
+- **Al día solo:** las carpetas se revisan al abrir la app, al entrar en Bibliotecas y antes de convocar. Un fichero sin cambios de fecha y tamaño no se abre; uno movido se reconoce por su suma; uno borrado sale del índice. Antes de enviar un trozo se comprueba que su fichero no cambió: nunca se envía un trozo desfasado.
+- **Obsoleto:** un documento se marca como obsoleto en la app (el fichero no se toca) y deja de enviarse.
+- **En el proyecto** se marcan las bibliotecas que usa; los documentos que se añadan después entran solos. Al convocar se puede desmarcar lo que no venga a cuento.
+- **A cada participante, solo lo suyo:** quien lee documentos recibe los trozos que tratan de la pregunta, del orden del día y de lo que le preocupa, con sus números de línea. La asamblea guarda esos trozos tal como se enviaron, así que sus citas se comprueban y el acta sabe qué decía el documento ese día.
+- **Quitar, no eliminar:** quitar una carpeta o una biblioteca solo deshace el enlace y su índice. Tus ficheros no se tocan.
 
 ### Lo demás
 
@@ -201,7 +212,6 @@ Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de
 
 ## Lo que falta
 
-- **Bibliotecas de documentos:** reunir Markdown por temas, reutilizarlos en varios proyectos y buscar en ellos sin IA, enviando a cada participante solo los fragmentos que necesita.
 - **Conexiones por API** con Claude y OpenAI, con tope en dinero, y varios espacios (por ejemplo, Personal y Trabajo).
 - **Asistentes:** muchos perfiles que escuchan y votan sin debatir, sin disparar el gasto.
 - **Más formas de participar:** preguntas previas, ruegos y preguntas a un participante, a todos o a la secretaria, y continuar una asamblea.
@@ -254,7 +264,12 @@ Si la cuenta es de tu empresa, confirma antes que puedes usarla con esta herrami
 
 ## Preparar documentos
 
-Por ahora los documentos se leen igual que el código: añade su carpeta a las del proyecto, por ejemplo una bóveda de Obsidian o la carpeta `docs/` de un repositorio. La app los lee en cada asamblea y no los copia ni los modifica. Acepta Markdown y texto. Para convertir un Word o un PDF sencillo:
+Hay dos formas de dar documentos a una asamblea:
+
+- **Bibliotecas** (recomendada para documentos que sirven a varios proyectos): crea una en Bibliotecas, enlaza su carpeta y márcala en el proyecto. Cada participante que lee documentos recibe solo los trozos que tratan del tema.
+- **Carpeta del proyecto:** añade la carpeta a las del proyecto y se lee igual que el código, entera si cabe.
+
+En los dos casos la app no copia ni modifica los ficheros. Acepta Markdown y texto. Para convertir un Word o un PDF sencillo:
 
 ```bash
 pip install "markitdown[all]"
