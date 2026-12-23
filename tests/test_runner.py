@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from asamblea.engine import moderator, reviews
+from asamblea.engine import minutes, moderator, reviews
 from asamblea.engine.export import call_log_lines
 from asamblea.engine.reviews import AgendaItemInput, estimate_calls
 from asamblea.engine.runner import ReviewRunner
@@ -487,4 +487,21 @@ def test_two_speakers_who_look_at_the_same_and_judge_alike_are_pointed_out(db, c
     [overlap] = moderator.speaker_contributions(state)["overlaps"]
     assert overlap["speakers"] == ["security", "qa"] and overlap["percent"] == 100
     markdown = db.execute("SELECT markdown FROM minutes").fetchone()[0]
-    assert "Edurne (Analista de seguridad) y Amaia (Ingeniera de QA): coinciden en 4 de 4" in markdown
+    assert "## Conviene que lo mires tú" in markdown
+    assert (
+        "Edurne (Analista de seguridad) y Amaia (Ingeniera de QA) miraron y juzgaron casi lo mismo: "
+        "coinciden en 4 de 4"
+    ) in markdown
+    assert markdown.count("coinciden en 4 de 4") == 1
+
+
+def test_the_minutes_only_point_at_what_does_not_add_up():
+    quiet = {"speakers": {}, "findings": [], "effort": {"over_by": 0}, "uncited_files": []}
+    assert minutes.attention_lines(quiet) == []
+    assert "Conviene que lo mires" not in "\n".join(minutes._attention(quiet))
+    finding = {"number": 3, "seen_by_one": False, "rebutted_by": [], "citations": {"not_found": 1}}
+    loud = {**quiet, "findings": [finding], "effort": {"over_by": 1.5, "available": 15},
+            "uncited_files": ["a.py", "b.py"]}
+    lines = minutes.attention_lines(loud)
+    assert len(lines) == 3
+    assert "Se pasa 1,5 h de las 15 h" in lines[0] and "3" in lines[1] and "2" in lines[2]

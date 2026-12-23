@@ -20,6 +20,7 @@ export function minutesSummary(view, minutes) {
   const { secretary, items, reading, read_only: readOnly } = minutes.payload;
   return [
     resultCard(view, minutes.payload),
+    attentionBlock(minutes.attention),
     readingBlock(reading, readOnly),
     secretary.idea ? ideaBlock(secretary.idea) : null,
     secretary.options?.length ? optionsBlock(secretary.options, secretary.recommended) : null,
@@ -426,8 +427,21 @@ function speakerLine(entry) {
 }
 
 /** What each speaker brought, and who looked at the same things. Counted without AI. */
+/** Only what the person should look at; the engine writes the sentences, as in the Markdown. */
+function attentionBlock(lines) {
+  if (!lines?.length) return null;
+  return section(
+    "attention",
+    t("minutes.attention"),
+    h("p", { class: "small muted" }, t("minutes.attention_note")),
+    h("div", { class: "notice warning" }, list(lines)),
+  );
+}
+
+/** Shown only when it says something: someone brought nothing of their own, or two overlapped. */
 function speakersBlock(view, brought) {
   if (!brought?.spoke) return null;
+  if (!brought.overlaps.length && !brought.speakers.some((entry) => entry.nothing_own)) return null;
   const name = (id) => speakerOf(view, id).name;
   return section(
     "speakers",
@@ -440,18 +454,6 @@ function speakersBlock(view, brought) {
         h("li", { class: entry.nothing_own ? "nothing-own" : null }, h("strong", {}, name(entry.profile_id)), ": ", speakerLine(entry)),
       ),
     ),
-    brought.overlaps.length
-      ? [
-          h("p", { class: "notice warning" }, t("minutes.speakers_overlap_title")),
-          list(
-            brought.overlaps.map((o) =>
-              t("minutes.speakers_overlap", {
-                first: name(o.speakers[0]), second: name(o.speakers[1]), same: o.same, of: o.of, percent: o.percent,
-              }),
-            ),
-          ),
-        ]
-      : null,
   );
 }
 

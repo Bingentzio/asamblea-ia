@@ -310,6 +310,12 @@ minutes:
   effort_within: "Cabe en las {available} h disponibles."
   effort_over: "Se pasa {over} h de las {available} h disponibles: hay que decidir qué se deja fuera."
   effort_without_figure: "Pasos o enmiendas sin cifra en horas, que no se cuentan: {count}."
+  attention: Conviene que lo mires tú
+  attention_note: "Lo que la app ha encontrado, sin IA, que no cuadra. Si este apartado no aparece, no ha encontrado nada."
+  attention_citations: "La cita de estos hallazgos no se ha encontrado en los ficheros: {numbers}."
+  attention_unchecked: "Estos hallazgos los señaló uno solo y nadie más dijo nada: {numbers}."
+  attention_nothing_own: "No aportaron nada propio en esta asamblea: {names}."
+  attention_uncited: "Ficheros enviados a los que no apunta ninguna cita: {count}. La lista está al final."
   speakers: Qué aportó cada ponente
   speakers_note: "Contado sin IA con lo que quedó guardado. Vale para esta asamblea: quien aquí no aporta nada propio puede ser quien vea el problema en la siguiente. Fíjate en lo que se repite de una asamblea a otra."
   speaker_nothing_own: "nada propio: no señaló hallazgos ni presentó enmiendas, no citó nada que no citara otro y no matizó ni rebatió."
@@ -318,8 +324,7 @@ minutes:
   speaker_only_checker: "única voz sobre los hallazgos: {numbers}"
   speaker_own_places: "lugares que citó y nadie más: {count}"
   speaker_dissents: "veces que matizó o rebatió: {count}"
-  speakers_overlap_title: "Ponentes que miraron y juzgaron casi lo mismo. Si se repite, quizá baste con uno:"
-  speakers_overlap: "{first} y {second}: coinciden en {same} de {of} citas y juicios sobre hallazgos ({percent} %)."
+  speakers_overlap: "{first} y {second} miraron y juzgaron casi lo mismo: coinciden en {same} de {of} citas y juicios sobre hallazgos ({percent} %). Si se repite en otras asambleas, quizá baste con uno."
   uncited: Ficheros que nadie citó
   uncited_note: "Se enviaron, pero ninguna cita de la lectura ni del debate apunta a ellos. No prueba que nadie los leyera: dice dónde la revisión no deja rastro."
   uncited_more: "y {count} más"

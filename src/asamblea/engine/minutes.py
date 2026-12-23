@@ -240,6 +240,7 @@ def render_markdown(
     minutes have a number."""
     out = _heading(state, payload, decision, number)
     out += _result(payload)
+    out += _attention(payload)
     out += _reading(payload)
     if state.review_type == "assess_idea" and payload["secretary"].get("idea"):
         out += _idea(payload["secretary"]["idea"])
@@ -418,10 +419,52 @@ def overlap_line(overlap: dict, names: dict[str, str]) -> str:
     })
 
 
+def attention_lines(payload: dict) -> list[str]:
+    """Only what the person should look at themselves: what the app found that does not
+    add up. Nothing is listed when everything does. The screens say the same sentences."""
+    lines = []
+    work = payload.get("effort") or {}
+    if work.get("over_by"):
+        lines.append(text(
+            "minutes.effort_over", available=_hours(work["available"]), over=_hours(work["over_by"])
+        ))
+    findings = payload.get("findings") or []
+    missing = [f["number"] for f in findings if (f.get("citations") or {}).get("not_found")]
+    if missing:
+        lines.append(text("minutes.attention_citations", numbers=_numbers(missing)))
+    if not payload.get("read_only"):
+        alone = [f["number"] for f in findings if f["seen_by_one"] and not f["rebutted_by"]]
+        if alone:
+            lines.append(text("minutes.attention_unchecked", numbers=_numbers(alone)))
+    brought = payload.get("speakers_contribution") or {}
+    names = payload.get("speakers") or {}
+    idle = [names.get(e["profile_id"], e["profile_id"]) for e in brought.get("speakers", [])
+            if e["nothing_own"]] if brought.get("spoke") else []
+    if idle:
+        lines.append(text("minutes.attention_nothing_own", names=", ".join(idle)))
+    lines += [overlap_line(o, names) for o in brought.get("overlaps", [])]
+    uncited = payload.get("uncited_files") or []
+    if uncited:
+        lines.append(text("minutes.attention_uncited", count=len(uncited)))
+    return lines
+
+
+def _attention(payload: dict) -> list[str]:
+    lines = attention_lines(payload)
+    if not lines:
+        return []
+    return ["", f"## {text('minutes.attention')}", "", text("minutes.attention_note"), "",
+            *[f"- {line}" for line in lines]]
+
+
 def _speakers(payload: dict) -> list[str]:
-    """What each speaker brought, and who overlapped. Only when the assembly met."""
+    """What each speaker brought. Only when the assembly met and there is something to
+    notice: with everyone bringing something of their own and nobody overlapping, the
+    section would say nothing. The overlaps themselves are said once, in `_attention`."""
     brought = payload.get("speakers_contribution")
     if not brought or not brought.get("spoke"):
+        return []
+    if not brought["overlaps"] and not any(e["nothing_own"] for e in brought["speakers"]):
         return []
     names = payload["speakers"]
     out = ["", f"## {text('minutes.speakers')}", "", text("minutes.speakers_note"), ""]
@@ -429,9 +472,6 @@ def _speakers(payload: dict) -> list[str]:
         f"- **{names.get(e['profile_id'], e['profile_id'])}**: {speaker_line(e)}"
         for e in brought["speakers"]
     ]
-    if brought["overlaps"]:
-        out += ["", text("minutes.speakers_overlap_title"), ""]
-        out += [f"- {overlap_line(o, names)}" for o in brought["overlaps"]]
     return out
 
 
@@ -832,7 +872,8 @@ def get_minutes(conn: sqlite3.Connection, review_id: int) -> dict:
     return {
         "status": row["status"],
         "markdown": row["markdown"],
-        "payload": json.loads(row["payload"]),
+        "payload": (payload := json.loads(row["payload"])),
+        "attention": attention_lines(payload),
         "decision": row["decision"],
         "decision_reason": row["decision_reason"],
         "is_edited": bool(row["is_edited"]),
