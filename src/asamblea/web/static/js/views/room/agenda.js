@@ -38,7 +38,8 @@ function proposal(view, state, redraw) {
   const amended = view.items.some((item) => item.amended_texts.length);
   const pending = view.amendments.filter((a) => a.status === "pending");
   // Pending amendments whose text is not in the proposal any more are listed apart.
-  const elsewhere = pending.filter((a) => !itemOf(view, a)?.proposal?.includes(a.old_text));
+  // So are those that add text at the end: there is no place to mark.
+  const elsewhere = pending.filter((a) => !a.old_text || !itemOf(view, a)?.proposal?.includes(a.old_text));
   // The centre of the debate: highlighted, as on the table of the assembly.
   return h(
     "section",
@@ -89,10 +90,12 @@ function legend(amended, pendingInline) {
  * - pending amendments in place: the text they change struck through, the new one beside it.
  */
 function proposalText(view, item, pending) {
-  if (!item.proposal) return h("p", { class: "muted" }, t("ui.room.no_proposal"));
+  if (!item.proposal) {
+    return h("p", { class: "muted" }, t(view.deep_reading ? "ui.room.no_proposal_reading" : "ui.room.no_proposal"));
+  }
   const marks = [
     ...item.amended_texts.filter(Boolean).map((text) => ({ text, draw: () => h("ins", {}, text) })),
-    ...pending.map((a) => ({
+    ...pending.filter((a) => a.old_text).map((a) => ({
       text: a.old_text,
       once: true, // An amendment changes one place: shown where its text first appears.
       draw: () => {
@@ -140,11 +143,12 @@ function pendingAmendments(view, pending) {
         h(
           "li",
           {},
-          t("ui.room.amendment_line", {
+          t(a.old_text ? "ui.room.amendment_line" : "ui.room.addition_line", {
             name: speakerOf(view, a.proposer_id).name,
             old: a.old_text,
             new: a.new_text,
           }),
+          a.effort ? ` ${t("ui.room.amendment_effort", { effort: a.effort })}` : null,
         ),
       ),
     ),

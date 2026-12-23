@@ -70,10 +70,17 @@ def resolve_amendments(state: ReviewState, debated_in_round: int) -> list[Amendm
         current = proposals.get(amendment.agenda_item_id, "")
         if amendment.objected_by:
             decisions.append(_alternative(amendment, "objected"))
-        elif current.count(amendment.old_text) != 1:
+        elif amendment.old_text and current.count(amendment.old_text) != 1:
             decisions.append(_alternative(amendment, "text_not_found"))
         else:
-            updated = current.replace(amendment.old_text, amendment.new_text, 1)
+            if amendment.old_text:
+                updated = current.replace(amendment.old_text, amendment.new_text, 1)
+            else:
+                # An addition: whole sentences after the text, never sewn into one.
+                before = current.rstrip()
+                if before and before[-1] not in ".!?:;":
+                    before += "."
+                updated = f"{before} {amendment.new_text.strip()}".strip()
             proposals[amendment.agenda_item_id] = updated
             decisions.append(
                 AmendmentDecision(
@@ -130,8 +137,14 @@ def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objec
     has answered them since the first. So who speaks last does not matter: an objection
     answered in round 1 and simply repeated in the last round was answered. A rebuttal
     aimed at another speaker is not an objection to the proposal: it is often its defence.
+    Whoever ends up voting for the text has no objection to it left: they were rebutting
+    how it was before the amendments.
     """
     timeline = _timeline(state, agenda_item_id)
+    voted_for = {
+        v.voter_id for v in state.votes
+        if v.voter_kind == "speaker" and v.agenda_item_id == agenda_item_id and v.vote == "for"
+    }
     by_speaker: dict[str, list[int]] = {}
     for index, (_, _, profile_id, _) in enumerate(timeline):
         by_speaker.setdefault(profile_id, []).append(index)
@@ -143,7 +156,7 @@ def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objec
             if stance.stance != "rebut" or stance.target is not None:
                 break
             kept.append(index)
-        if not kept:
+        if not kept or profile_id in voted_for:
             continue
         if not any(e.check_status == "verified" for i in kept for e in timeline[i][3].evidence):
             continue
@@ -246,6 +259,8 @@ def nothing_to_debate(state: ReviewState, after_round: int) -> str | None:
     rebutted a finding. Fixed rules, no AI.
     """
     if after_round == 0:
+        if state.deep_reading:
+            return None  # Nobody has spoken yet: the first round puts the reading to the test.
         for item in state.items:
             stances = {s.stance for st in state.statements_in(0) if (s := st.stance_on(item.id))}
             if len(stances) > 1:

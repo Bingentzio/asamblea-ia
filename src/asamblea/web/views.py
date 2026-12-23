@@ -24,7 +24,8 @@ from asamblea.engine.state import (
     load_review,
 )
 
-Phase = Literal["initial_reports", "proposal", "rounds", "minutes", "done"]
+# "reading": the deep reading is being made; "read": it is done and the person decides.
+Phase = Literal["reading", "read", "initial_reports", "proposal", "rounds", "minutes", "done"]
 
 
 class SpeakerView(BaseModel):
@@ -86,6 +87,9 @@ class ReviewView(BaseModel):
     calls_made: int
     max_calls: int | None
     estimated_calls: int
+    # It starts with a deep reading; and what the reading said, once done.
+    deep_reading: bool = False
+    reading: dict | None = None
     items: list[ItemView]
     speakers: list[SpeakerView]
     statements: list[StatementRecord]
@@ -105,10 +109,16 @@ def phase_of(state: ReviewState) -> tuple[Phase, int | None]:
         return "done", None
     if state.status == "minutes_draft":
         return "minutes", None
-    if len(state.statements_in(0)) < len(state.speakers):
-        return "initial_reports", None
-    if not state.proposals:
-        return "proposal", None
+    if state.deep_reading:
+        if state.reading is None:
+            return "reading", None
+        if state.rounds_allowed < 1:
+            return "read", None  # The reading is done; the person decides whether to go on.
+    else:
+        if len(state.statements_in(0)) < len(state.speakers):
+            return "initial_reports", None
+        if not state.proposals:
+            return "proposal", None
     done = state.last_completed_round
     if done >= state.rounds_planned:
         return "minutes", None
@@ -160,7 +170,11 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         pause_between_rounds=state.pause_between_rounds,
         calls_made=state.calls_made,
         max_calls=state.max_calls,
-        estimated_calls=estimate_calls(len(state.speakers), state.rounds_planned, state.review_type),
+        estimated_calls=estimate_calls(
+            len(state.speakers), state.rounds_planned, state.review_type, state.deep_reading
+        ),
+        deep_reading=state.deep_reading,
+        reading=state.reading,
         items=items,
         speakers=[
             SpeakerView(**p.model_dump(include=set(SpeakerView.model_fields))) for p in state.speakers

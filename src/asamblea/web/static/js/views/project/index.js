@@ -57,6 +57,7 @@ export function showProject(main, projectId) {
     speaker_ids: [],
     rounds: 2,
     pause_between_rounds: true,
+    deep_reading: true, // One reader reads everything first; the person then decides.
     close_early: true, // Go to the vote as soon as nothing is left to debate.
     max_calls: "",
     connection_id: null,
@@ -224,6 +225,7 @@ export function showProject(main, projectId) {
       review_type: form.review_type,
       speaker_ids: form.speaker_ids,
       rounds: form.rounds,
+      deep_reading: form.deep_reading,
       files: fitting(state.files, form.selected, form.budget).sent.map(({ path, size }) => ({ path, size })),
       connection_id: form.connection_id,
     });
@@ -301,6 +303,7 @@ export function showProject(main, projectId) {
       connection_id: form.connection_id,
       rounds: form.rounds,
       pause_between_rounds: form.pause_between_rounds,
+      deep_reading: form.deep_reading,
       close_early: form.close_early,
       max_calls: maxCalls > 0 ? maxCalls : null,
       context_budget: form.budget,

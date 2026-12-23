@@ -17,19 +17,20 @@ const VOTE_ORDER = ["for", "abstain", "against"];
 const BASIS_ORDER = ["code", "document", "person", "web", "general_knowledge", "assumption"];
 
 export function minutesSummary(view, minutes) {
-  const { secretary, items } = minutes.payload;
+  const { secretary, items, reading, read_only: readOnly } = minutes.payload;
   return [
     resultCard(view, minutes.payload),
+    readingBlock(reading, readOnly),
     secretary.idea ? ideaBlock(secretary.idea) : null,
     secretary.options?.length ? optionsBlock(secretary.options, secretary.recommended) : null,
     agreements(view, items),
     tasks(view, secretary.tasks),
-    ballot(view, items),
+    readOnly ? null : ballot(view, items), // With the reading alone, no speaker voted.
     disagreements(view, minutes.payload),
-    findings(view, minutes.payload.findings),
+    findings(view, minutes.payload.findings, readOnly),
     assumptions(secretary.assumptions_to_check),
     alternatives(view, items),
-    contribution(view, minutes.payload.contribution),
+    readOnly ? null : contribution(view, minutes.payload.contribution, Boolean(reading)),
     backing(minutes.payload.evidence_basis),
   ];
 }
@@ -108,11 +109,33 @@ function finalProposals(items) {
   );
 }
 
+/** The deep reading the review started with, and whether the assembly put it to the test. */
+function readingBlock(read, readOnly) {
+  if (!read) return null;
+  const verdicts = (read.verdicts ?? []).filter((v) => v.verdict);
+  return section(
+    "reading",
+    t("minutes.reading"),
+    h("p", { class: readOnly ? "notice warning" : "small muted" }, t(readOnly ? "minutes.reading_alone" : "minutes.reading_debated")),
+    readOnly ? null : h("p", {}, read.summary),
+    readOnly || !verdicts.length
+      ? null
+      : list(verdicts.map((v) => `${t("minutes.item_short", { position: v.item })}: ${v.verdict}`)),
+    read.plan?.length
+      ? [
+          h("div", { class: "label small" }, t("minutes.reading_plan")),
+          h("ol", {}, read.plan.map((step) => h("li", {}, step.step, step.effort ? ` (${step.effort})` : null))),
+        ]
+      : null,
+  );
+}
+
 /** A finding with who said it and what the others made of it. */
 function findingLine(view, finding) {
   const who = (ids) => ids.map((id) => speakerOf(view, id).name).join(", ");
   const parts = [t("minutes.finding", { number: finding.number, position: finding.position, text: finding.text })];
   if (finding.raised_by.length) parts.push(t("minutes.finding_raised_by", { names: who(finding.raised_by) }));
+  else if (finding.round === 0) parts.push(t("minutes.finding_from_reading"));
   for (const key of ["confirmed_by", "qualified_by", "rebutted_by"]) {
     if (finding[key].length) parts.push(t(`minutes.finding_${key}`, { names: who(finding[key]) }));
   }
@@ -120,8 +143,10 @@ function findingLine(view, finding) {
 }
 
 /** What only one speaker saw and nobody checked, first; every finding, one click away. */
-function findings(view, all) {
+function findings(view, all, readOnly) {
   if (!all?.length) return null;
+  // With the reading alone nobody checked any of them: just the list.
+  if (readOnly) return section("findings", t("minutes.findings"), list(all.map((f) => findingLine(view, f))));
   const alone = all.filter((f) => f.seen_by_one && !f.rebutted_by.length);
   return section(
     "findings",
@@ -138,11 +163,13 @@ function findings(view, all) {
 }
 
 /** What the rounds added to the initial reports, counted without AI. Older minutes lack it. */
-function contribution(view, added) {
+function contribution(view, added, afterReading) {
   if (!added) return null;
+  // After a deep reading there are no reports: the rounds are compared with the reading.
+  const after = afterReading ? "_reading" : "";
   const lines = [];
   if (added.findings_in_rounds?.length) {
-    lines.push(t("minutes.contribution_new_findings", { numbers: added.findings_in_rounds.join(", ") }));
+    lines.push(t(`minutes.contribution_new_findings${after}`, { numbers: added.findings_in_rounds.join(", ") }));
   }
   // Minutes written before the numbers were kept only have how many.
   for (const kind of ["confirmed", "rebutted"]) {
@@ -164,7 +191,7 @@ function contribution(view, added) {
   return section(
     "contribution",
     t("minutes.contribution"),
-    h("p", { class: "small muted" }, t("minutes.contribution_note")),
+    h("p", { class: "small muted" }, t(`minutes.contribution_note${after}`)),
     list(lines),
   );
 }
@@ -404,6 +431,7 @@ function amendmentEntry(view, item, a) {
         : t("ui.minutes.alternative_head", { ...head, why: t(`amendment_resolution.${a.resolution ?? "not_debated"}`) }),
     ),
     h("p", {}, a.new_text),
+    a.effort ? h("div", { class: "small" }, t("minutes.amendment_effort", { effort: a.effort })) : null,
     a.supported_by?.length ? h("div", { class: "small" }, t("minutes.supported_by", { names: names(a.supported_by) })) : null,
     a.objected_by?.length ? h("div", { class: "small" }, t("minutes.objected_by", { names: names(a.objected_by) })) : null,
   );

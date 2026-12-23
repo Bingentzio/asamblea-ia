@@ -45,6 +45,7 @@ class AmendmentRecord(BaseModel):
     old_text: str
     new_text: str
     reason: str = ""
+    effort: str = ""
     status: str = "pending"
     resolution: str | None = None
     # Each speaker counts once, with the last thing they said about it: who objected in
@@ -135,6 +136,10 @@ class ReviewState(BaseModel):
     # Go to the last round as soon as nothing is left to debate, and why it was done.
     close_early: bool = False
     closed_early: str | None = None
+    # A deep reading comes first and the assembly debates its proposal, without initial
+    # reports; and what the reading said, once it is done.
+    deep_reading: bool = False
+    reading: dict | None = None
     max_calls: int | None
     calls_made: int
     code_commits: dict[str, str]
@@ -306,6 +311,8 @@ def load_review(
         adjourned=bool(row["adjourned"]),
         close_early=bool(row["close_early"]),
         closed_early=row["closed_early"],
+        deep_reading=bool(row["deep_reading"]),
+        reading=json.loads(row["reading"]) if row["reading"] else None,
         max_calls=row["max_calls"],
         calls_made=row["calls_made"],
         code_commits=json.loads(row["code_commits"]),
@@ -387,6 +394,7 @@ def _load_amendments(
             old_text=r["old_text"],
             new_text=r["new_text"],
             reason=r["reason"],
+            effort=r["effort"],
             status=r["status"],
             resolution=r["resolution"],
             **_positions(r["profile_id"], r["statement_id"], said.get(r["id"], {})),

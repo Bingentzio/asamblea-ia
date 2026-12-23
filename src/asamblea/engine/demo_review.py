@@ -34,6 +34,8 @@ def run_demo_review(folder: Path, question: str, speaker_ids: list[str], rounds:
                 connection_id=demo.id,
                 rounds=rounds,
                 pause_between_rounds=False,
+                # Without anyone to ask: the reading goes straight on to the assembly.
+                assembly_after_reading=True,
             ),
         )
         state = ReviewRunner(conn).run(review_id)

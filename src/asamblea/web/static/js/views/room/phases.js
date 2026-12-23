@@ -3,9 +3,15 @@ import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 
 export function phases(view) {
+  // With a deep reading there are no reports: the reading, and the person's decision.
+  const before = view.deep_reading
+    ? [{ key: "reading", label: t("ui.room.phase_reading") }, { key: "read", label: t("ui.room.phase_read") }]
+    : [
+        { key: "initial_reports", label: t("ui.room.phase_initial_reports") },
+        { key: "proposal", label: t("ui.room.phase_proposal") },
+      ];
   const steps = [
-    { key: "initial_reports", label: t("ui.room.phase_initial_reports") },
-    { key: "proposal", label: t("ui.room.phase_proposal") },
+    ...before,
     ...Array.from({ length: view.rounds_planned }, (_, i) => ({
       key: `round-${i + 1}`,
       label: t("ui.room.phase_round", { n: i + 1 }),

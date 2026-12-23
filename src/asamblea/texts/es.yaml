@@ -291,6 +291,16 @@ minutes:
   assumptions: Suposiciones por comprobar
   alternatives: Alternativas (enmiendas no incorporadas)
   alternative: "Enmienda {number}, de {name}: cambiar «{old}» por «{new}». {why}."
+  addition: "Enmienda {number}, de {name}: añadir «{new}». {why}."
+  amendment_effort: "Trabajo que añade: {effort}."
+  reading: Lectura a fondo
+  reading_alone: "Esta acta sale de una sola lectura a fondo. No se llevó a la asamblea: nadie la puso a prueba ni la votó."
+  reading_debated: "La asamblea partió de esta lectura a fondo, hecha antes por un solo lector, y la puso a prueba."
+  reading_plan: Orden de trabajo que propone la lectura
+  read_only_confidence: "Es una sola lectura: nadie ha comprobado sus hallazgos ni ha discutido su propuesta."
+  read_only_outcome: Sin asamblea
+  item_short: "Punto {position}"
+  finding_from_reading: "Lo señaló la lectura a fondo."
   supported_by: "La apoyaban: {names}."
   objected_by: "Se opusieron: {names}."
   preferred: "Prefería la enmienda {numbers}, que quedó fuera."
@@ -303,6 +313,8 @@ minutes:
   finding_qualified_by: "Lo matizó: {names}."
   finding_rebutted_by: "Lo rebatió: {names}."
   contribution_new_findings: "Hallazgos que nacieron en las rondas, no en los informes: {numbers}."
+  contribution_new_findings_reading: "Hallazgos que nacieron en las rondas, no en la lectura a fondo: {numbers}."
+  contribution_note_reading: "Lo que cambiaron las rondas respecto a la lectura a fondo, contado sin IA."
   contribution_confirmed: "Hallazgos que otro ponente comprobó: {count} en total."
   contribution_rebutted: "Hallazgos rebatidos: {count} en total."
   contribution_confirmed_numbers: "Hallazgos que otro ponente comprobó: {numbers}."
@@ -523,6 +535,9 @@ ui:
     rounds: Rondas
     pause: Parar entre rondas para que puedas pedir la palabra
     close_early: Pasar a la votación si no queda nada que debatir
+    deep_reading: Empezar con una lectura a fondo y decidir después si va a la asamblea
+    reading_first: "Primero se hace una lectura a fondo, que es una llamada. Con su resultado decides si lo llevas a la asamblea."
+    estimate_reading: "1 llamada para la lectura; unas {calls} en total si después va a la asamblea"
     max_calls: Tope de llamadas
     max_calls_hint: Vacío para no poner tope.
     max_calls_default_hint: "Vacío: se para en {count} llamadas, un poco más de lo previsto. Después puedes seguir."
@@ -768,6 +783,23 @@ ui:
     of_project: "Asamblea de {name}"
     phases_label: Fases
     phase_initial_reports: Informes previos
+    phase_reading: Lectura a fondo
+    phase_read: Tú decides
+    reading: Lectura a fondo
+    reading_plan: Orden de trabajo
+    reading_assumptions: Lo que no pudo comprobar
+    reading_note: "La hizo un solo lector, con todo el material. Sus hallazgos y su propuesta están más abajo y arriba, en su sitio."
+    read_title: La lectura a fondo está hecha. Tú decides.
+    read_hint: "Si con esto te basta, quédate con la lectura. La asamblea sirve para ponerla a prueba: comprobar sus hallazgos, buscar lo que no vio y lo que su propuesta rompería, enmendarla y votarla."
+    keep_reading: Quedarme con la lectura
+    keep_reading_hint: "Quedarte con la lectura la guarda como acta, sin más llamadas."
+    take_to_assembly: "Llevar a la asamblea (unas {calls} llamadas más)"
+    no_proposal_reading: La traerá la lectura a fondo.
+    addition_line: "{name} propone añadir «{new}»"
+    addition: "Enmienda: añadir «{new}»"
+    amendment_effort: "Trabajo que añade: {effort}."
+    findings_note_reading: "Lo que afirma la lectura a fondo y lo que añade el debate, cada cosa una vez. Las rondas tratan de esta lista."
+    finding_unchecked: Nadie lo ha comprobado
     phase_proposal: Propuesta
     phase_round: "Ronda {n}"
     phase_minutes: Acta
@@ -790,6 +822,7 @@ ui:
     preparing_turn: prepara su turno
     writing: redactando…
     your_turn: Tienes la palabra
+    your_turn_reading: "La asamblea aún no se ha reunido: decide si le llevas la lectura a fondo."
     your_turn_hint: "La asamblea te espera: añade un dato, corrige algo o sigue con la siguiente ronda."
     results: Resultado de la votación
     results_note: Es consultiva. Quien decide eres tú, en el acta.

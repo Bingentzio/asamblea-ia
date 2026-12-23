@@ -432,6 +432,7 @@ def test_a_rebuttal_that_defends_the_proposal_is_not_an_objection():
 
     class State:
         statements = [statement("b", 1, None), statement("a", 2, "b")]
+        votes = []
 
     # A answered B's objection; A's own rebuttal was aimed at B, not at the proposal.
     assert moderator.unanswered_objections(State, 1) == []

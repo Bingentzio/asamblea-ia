@@ -76,7 +76,11 @@ export function stanceBlock(view, statement, stance) {
       ? h(
           "p",
           { class: "small amendment" },
-          t("ui.room.amendment", { old: stance.amendment.old_text, new: stance.amendment.new_text }),
+          t(stance.amendment.old_text ? "ui.room.amendment" : "ui.room.addition", {
+            old: stance.amendment.old_text,
+            new: stance.amendment.new_text,
+          }),
+          stance.amendment.effort ? ` ${t("ui.room.amendment_effort", { effort: stance.amendment.effort })}` : null,
         )
       : null,
     stance.risks?.length ? h("ul", { class: "small risks" }, stance.risks.map((risk) => h("li", {}, risk))) : null,

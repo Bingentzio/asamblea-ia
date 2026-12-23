@@ -16,6 +16,7 @@ const STOPPED = ["interrupted", "running", "convened"];
  */
 export function personPanel(view, { act, floor, redraw }) {
   if (view.is_running) return liveNotice(view);
+  if (view.status === "awaiting_person" && view.phase === "read") return afterTheReading(view, act);
   if (view.status === "awaiting_person") return takeTheFloor(view, { act, floor, redraw });
   if (STOPPED.includes(view.status)) return stoppedNotice(view, act);
   return null;
@@ -117,6 +118,24 @@ function takeTheFloor(view, { act, floor, redraw }) {
       }),
       button("primary", t("ui.room.continue", { n: roundDone + 1 }), () => act("continue")),
     ),
+  );
+}
+
+/** The deep reading is done: keep it as it is, or take it to the assembly. */
+function afterTheReading(view, act) {
+  const more = Math.max(0, view.estimated_calls - view.calls_made);
+  return h(
+    "section",
+    { class: "card person" },
+    h("h2", {}, t("ui.room.read_title")),
+    h("p", {}, t("ui.room.read_hint")),
+    h(
+      "div",
+      { class: "actions" },
+      button("secondary", t("ui.room.keep_reading"), () => act("keep-reading")),
+      button("primary", t("ui.room.take_to_assembly", { calls: more }), () => act("continue")),
+    ),
+    h("p", { class: "small muted" }, t("ui.room.keep_reading_hint")),
   );
 }
 

@@ -13,7 +13,7 @@ const REVIEW_TYPES = ["validate_decision", "code_review", "propose_changes", "as
 const MAX_AGENDA_ITEMS = 3;
 
 export function conveneForm(ctx) {
-  const { state } = ctx;
+  const { state, form } = ctx;
   return h(
     "section",
     { class: "card main-card" },
@@ -38,7 +38,8 @@ export function conveneForm(ctx) {
         h(
           "div",
           { class: "muted small convene-notes" },
-          h("span", {}, estimate(state.preview)),
+          h("span", {}, estimate(state.preview, form.deep_reading)),
+          form.deep_reading ? h("span", {}, t("ui.project.reading_first")) : null,
           h("span", {}, connectionNote(ctx)),
         ),
       ),
@@ -52,7 +53,9 @@ export function conveneForm(ctx) {
 }
 
 /** "Unas 17 llamadas y unos 130 mil tokens". */
-function estimate(preview) {
+function estimate(preview, deepReading) {
+  // With a deep reading first: one call, and the total only if it goes to the assembly.
+  if (deepReading) return t("ui.project.estimate_reading", { calls: preview?.estimated_calls ?? "…" });
   if (!preview) return t("ui.project.estimate", { calls: "…", tokens: "…" });
   const tokens = preview.estimated_tokens;
   return t("ui.project.estimate", {

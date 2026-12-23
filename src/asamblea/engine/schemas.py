@@ -145,11 +145,14 @@ class ProposalDraft(_Answer):
 
 
 class AmendmentInput(_Answer):
-    """Change the exact text ``old_text`` of the proposal into ``new_text``."""
+    """Change the exact text ``old_text`` of the proposal into ``new_text``. With an empty
+    ``old_text``, ``new_text`` is added at the end, as whole sentences."""
 
-    old_text: str = Field(min_length=1)
-    new_text: str
+    old_text: str = ""
+    new_text: str = Field(min_length=1)
     reason: str = ""
+    # How much work it adds, in a few words ("2 hours", "none").
+    effort: str = ""
 
 
 class VoteInput(_Answer):
@@ -193,6 +196,34 @@ class StatementAnswer(_Answer):
     items: list[StatementItem] = Field(min_length=1)
     findings: Annotated[list[FindingStance], _lenient(FindingStance)] = []
     new_findings: Annotated[list[NewFinding], _lenient(NewFinding)] = []
+
+
+class ReadingItem(_Answer):
+    item: int
+    proposal: str = Field(min_length=1)
+    # In a sentence: whether the decision or the idea holds, and why.
+    verdict: str = ""
+
+
+class ReadingFinding(_Answer):
+    item: int
+    text: str = Field(min_length=1)
+
+
+class PlanStep(_Answer):
+    step: str = Field(min_length=1)
+    effort: str = ""
+
+
+class DeepReading(_Answer):
+    """One reader who goes through everything before the assembly: what they found, the
+    proposal for each item and the order in which they would do the work."""
+
+    summary: str = Field(min_length=1)
+    items: list[ReadingItem] = Field(min_length=1)
+    findings: Annotated[list[ReadingFinding], _lenient(ReadingFinding)] = []
+    plan: Annotated[list[PlanStep], _lenient(PlanStep)] = []
+    assumptions: list[str] = []
 
 
 class MinutesItem(_Answer):

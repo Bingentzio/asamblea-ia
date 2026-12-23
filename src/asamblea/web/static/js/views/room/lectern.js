@@ -38,7 +38,7 @@ export function whoIsAtTheLectern(view, current) {
 
 /** The card in the middle of the hall, or null when there is nothing to show. */
 export function lecternCard(view, lectern) {
-  if (lectern?.you) return card("your-turn", yourTurn());
+  if (lectern?.you) return card("your-turn", yourTurn(view));
   if (lectern?.preparing) return card("", preparing(lectern.speaker));
   if (lectern?.statement) return card("", speaking(view, lectern));
   if (!view.statements.length) return card("", h("p", { class: "muted" }, t("ui.room.nobody_yet")));
@@ -57,12 +57,14 @@ function preparing(speaker) {
   );
 }
 
-function yourTurn() {
+function yourTurn(view) {
+  // After the deep reading nobody has met yet: the person decides whether they do.
+  const hint = view.phase === "read" ? "ui.room.your_turn_reading" : "ui.room.your_turn_hint";
   return h(
     "div",
     { class: "lectern-speaker" },
     h("span", { class: "avatar you", style: `--size:${LECTERN_SIZE}px` }, t("ui.room.you")),
-    h("div", {}, h("strong", {}, t("ui.room.your_turn")), h("p", {}, t("ui.room.your_turn_hint"))),
+    h("div", {}, h("strong", {}, t("ui.room.your_turn")), h("p", {}, t(hint))),
   );
 }
 

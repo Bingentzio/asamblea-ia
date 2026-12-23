@@ -15,6 +15,7 @@ import { findingsList } from "./findings.js";
 import { hall } from "./hall.js";
 import { minutesLink, personPanel } from "./person-panel.js";
 import { phases } from "./phases.js";
+import { readingPanel } from "./reading.js";
 import { statementsList } from "./statements.js";
 
 // Events after which the page reloads the review. "call_started" only moves
@@ -23,6 +24,7 @@ const RELOAD_ON = [
   "connected",
   "statement_added",
   "proposal_ready",
+  "reading_ready",
   "round_finished",
   "closed_early",
   "awaiting_person",
@@ -120,6 +122,7 @@ export function showRoom(main, reviewId) {
       state.error ? errorBox(state.error, reload) : null,
       state.actionError ? errorBox(state.actionError) : null,
       personPanel(view, { act, floor: state.floor, redraw: render }),
+      readingPanel(view),
       agendaAndProposal(view, state, render),
       hall(view, state.current),
       findingsList(view, state.folds),

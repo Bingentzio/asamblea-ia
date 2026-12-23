@@ -116,3 +116,21 @@ minutes:
   assumption:
     - "[Demo] Que el volumen de uso no se multiplique en el próximo año."
     - "[Demo] Que el equipo tenga tiempo para mantenerlo."
+
+reading:
+  summary:
+    - "[Demo] Lectura de ejemplo: el planteamiento es razonable, con dos puntos que conviene cerrar antes de seguir."
+    - "[Demo] Lectura de ejemplo: funciona en el caso normal, pero no dice qué pasa cuando algo falla."
+  verdict:
+    - "[Demo] Se sostiene con cambios pequeños."
+    - "[Demo] Tal como está deja sin resolver el caso de error."
+  plan:
+    - step: "[Demo] Cerrar primero lo que puede perder datos."
+      effort: "2 horas"
+    - step: "[Demo] Añadir una prueba del caso de error."
+      effort: "1 hora"
+    - step: "[Demo] Dejar para después lo que solo mejora la comodidad."
+      effort: ""
+  assumptions:
+    - "[Demo] Que el volumen real sea el que se supone."
+    - "[Demo] Que nadie más dependa de este comportamiento."

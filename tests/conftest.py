@@ -92,6 +92,9 @@ def convene(db, project):
             # Scripted speakers agree on everything, which would skip rounds: tests of the
             # rounds keep them all, and those of the early close ask for it.
             "close_early": False,
+            # Most tests are about the debate with initial reports; those of the deep
+            # reading ask for it.
+            "deep_reading": False,
         }
         fields.update(overrides)
         return reviews.convene(db, reviews.ConveneRequest(**fields))
@@ -137,6 +140,11 @@ class ScriptedProvider:
             body = {"items": [{**item, "item": i, **extra} for i in items]}
         elif request.task == "findings":
             body = {"findings": []}
+        elif request.task == "deep_reading":
+            body = {"summary": "Lectura", "plan": [{"step": "Arreglar los reintentos", "effort": "2 horas"}],
+                    "findings": [{"item": items[0], "text": "No hay espera entre reintentos"}],
+                    "items": [{"item": i, "verdict": "Se sostiene con cambios",
+                               "proposal": "Reintentar cinco veces con espera", **extra} for i in items]}
         else:
             body = {"summary": "Resumen", "items": [], **extra}
         body.update(top)

@@ -206,6 +206,15 @@ write down faithfully what the participants said, their agreements and disagreem
 {_json_rules(state)}"""
 
 
+def reader_system(state: ReviewState) -> str:
+    return f"""\
+You are a senior reviewer who works alone, before an assembly meets. Your work is to prepare \
+a decision, not to take it: the person decides. Read everything you are given, in depth, and \
+be concrete: name the file, the line and the figure.
+{DATA_NOT_INSTRUCTIONS}
+{_json_rules(state)}"""
+
+
 # --- shared blocks -----------------------------------------------------------------
 
 
@@ -368,6 +377,8 @@ def _amendment_line(state: ReviewState, a: AmendmentRecord) -> str:
     )
     if a.reason:
         line += f" ({a.reason})"
+    if a.effort:
+        line += f" [work it adds: {a.effort}]"
     if a.supported_by:
         line += f". Supported by: {_names(state, a.supported_by)}"
     if a.objected_by:
@@ -480,14 +491,34 @@ def _report_stances(state: ReviewState) -> str:
     return "\n".join(lines)
 
 
+def _reading(state: ReviewState) -> str:
+    """What the deep reading said, besides its findings and its proposal."""
+    read = state.reading or {}
+    lines = ["Deep reading, made by one reviewer before the assembly:", f"Summary: {read.get('summary', '')}"]
+    for verdict in read.get("verdicts", []):
+        if verdict.get("verdict"):
+            lines.append(f"- Item {verdict['item']}: {verdict['verdict']}")
+    if read.get("plan"):
+        lines.append("Order of work it proposes:")
+        for number, step in enumerate(read["plan"], start=1):
+            effort = f" ({step['effort']})" if step.get("effort") else ""
+            lines.append(f"{number}. {step['step']}{effort}")
+    if read.get("assumptions"):
+        lines.append("Assumptions it could not check:")
+        lines += [f"- {a}" for a in read["assumptions"]]
+    return "\n".join(lines)
+
+
 def _debate_in_rounds(state: ReviewState, votes_only: bool = False) -> str:
     """What a speaker reads of the debate in a round: the findings and what the rounds
     said, not every report. Without findings (older reviews), the whole debate. To vote,
-    the findings come without what each one said about them."""
-    if not state.findings:
+    the findings come without what each one said about them. After a deep reading there
+    are no reports: its summary and its order of work come instead."""
+    if not state.findings and not state.deep_reading:
         return _debate(state)
+    before = _reading(state) if state.deep_reading else _report_stances(state)
     return "\n\n".join(
-        [_findings(state, brief=votes_only), _report_stances(state), _debate(state, include_reports=False)]
+        [before, _findings(state, brief=votes_only), _debate(state, include_reports=False)]
     )
 
 
@@ -532,6 +563,70 @@ JSON shape: {json.dumps(example, ensure_ascii=False)}"""
 
 
 MAX_FINDINGS = 12
+
+
+def _everything(state: ReviewState) -> str:
+    """Every file sent, whole; those that did not fit, to be opened on request."""
+    if not state.files:
+        return "No code or documents were sent: work from the question and the context above."
+    on_request = set(state.files_on_request)
+    parts = ["Files (line numbers on the left are not part of the file):"]
+    parts += [_whole_file(state, p) for p in state.files if p not in on_request]
+    wanted = [p for p in state.files if p in on_request]
+    if wanted:
+        parts.append(
+            "Also in your working folder, read only, but not shown here because they do not fit. "
+            "Open them: you must read everything.\n" + "\n".join(_listing(state, wanted))
+        )
+    return "\n".join(parts + _left_out(state))
+
+
+def deep_reading(state: ReviewState) -> CompletionRequest:
+    """One call before the assembly: read everything and leave the findings, a proposal
+    for each item and the order of work. Often it is all the person needs."""
+    validating = state.review_type == "validate_decision"
+    example = {
+        "summary": "two or three sentences with your conclusion",
+        "items": [{"item": 1, "verdict": "one sentence", "proposal": "..."}],
+        "findings": [{"item": 1, "text": "..."}],
+        "plan": [{"step": "...", "effort": "2 hours"}],
+        "assumptions": ["..."],
+    }
+    about = (
+        "whether the decision holds as it was taken and what would make it fail"
+        if validating
+        else f"your answer to the item. {STANCE_MEANING[state.review_type]}"
+    )
+    prompt = f"""\
+{_summons(state)}
+
+{_everything(state)}
+
+Read everything and prepare the decision. Before answering, think from several points of \
+view, one after another: who builds it, who tests it, who runs it, who pays for it and who \
+uses it.
+For each agenda item (by its number in "item"):
+- "verdict": {about}, in one sentence.
+- "proposal": the text you would propose: one short, concrete statement, not a question, \
+that an assembly could amend and vote on. Here the proposal is \
+{PROPOSAL_FOCUS.get(state.review_type, "what to do")}.
+In "findings", every distinct thing that matters for the decision (a defect, a risk, a fact, \
+an option), each once, in one or two sentences and concrete enough to be checked: name the \
+file and the line, or say that it is general knowledge or an assumption. At most \
+{MAX_FINDINGS}, the most serious first.
+In "plan", the order in which you would do the work, with how much each step takes, and what \
+you would leave out if time or money is short. Take the project priorities into account.
+In "assumptions", what you could not check.
+JSON shape: {json.dumps(example, ensure_ascii=False)}"""
+    return CompletionRequest(
+        task="deep_reading",
+        system=reader_system(state),
+        prompt=prompt,
+        expect_json=True,
+        read_files=bool(state.files),
+        visible_files=list(state.files),
+        review=state,
+    )
 
 FINDINGS_RULES = f"""\
 List the findings of the initial reports in "findings": every distinct claim that matters for \
@@ -584,7 +679,20 @@ AMENDMENT_RULES = (
     "out of the proposal. Present at most one amendment per item, only for something no pending "
     "amendment covers: change the shortest exact text of the proposal you can (\"amendment\", "
     "otherwise null), and write a text that stands on its own, without mentioning other "
-    "amendments by number."
+    "amendments by number. To add something, do not hang it on a fragment in the middle of a "
+    "sentence: leave \"old_text\" empty and write whole sentences in \"new_text\", which go at "
+    "the end. In \"effort\" say how much work your amendment adds (\"2 hours\", \"none\"): "
+    "an amendment that adds work without saying how much makes the plan grow unnoticed. Object "
+    "to an amendment that does not fit in the time or money there is."
+)
+
+# After a deep reading everyone starts from the same text, so agreeing with it is the easy
+# thing to do: each speaker is asked for what only their role would see.
+TEST_THE_READING = (
+    "There were no initial reports: one reviewer read everything and left the findings and the "
+    "proposal above. Your work is to put them to the test from your role, not to agree: look "
+    "for what the reading missed, what it got wrong and what its proposal or its order of work "
+    "would break or leave undone. If after looking you find nothing, say so in one sentence."
 )
 
 FINAL_ROUND_RULES = (
@@ -638,6 +746,8 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
     )
     answer: dict = {"items": [example]}
     on_findings = ""
+    if not is_final:
+        example["amendment"]["effort"] = "how much work it adds"
     votes_only = state.votes_only(round_number)
     if state.findings and not votes_only:
         answer["findings"] = [
@@ -648,6 +758,7 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
             answer["new_findings"] = [{"item": 1, "text": "...", "evidence": []}]
             on_findings += " " + NEW_FINDING_RULES
         on_findings += "\n"
+    tested = f"\n{TEST_THE_READING}" if state.deep_reading and round_number == 1 else ""
     prompt = f"""\
 {_summons(state)}
 
@@ -664,7 +775,8 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
 Round {round_number} of {state.rounds_planned}. Treat every agenda item in this answer, by its \
 number in "item".
 For each item: support, qualify or rebut, always with a reason, and say whose argument you \
-answer in "target". {NO_REPETITION}
+answer in "target". Your stance is about the text on the table as it stands now, with the \
+amendments already in it, not about how it was before. {NO_REPETITION}{tested}
 If you changed your position, set "changed_position" and say what convinced you.
 {on_findings}{rules}
 JSON shape: {json.dumps(answer, ensure_ascii=False)}"""
@@ -772,6 +884,8 @@ def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
 {_proposals(state)}
 
 {_amendment_outcomes(state)}
+
+{_reading(state) if state.reading else ""}
 
 {_findings(state) if state.findings else ""}
 

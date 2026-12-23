@@ -22,7 +22,7 @@ export function findingsList(view, folds) {
         " ",
         h("span", { class: "muted" }, tn("ui.room.findings_count", view.findings.length, { n: view.findings.length })),
       ),
-      h("p", { class: "small muted" }, t("ui.room.findings_note")),
+      h("p", { class: "small muted" }, t(view.deep_reading ? "ui.room.findings_note_reading" : "ui.room.findings_note")),
       h("ol", { class: "finding-list" }, view.findings.map((finding) => findingRow(view, finding))),
     ),
   );
@@ -39,14 +39,17 @@ function findingRow(view, finding) {
       "div",
       { class: "small muted" },
       view.items.length > 1 ? `${t("ui.room.item_number", { n: finding.position })} · ` : null,
-      finding.raised_by.length ? t("minutes.finding_raised_by", { names: names(view, finding.raised_by) }) : null,
+      finding.raised_by.length
+        ? t("minutes.finding_raised_by", { names: names(view, finding.raised_by) })
+        : finding.round === 0 ? t("minutes.finding_from_reading") : null,
       finding.round > 0 ? ` (${t("ui.room.finding_from_round", { n: finding.round })})` : null,
     ),
     h(
       "div",
       { class: "badges" },
       finding.seen_by_one && !finding.rebutted_by.length
-        ? h("span", { class: "badge alone" }, t("ui.room.finding_seen_by_one"))
+        ? h("span", { class: "badge alone" },
+            t(finding.raised_by.length ? "ui.room.finding_seen_by_one" : "ui.room.finding_unchecked"))
         : null,
       said("support", finding.confirmed_by),
       said("qualify", finding.qualified_by),
