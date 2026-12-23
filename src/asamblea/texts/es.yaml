@@ -564,7 +564,9 @@ ui:
     close_early: Pasar a la votación si no queda nada que debatir
     deep_reading: Empezar con una lectura a fondo y decidir después si va a la asamblea
     reading_first: "Primero se hace una lectura a fondo, que es una llamada. Con su resultado decides si lo llevas a la asamblea."
-    estimate_reading: "1 llamada para la lectura; unas {calls} en total si después va a la asamblea"
+    estimate_reading: "1 llamada para la lectura (unos {reading} tokens); unas {calls} en total si después va a la asamblea (unos {tokens} tokens)"
+    estimate_from_reviews: "según lo que gastaron {n} asambleas de este proyecto"
+    estimate_from_reviews_one: "según lo que gastó {n} asamblea de este proyecto"
     max_calls: Tope de llamadas
     max_calls_hint: Vacío para no poner tope.
     hours_available: Horas de trabajo disponibles
@@ -953,6 +955,37 @@ ui:
     count_abstain_many: "{n} abstenciones"
     backing: En qué se apoya
     all_findings: "Ver la lista de hallazgos ({n})"
+    attention_hours: sobre las horas disponibles
+    attention_citations: hallazgos con la cita no encontrada
+    attention_citations_one: hallazgo con la cita no encontrada
+    attention_unchecked: hallazgos que nadie contrastó
+    attention_unchecked_one: hallazgo que nadie contrastó
+    attention_nothing_own: ponentes sin aportación propia
+    attention_nothing_own_one: ponente sin aportación propia
+    attention_overlap: de coincidencia entre dos ponentes
+    attention_uncited: ficheros que nadie citó
+    attention_uncited_one: fichero que nadie citó
+    attention_detail: Ver el detalle
+    steps_before: Informes previos
+    steps_before_reading: Lectura a fondo
+    steps_rounds: En las rondas
+    steps_after: Lo que queda
+    steps_findings: hallazgos
+    steps_findings_one: hallazgo
+    steps_new: hallazgos nuevos
+    steps_new_one: hallazgo nuevo
+    steps_confirmed: comprobados
+    steps_confirmed_one: comprobado
+    steps_rebutted: rebatidos
+    steps_rebutted_one: rebatido
+    steps_amendments: enmiendas dentro
+    steps_amendments_one: enmienda dentro
+    steps_changes: cambios de postura
+    steps_changes_one: cambio de postura
+    steps_objections: objeciones en pie
+    steps_objections_one: objeción en pie
+    steps_nothing: Nada
+    steps_detail: Ver el detalle
     flow_origin_reading: de la lectura a fondo
     flow_origin_reports: de los informes previos
     flow_origin_rounds: nacidos en las rondas

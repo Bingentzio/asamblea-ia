@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from functools import cache
 from importlib import resources
 from pathlib import Path
+from statistics import median
 from typing import Literal, get_args
 
 import yaml
@@ -174,8 +175,12 @@ def estimate_tokens(
     connection_kind: str = "demo",
     read_chars: list[int] | None = None,
     searchers: int = 0,
+    deep_reading: bool = False,
 ) -> int:
     """Approximate tokens of a whole review, read and written.
+
+    With a deep reading first there are no reports: the reading reads everything once
+    (``estimate_reading_tokens``) and the rounds and the minutes follow.
 
     ``read_chars`` says how much of the material each speaker reads (by default,
     all of it): it goes whole in their initial report, and each round sends them
@@ -184,14 +189,62 @@ def estimate_tokens(
     """
     reads = read_chars if read_chars is not None else [context_chars] * speakers
     code = [chars // CHARS_PER_TOKEN for chars in reads]
-    total = speakers * _INSTRUCTIONS + sum(code) + searchers * _SEARCH
-    total += _INSTRUCTIONS + speakers * _STATEMENT  # the secretary: findings and proposal
+    per_call = _ANSWER + PROVIDER_OVERHEAD.get(connection_kind, 0)
+    if deep_reading:
+        total = estimate_reading_tokens(context_chars, connection_kind) - per_call
+    else:
+        total = speakers * _INSTRUCTIONS + sum(code) + searchers * _SEARCH
+        total += _INSTRUCTIONS + speakers * _STATEMENT  # the secretary: findings and proposal
     fragments = sum(min(c, _FRAGMENTS) for c in code) / speakers if speakers else 0
     for spoken in range(speakers, speakers * (rounds + 1)):
         total += _INSTRUCTIONS + round(fragments) + spoken * _STATEMENT
     total += _INSTRUCTIONS + speakers * (rounds + 1) * _STATEMENT
+    return total + estimate_calls(speakers, rounds, review_type, deep_reading) * per_call
+
+
+def estimate_reading_tokens(context_chars: int, connection_kind: str = "demo") -> int:
+    """Approximate tokens of the deep reading alone: everything sent, once, and its answer."""
     per_call = _ANSWER + PROVIDER_OVERHEAD.get(connection_kind, 0)
-    return total + estimate_calls(speakers, rounds, review_type) * per_call
+    return _INSTRUCTIONS + context_chars // CHARS_PER_TOKEN + per_call
+
+
+def typical_spending(conn: sqlite3.Connection, project_id: int, connection_id: int) -> dict:
+    """What a call of each task really spent in this project with this connection: the
+    median of tokens read (without the cache) and written, and how many assemblies it
+    comes from. The project's own past says more than any formula: same material, same
+    connection. Demo calls never count."""
+    rows = conn.execute(
+        "SELECT c.task, c.review_id,"
+        " c.input_tokens - c.cache_read_tokens + c.output_tokens AS tokens"
+        " FROM call_log c JOIN review r ON r.id = c.review_id"
+        " WHERE r.project_id = ? AND r.connection_id = ? AND c.is_demo = 0"
+        " AND c.response NOT LIKE '[error]%'",
+        (project_id, connection_id),
+    ).fetchall()
+    by_task: dict[str, list[int]] = {}
+    for row in rows:
+        by_task.setdefault(row["task"], []).append(row["tokens"])
+    return {
+        "per_call": {task: round(median(spent)) for task, spent in by_task.items()},
+        "reviews": len({row["review_id"] for row in rows}),
+    }
+
+
+def estimate_from_history(
+    typical: dict, speakers: int, rounds: int, deep_reading: bool
+) -> tuple[int, int] | None:
+    """(tokens of the reading, tokens of the whole review) from what past calls spent, or
+    None when the project has no real call of some task the review would make."""
+    spent = typical["per_call"]
+    before = ["deep_reading"] if deep_reading else ["initial_report", "proposal"]
+    if any(task not in spent for task in [*before, "statement", "minutes"]):
+        return None
+    if deep_reading:
+        first = spent["deep_reading"]
+    else:
+        first = speakers * spent["initial_report"] + spent["proposal"]
+    total = first + speakers * rounds * spent["statement"] + spent["minutes"]
+    return (first if deep_reading else 0), total
 
 
 def default_call_cap(connection_kind: str, estimated_calls: int) -> int | None:

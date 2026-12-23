@@ -5,7 +5,7 @@
 // change the estimate call `changed`, which redraws.
 import { errorBox, linkButton, person } from "../../components.js";
 import { h } from "../../dom.js";
-import { t } from "../../texts.js";
+import { t, tn } from "../../texts.js";
 import { accountName } from "../connections.js";
 import { options } from "./options.js";
 
@@ -54,14 +54,17 @@ export function conveneForm(ctx) {
 
 /** "Unas 17 llamadas y unos 130 mil tokens". */
 function estimate(preview, deepReading) {
+  const size = (tokens) =>
+    tokens === undefined ? "…" : tokens >= 1000 ? t("ui.project.thousands", { count: Math.round(tokens / 1000) }) : tokens;
   // With a deep reading first: one call, and the total only if it goes to the assembly.
-  if (deepReading) return t("ui.project.estimate_reading", { calls: preview?.estimated_calls ?? "…" });
-  if (!preview) return t("ui.project.estimate", { calls: "…", tokens: "…" });
-  const tokens = preview.estimated_tokens;
-  return t("ui.project.estimate", {
-    calls: preview.estimated_calls,
-    tokens: tokens >= 1000 ? t("ui.project.thousands", { count: Math.round(tokens / 1000) }) : tokens,
-  });
+  const text = deepReading
+    ? t("ui.project.estimate_reading", {
+        calls: preview?.estimated_calls ?? "…", reading: size(preview?.reading_tokens), tokens: size(preview?.estimated_tokens),
+      })
+    : t("ui.project.estimate", { calls: preview?.estimated_calls ?? "…", tokens: size(preview?.estimated_tokens) });
+  // Said only when the figure comes from this project's own real assemblies.
+  const past = preview?.estimate_from_reviews;
+  return past ? `${text} · ${tn("ui.project.estimate_from_reviews", past, { n: past })}` : text;
 }
 
 function connectionPicker({ state, form, setConnection }) {
