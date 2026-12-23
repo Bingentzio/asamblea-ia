@@ -6,7 +6,7 @@
 import { api } from "../api.js";
 import { avatar, byName, errorBox, filterCards, modelName, profileCard, profileSearch, readsLabel } from "../components.js";
 import { h } from "../dom.js";
-import { createScreen } from "../screen.js";
+import { actions, createScreen } from "../screen.js";
 import { t } from "../texts.js";
 import { createTeamsTab } from "./teams-tab.js";
 
@@ -30,10 +30,10 @@ export function showParticipants(main) {
     mode: "view", // view | edit | new | free
     form: null,
     error: null,
-    panelError: null,
     notice: null,
     tab: "profiles", // profiles | teams
   };
+  const run = actions(state, () => render());
   const teamsTab = createTeamsTab(() => render());
 
   load();
@@ -63,7 +63,7 @@ export function showParticipants(main) {
 
   function open(mode, profile = null) {
     state.mode = mode;
-    state.panelError = null;
+    state.actionError = null;
     state.notice = null;
     state.form = formOf(profile);
     render();
@@ -101,16 +101,13 @@ export function showParticipants(main) {
   }
 
   /** Run a change; show its error in the panel, or select what it returns. */
-  async function act(change, notice = null) {
-    try {
+  function act(change, notice = null) {
+    return run(async () => {
       const profile = await change();
       state.mode = "view";
       state.notice = notice;
       await load(profile?.id);
-    } catch (error) {
-      state.panelError = error;
-      render();
-    }
+    });
   }
 
   function save() {
@@ -123,17 +120,14 @@ export function showParticipants(main) {
     act(() => api.post(`/api/profiles/${profile.id}/duplicate`), t("ui.participants.duplicated"));
   }
 
-  async function remove(profile) {
+  function remove(profile) {
     if (!confirm(t("ui.participants.confirm_delete", { name: profile.name }))) return;
-    try {
+    run(async () => {
       await api.delete(`/api/profiles/${profile.id}`);
       state.selected = null;
       state.notice = t("ui.participants.deleted", { name: profile.name });
       await load();
-    } catch (error) {
-      state.panelError = error;
-      render();
-    }
+    });
   }
 
   function importFile() {
@@ -248,7 +242,7 @@ export function showParticipants(main) {
       onClick: () => {
         state.selected = p.id;
         state.mode = "view";
-        state.panelError = null;
+        state.actionError = null;
         state.notice = null;
         render();
         // On a narrow screen the panel is above the catalogue: bring it into view.
@@ -257,11 +251,10 @@ export function showParticipants(main) {
     });
   }
 
-
   function panel() {
     const top = [
       state.notice ? h("p", { class: "notice", role: "status" }, state.notice) : null,
-      state.panelError ? errorBox(state.panelError) : null,
+      state.actionError ? errorBox(state.actionError) : null,
     ];
     if (state.mode === "free") return [...top, freeForm()];
     if (state.mode === "new" || state.mode === "edit") return [...top, editForm()];
@@ -516,7 +509,7 @@ export function showParticipants(main) {
           class: "link",
           onClick: () => {
             state.mode = "view";
-            state.panelError = null;
+            state.actionError = null;
             render();
           },
         },

@@ -7,7 +7,7 @@ import { api } from "../../api.js";
 import { errorBox, mapLink } from "../../components.js";
 import { h } from "../../dom.js";
 import { setCurrentProject } from "../../app.js";
-import { createScreen } from "../../screen.js";
+import { actions, createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { reviewActions } from "../review-actions.js";
 import { agendaAndProposal } from "./agenda.js";
@@ -36,11 +36,11 @@ export function showRoom(main, reviewId) {
     project: null,
     current: null, // The call in progress, from "call_started": who is preparing to speak.
     error: null,
-    actionError: null,
     floor: { text: "", kind: "information" }, // What the person is typing between rounds.
     folds: new Map(), // Rounds of statements the person opened or closed.
     proposalWhole: false, // Long proposals are trimmed until the person asks to read them whole.
   };
+  const run = actions(state, () => render());
 
   const events = new EventSource(`/api/reviews/${reviewId}/events`);
   events.addEventListener("call_started", (event) => {
@@ -80,15 +80,10 @@ export function showRoom(main, reviewId) {
   }
 
   /** Something the person does (take the floor, continue...). True if it worked. */
-  async function act(path, body) {
-    state.actionError = null;
-    try {
+  function act(path, body) {
+    return run(async () => {
       state.view = await api.post(`/api/reviews/${reviewId}/${path}`, body);
-    } catch (error) {
-      state.actionError = error;
-    }
-    render();
-    return !state.actionError;
+    });
   }
 
   function render() {

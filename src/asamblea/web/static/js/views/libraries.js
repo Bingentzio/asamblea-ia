@@ -8,7 +8,7 @@ import { shortDate } from "../dates.js";
 import { errorBox } from "../components.js";
 import { h } from "../dom.js";
 import { app } from "../app.js";
-import { createScreen } from "../screen.js";
+import { actions, createScreen } from "../screen.js";
 import { t, tn } from "../texts.js";
 
 export function showLibraries(main) {
@@ -17,9 +17,9 @@ export function showLibraries(main) {
     libraries: null,
     openId: null, // the library shown on the right
     open: null, // { library, documents, missing_folders }
-    error: null,
-    busy: false,
+    error: null, // Reading them failed.
   };
+  const run = actions(state, () => render());
   const form = { name: "", description: "", folder: "" };
 
   load();
@@ -46,17 +46,15 @@ export function showLibraries(main) {
     state.open = await api.get(`/api/libraries/${state.openId}`);
   }
 
-  async function act(action) {
-    state.busy = true;
-    render();
-    try {
-      await action();
-      state.error = null;
-    } catch (error) {
-      state.error = error;
-    }
-    state.busy = false;
-    await load();
+  // A change, then the libraries read again (also when it fails: something may have changed).
+  function act(action) {
+    return run(async () => {
+      try {
+        await action();
+      } finally {
+        await load();
+      }
+    });
   }
 
   function create(event) {
@@ -109,7 +107,7 @@ export function showLibraries(main) {
         { class: "page-header" },
         h("div", {}, h("h1", {}, t("ui.libraries.title")), h("p", { class: "muted" }, t("ui.libraries.intro"))),
       ),
-      state.error ? errorBox(state.error) : null,
+      state.actionError || state.error ? errorBox(state.actionError ?? state.error) : null,
       h(
         "div",
         { class: "columns" },

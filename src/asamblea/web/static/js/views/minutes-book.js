@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { longDate, monthOf, shortDate } from "../dates.js";
 import { errorBox } from "../components.js";
 import { h } from "../dom.js";
-import { createScreen } from "../screen.js";
+import { actions, createScreen } from "../screen.js";
 import { t } from "../texts.js";
 import { projectSwitcher } from "./project/index.js";
 
@@ -33,13 +33,13 @@ export function showMinutesBook(main, projectId) {
     book: null,
     query: "",
     error: null, // Loading failed: the whole screen shows it.
-    actionError: null, // An action failed: shown above the lists.
     editing: null, // { kind: "task" | "follow", id }: the one open form.
     draft: {},
     filter: "all",
     shown: PAGE, // How many minutes are shown, of those that pass the filter.
     opened: new Set(), // Lists of what is pending shown whole.
   };
+  const run = actions(state, () => render());
   let searchTimer = null;
 
   load();
@@ -71,16 +71,12 @@ export function showMinutesBook(main, projectId) {
   }
 
   /** Run a change, close the form and read the book again. */
-  async function act(change) {
-    try {
+  function act(change) {
+    return run(async () => {
       await change();
       state.editing = null;
-      state.actionError = null;
       await load();
-    } catch (error) {
-      state.actionError = error;
-      render();
-    }
+    });
   }
 
   function edit(kind, id, draft) {

@@ -1,6 +1,7 @@
 // Teams, in Participantes: groups of profiles convened with one click. They are made here,
 // for the whole workspace; each project chooses which ones it uses in «Editar proyecto».
 import { api } from "../api.js";
+import { actions } from "../screen.js";
 import { app } from "../app.js";
 import { avatar, byName, errorBox, filterCards, profileCard, profileSearch } from "../components.js";
 import { h } from "../dom.js";
@@ -15,10 +16,10 @@ export function createTeamsTab(redraw) {
     teams: null,
     error: null,
     editing: null, // { id: number | null, name, profile_ids }: the team being made or changed.
-    formError: null,
     notice: null,
     query: "",
   };
+  const run = actions(state, () => redraw());
 
   async function load() {
     try {
@@ -34,36 +35,30 @@ export function createTeamsTab(redraw) {
     state.editing = team
       ? { id: team.id, name: team.name, profile_ids: [...team.profile_ids] }
       : { id: null, name: "", profile_ids: [] };
-    state.formError = null;
+    state.actionError = null;
     state.notice = null;
     redraw();
   }
 
-  async function save() {
+  function save() {
     const e = state.editing;
-    try {
+    run(async () => {
       const body = { name: e.name, profile_ids: e.profile_ids };
       if (e.id) await api.put(`/api/teams/${e.id}`, body);
       else await api.post(`/api/workspaces/${app.workspace.id}/teams`, body);
       state.editing = null;
       state.notice = t("ui.teams.saved");
       await load();
-    } catch (error) {
-      state.formError = error;
-      redraw();
-    }
+    });
   }
 
-  async function remove(team) {
+  function remove(team) {
     if (!confirm(t("ui.teams.remove_confirm", { name: team.name }))) return;
-    try {
+    run(async () => {
       await api.delete(`/api/teams/${team.id}`);
       if (state.editing?.id === team.id) state.editing = null;
       await load();
-    } catch (error) {
-      state.error = error;
-      redraw();
-    }
+    });
   }
 
   function toggle(id) {
@@ -86,6 +81,7 @@ export function createTeamsTab(redraw) {
         h("p", { class: "muted" }, t("ui.teams.intro")),
         state.notice ? h("p", { class: "notice", role: "status" }, state.notice) : null,
         state.error ? errorBox(state.error) : null,
+        state.actionError && !state.editing ? errorBox(state.actionError) : null,
         state.teams.length
           ? h("ul", { class: "team-cards" }, state.teams.map((team) => teamCard(team, byId)))
           : h("p", { class: "muted" }, t("ui.teams.none")),
@@ -145,7 +141,7 @@ export function createTeamsTab(redraw) {
         },
       },
       h("h2", {}, e.id ? t("ui.teams.edit_title") : t("ui.teams.new_title")),
-      state.formError ? errorBox(state.formError) : null,
+      state.actionError ? errorBox(state.actionError) : null,
       h(
         "label",
         { class: "field" },

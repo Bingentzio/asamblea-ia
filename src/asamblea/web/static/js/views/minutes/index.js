@@ -3,7 +3,7 @@ import { api } from "../../api.js";
 import { errorBox, mapLink } from "../../components.js";
 import { h } from "../../dom.js";
 import { setCurrentProject } from "../../app.js";
-import { createScreen } from "../../screen.js";
+import { actions, createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { minutesDocument } from "./document.js";
 import { reviewActions } from "../review-actions.js";
@@ -17,7 +17,6 @@ export function showMinutes(main, reviewId) {
     view: null,
     minutes: null,
     error: null,
-    actionError: null,
     // What the person is typing, kept apart so redraws never lose it:
     draft: null, // The corrected Markdown, while correcting.
     decision: { value: null, reason: null }, // Until saved.
@@ -27,6 +26,8 @@ export function showMinutes(main, reviewId) {
     asking: { target: "secretary", text: "" },
     questionError: null,
   };
+  // Something the person does here; true if it worked.
+  const attempt = actions(state, () => render());
   let closed = false;
   let pollTimer = null;
 
@@ -116,17 +117,6 @@ export function showMinutes(main, reviewId) {
     return attempt(async () => {
       state.minutes = await api[method](`${base}/${path}`, body);
     });
-  }
-
-  async function attempt(action) {
-    state.actionError = null;
-    try {
-      await action();
-    } catch (error) {
-      state.actionError = error;
-    }
-    render();
-    return !state.actionError;
   }
 
   function render() {
