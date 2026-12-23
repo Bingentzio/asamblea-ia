@@ -496,7 +496,9 @@ AMENDMENT_RULES = (
 )
 
 FINAL_ROUND_RULES = (
-    "This is the last round. Do not present new amendments: they would not be debated and "
+    "This is the last round, and it is blind: everyone answers at the same time, so you do not "
+    "see what the others say in it and they do not see you. Give your final word on your own. "
+    "Do not present new amendments: they would not be debated and "
     "would only be recorded as alternatives. Support or object to the pending ones. Vote on "
     "every item. Your vote is on the text that will remain: the proposal on the table plus the "
     "pending amendments nobody objects to. Do not make your vote depend on an amendment; use "

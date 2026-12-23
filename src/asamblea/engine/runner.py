@@ -5,8 +5,8 @@
    next already sees which quotes were verified.
 3. First proposal per item: one secretary call, or the decision itself.
 4. Rounds. Between rounds the review pauses so the person can ask for the
-   floor, continue or adjourn. Speakers vote in the last round; adjourning makes
-   the next round the last one.
+   floor, continue or adjourn. Speakers vote in the last round, each without
+   seeing what the others say in it; adjourning makes the next round the last one.
 5. Minutes, written by the secretary, as a draft.
 
 Every call is logged as soon as it returns, and counts towards the cap even if
@@ -100,15 +100,16 @@ class ReviewRunner:
             raise
         return self._load(review_id)
 
-    def _load(self, review_id: int) -> ReviewState:
+    def _load(self, review_id: int, before_round: int | None = None) -> ReviewState:
         """The review as it is now, read before each step because every answer changes it.
-        Its files are stored when it is convened and never change: their text is read once."""
+        Its files are stored when it is convened and never change: their text is read once.
+        ``before_round``: the debate as it was when that round started."""
         files = self._files.get(review_id)
         if files is None:
-            state = load_review(self.conn, review_id)
-            self._files[review_id] = state.files
-            return state
-        return load_review(self.conn, review_id, with_contents=False).model_copy(update={"files": files})
+            files = self._files[review_id] = load_review(self.conn, review_id).files
+        return load_review(
+            self.conn, review_id, with_contents=False, before_round=before_round
+        ).model_copy(update={"files": files})
 
     # --- steps ---------------------------------------------------------------------
 
@@ -162,7 +163,12 @@ class ReviewRunner:
             if state.statement_of(profile_id, round_number):
                 continue
             profile = state.speaker(profile_id)
-            call_id, result = self._call(state, prompts.statement(state, profile, round_number))
+            # The last round is blind: everyone gives their final word and votes without
+            # seeing what the others say in it, so nobody votes after the first to speak.
+            seen = state
+            if round_number == state.final_round:
+                seen = self._load(review_id, before_round=round_number)
+            call_id, result = self._call(state, prompts.statement(seen, profile, round_number))
             answer = parse_answer(result.text, StatementAnswer)
             self._save_statement(state, profile_id, round_number, turn, call_id, answer)
         state = self._load(review_id)

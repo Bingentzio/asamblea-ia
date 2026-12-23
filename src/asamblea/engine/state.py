@@ -182,9 +182,19 @@ class ReviewState(BaseModel):
         return "\n".join(parts)
 
 
-def load_review(conn: sqlite3.Connection, review_id: int, with_contents: bool = True) -> ReviewState:
+def load_review(
+    conn: sqlite3.Connection,
+    review_id: int,
+    with_contents: bool = True,
+    before_round: int | None = None,
+) -> ReviewState:
     """Everything about a review, read in one go: the engine and the screens work from it.
-    The screens only list the files sent: ``with_contents=False`` leaves their text out."""
+    The screens only list the files sent: ``with_contents=False`` leaves their text out.
+
+    ``before_round`` gives the debate as it was when that round started: nothing said in
+    it or later. The last round is prepared with it, so nobody sees the others' final word.
+    """
+    until = before_round if before_round is not None else _NO_LIMIT
     row = conn.execute(
         "SELECT r.*, p.name AS project_name, p.context AS project_context,"
         " p.priorities AS project_priorities"
@@ -208,8 +218,8 @@ def load_review(conn: sqlite3.Connection, review_id: int, with_contents: bool = 
         )
     ]
     files, files_on_request, file_fragments = _load_files(conn, review_id, with_contents)
-    amendments_by_stance = _load_amendments(conn, review_id)
-    statements = _load_statements(conn, review_id, amendments_by_stance)
+    amendments_by_stance = _load_amendments(conn, review_id, until)
+    statements = _load_statements(conn, review_id, amendments_by_stance, until)
     proposals, versions, originals = _load_proposals(conn, review_id)
     votes = [
         VoteRecord(
@@ -268,6 +278,9 @@ def load_review(conn: sqlite3.Connection, review_id: int, with_contents: bool = 
     )
 
 
+_NO_LIMIT = 1_000_000  # a round number no review reaches
+
+
 def _load_files(
     conn: sqlite3.Connection, review_id: int, with_contents: bool = True
 ) -> tuple[dict[str, str], list[str], dict[str, list[list[int]]]]:
@@ -290,16 +303,19 @@ def _load_files(
     return files, files_on_request, fragments
 
 
-def _load_amendments(conn: sqlite3.Connection, review_id: int) -> dict[int, AmendmentRecord]:
-    """Amendments by the stance that presented them, numbered in order."""
+def _load_amendments(
+    conn: sqlite3.Connection, review_id: int, until: int = _NO_LIMIT
+) -> dict[int, AmendmentRecord]:
+    """Amendments by the stance that presented them, numbered in order. Only what was
+    said before round ``until``."""
 
     # amendment id -> speaker -> (statement id, "support" or "objection"), the last one said.
     said: dict[int, dict[str, tuple[int, str]]] = {}
     for kind, table in (("support", "amendment_support"), ("objection", "amendment_objection")):
         for r in conn.execute(
             f"SELECT x.amendment_id, s.profile_id, s.id AS statement_id FROM {table} x"
-            " JOIN statement s ON s.id = x.statement_id WHERE s.review_id = ?",
-            (review_id,),
+            " JOIN statement s ON s.id = x.statement_id WHERE s.review_id = ? AND s.round < ?",
+            (review_id, until),
         ):
             by_speaker = said.setdefault(r["amendment_id"], {})
             before = by_speaker.get(r["profile_id"])
@@ -311,8 +327,8 @@ def _load_amendments(conn: sqlite3.Connection, review_id: int) -> dict[int, Amen
     for r in conn.execute(
         "SELECT a.*, s.profile_id, s.id AS statement_id FROM amendment a"
         " JOIN stance st ON st.id = a.stance_id JOIN statement s ON s.id = st.statement_id"
-        " WHERE s.review_id = ? ORDER BY a.id",
-        (review_id,),
+        " WHERE s.review_id = ? AND s.round < ? ORDER BY a.id",
+        (review_id, until),
     ):
         amendments_by_stance[r["stance_id"]] = AmendmentRecord(
             id=r["id"],
@@ -346,7 +362,10 @@ def _positions(proposer_id: str, proposed_in: int, said: dict[str, tuple[int, st
 
 
 def _load_statements(
-    conn: sqlite3.Connection, review_id: int, amendments_by_stance: dict[int, AmendmentRecord]
+    conn: sqlite3.Connection,
+    review_id: int,
+    amendments_by_stance: dict[int, AmendmentRecord],
+    until: int = _NO_LIMIT,
 ) -> list[StatementRecord]:
     """Statements in order, each with its stances, their evidence and amendment."""
     evidence_by_stance: dict[int, list[EvidenceRecord]] = {}
@@ -389,7 +408,8 @@ def _load_statements(
             stances=stances_by_statement.get(r["id"], []),
         )
         for r in conn.execute(
-            "SELECT * FROM statement WHERE review_id = ? ORDER BY round, turn", (review_id,)
+            "SELECT * FROM statement WHERE review_id = ? AND round < ? ORDER BY round, turn",
+            (review_id, until),
         )
     ]
 

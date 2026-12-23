@@ -293,6 +293,13 @@ minutes:
   supported_by: "La apoyaban: {names}."
   objected_by: "Se opusieron: {names}."
   preferred: "Prefería la enmienda {numbers}, que quedó fuera."
+  contribution: Qué aportó el debate
+  contribution_note: "Lo que cambiaron las rondas respecto a los informes previos, contado sin IA."
+  position_change: "{name} cambió de postura en el punto {position}: de «{before}» a «{after}»."
+  convinced_by: "Le convenció: {reason}"
+  contribution_amendments: "Enmiendas que entraron en la propuesta: {numbers}."
+  contribution_objections: "Objeciones con pruebas que siguen en pie: {count}."
+  contribution_nothing: "Nada: las rondas no cambiaron ninguna postura ni el texto de la propuesta."
   evidence: Respaldo
   evidence_line: "{label}: {count}"
   citations_line: "Citas: {details}"

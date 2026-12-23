@@ -28,6 +28,7 @@ export function minutesSummary(view, minutes) {
     disagreements(view, minutes.payload),
     assumptions(secretary.assumptions_to_check),
     alternatives(view, items),
+    contribution(view, minutes.payload.contribution),
     backing(minutes.payload.evidence_basis),
   ];
 }
@@ -103,6 +104,33 @@ function finalProposals(items) {
           : h("span", { class: "small muted" }, " ", t("ui.minutes.unchanged")),
       ),
     ),
+  );
+}
+
+/** What the rounds added to the initial reports, counted without AI. Older minutes lack it. */
+function contribution(view, added) {
+  if (!added) return null;
+  const lines = added.position_changes.map((change) => {
+    const line = t("minutes.position_change", {
+      name: speakerOf(view, change.profile_id).name,
+      position: change.position,
+      before: t(`stances.${change.before}`),
+      after: t(`stances.${change.after}`),
+    });
+    return change.convinced_by ? `${line} ${t("minutes.convinced_by", { reason: change.convinced_by })}` : line;
+  });
+  if (added.amendments_incorporated.length) {
+    lines.push(t("minutes.contribution_amendments", { numbers: added.amendments_incorporated.join(", ") }));
+  }
+  if (added.objections_standing) {
+    lines.push(t("minutes.contribution_objections", { count: added.objections_standing }));
+  }
+  if (!lines.length) lines.push(t("minutes.contribution_nothing"));
+  return section(
+    "contribution",
+    t("minutes.contribution"),
+    h("p", { class: "small muted" }, t("minutes.contribution_note")),
+    list(lines),
   );
 }
 

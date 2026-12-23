@@ -187,6 +187,57 @@ def test_answered_objection_does_not_block(db, convene, scripted):
     assert moderator.unanswered_objections(state, state.items[0].id) == []
 
 
+def test_objection_answered_once_stays_answered_when_repeated(db, convene, scripted):
+    # Security objects in round 1 and is answered; repeating it in the last round, where
+    # nobody can reply, does not bring it back: who speaks last does not decide.
+    provider = scripted({
+        ("statement", "security", 1): {"stance": "rebut", "evidence": VERIFIED},
+        ("statement", "qa", 1): {"stance": "qualify", "target": "security"},
+        ("statement", "security", 2): {"stance": "rebut", "evidence": VERIFIED},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    assert moderator.unanswered_objections(state, state.items[0].id) == []
+
+
+def test_last_round_is_blind(db, convene, scripted):
+    provider = scripted({
+        ("statement", "security", 1): {"reason": "dicho en la ronda uno"},
+        ("statement", "security", 2): {"reason": "dicho en la ronda final"},
+        ("statement", "qa", 2): {"reason": "dicho en la ronda final"},
+    })
+    ReviewRunner(db, provider).run(convene())
+    final = [r for r in provider.requests if r.task == "statement" and r.round == 2]
+    assert len(final) == 3
+    # Everyone reads round 1; nobody reads what the others say in the last round.
+    assert all("dicho en la ronda uno" in r.prompt for r in final)
+    assert not any("dicho en la ronda final" in r.prompt for r in final)
+    # The secretary does read it, to write the minutes.
+    assert "dicho en la ronda final" in provider.requests[-1].prompt
+
+
+def test_minutes_say_what_the_debate_added(db, convene, scripted):
+    amendment = {"old_text": "cinco veces", "new_text": "tres veces"}
+    provider = scripted({
+        ("initial_report", "qa", 0): {"stance": "rebut"},
+        ("statement", "qa", 1): {"stance": "support", "changed_position": True,
+                                 "convinced_by": "el dato de los reintentos", "amendment": amendment},
+    })
+    ReviewRunner(db, provider).run(convene())
+    row = db.execute("SELECT payload, markdown FROM minutes").fetchone()
+    added = json.loads(row["payload"])["contribution"]
+    assert added["rounds"] == 2 and added["amendments_incorporated"] == [1]
+    [change] = added["position_changes"]
+    assert (change["profile_id"], change["before"], change["after"]) == ("qa", "rebut", "support")
+    assert "## Qué aportó el debate" in row["markdown"]
+    assert "de «Rebate» a «Apoya». Le convenció: el dato de los reintentos" in row["markdown"]
+
+
+def test_minutes_say_so_when_the_debate_added_nothing(db, convene, scripted):
+    ReviewRunner(db, scripted()).run(convene())
+    markdown = db.execute("SELECT markdown FROM minutes").fetchone()["markdown"]
+    assert "Nada: las rondas no cambiaron ninguna postura ni el texto de la propuesta." in markdown
+
+
 def test_jsonl_export_has_every_call_in_order(db, convene):
     review_id = convene()
     ReviewRunner(db).run(review_id)

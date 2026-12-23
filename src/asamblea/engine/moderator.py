@@ -8,6 +8,8 @@
   not debated, so they also stay as alternatives.
 * Outcome of an item: a rebuttal backed by a verified citation that nobody
   answered keeps the item as a disagreement, even if the vote is won.
+* What the debate added to the initial reports: who changed position, which
+  amendments went in and which objections stand.
 """
 
 from __future__ import annotations
@@ -120,28 +122,37 @@ def _timeline(state: ReviewState, agenda_item_id: int) -> list[tuple[int, int, s
 
 def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objection]:
     """Rebuttals of the proposal with a verified citation that no one has qualified or
-    rebutted since.
+    rebutted since they were first made.
 
-    Only each speaker's latest stance counts: an objection withdrawn later does not.
-    A rebuttal aimed at another speaker is not an objection to the proposal: it is
-    often its defence.
+    An objection is what a speaker keeps saying: their last statements in a row that
+    rebut the proposal. It stands if their latest stance still rebuts it (one withdrawn
+    later does not count), any of those statements has a verified citation and nobody
+    has answered them since the first. So who speaks last does not matter: an objection
+    answered in round 1 and simply repeated in the last round was answered. A rebuttal
+    aimed at another speaker is not an objection to the proposal: it is often its defence.
     """
     timeline = _timeline(state, agenda_item_id)
-    latest: dict[str, int] = {}
+    by_speaker: dict[str, list[int]] = {}
     for index, (_, _, profile_id, _) in enumerate(timeline):
-        latest[profile_id] = index
+        by_speaker.setdefault(profile_id, []).append(index)
     found: list[Objection] = []
-    for profile_id, index in latest.items():
-        round_number, _, _, stance = timeline[index]
-        if stance.stance != "rebut" or stance.target is not None:
+    for profile_id, indexes in by_speaker.items():
+        kept: list[int] = []  # their last statements in a row that rebut the proposal
+        for index in reversed(indexes):
+            stance = timeline[index][3]
+            if stance.stance != "rebut" or stance.target is not None:
+                break
+            kept.append(index)
+        if not kept:
             continue
-        if not any(e.check_status == "verified" for e in stance.evidence):
+        if not any(e.check_status == "verified" for i in kept for e in timeline[i][3].evidence):
             continue
         answered = any(
             other != profile_id and later.target == profile_id and later.stance in ("qualify", "rebut")
-            for (_, _, other, later) in timeline[index + 1 :]
+            for (_, _, other, later) in timeline[kept[-1] + 1 :]
         )
         if not answered:
+            round_number, _, _, stance = timeline[kept[0]]
             found.append(Objection(profile_id, round_number, stance))
     return found
 
@@ -174,3 +185,46 @@ def item_outcome(state: ReviewState, agenda_item_id: int) -> Outcome:
     if counts["against"] > counts["for"]:
         return "rejected"
     return "no_majority"
+
+
+# --- what the debate added ------------------------------------------------------------------
+
+
+def position_changes(state: ReviewState) -> list[dict]:
+    """Speakers whose last stance on a proposal differs from their initial report.
+
+    Read from the stances themselves, not from what the model says about itself. Stances
+    aimed at another speaker are about that argument, not about the proposal.
+    """
+    changes = []
+    for item in state.items:
+        for speaker in state.speakers:
+            said = [
+                (round_number, stance)
+                for round_number, _, profile_id, stance in _timeline(state, item.id)
+                if profile_id == speaker.id and (round_number == 0 or stance.target is None)
+            ]
+            if len(said) < 2 or said[0][0] != 0 or said[-1][1].stance == said[0][1].stance:
+                continue
+            reasons = [s.convinced_by for _, s in said if s.changed_position and s.convinced_by]
+            changes.append(
+                {
+                    "profile_id": speaker.id,
+                    "position": item.position,
+                    "before": said[0][1].stance,
+                    "after": said[-1][1].stance,
+                    "convinced_by": reasons[-1] if reasons else "",
+                }
+            )
+    return changes
+
+
+def debate_contribution(state: ReviewState) -> dict:
+    """What the rounds added to the initial reports, counted without AI: whether the
+    debate was worth what it cost."""
+    return {
+        "rounds": state.last_completed_round,
+        "position_changes": position_changes(state),
+        "amendments_incorporated": [a.number for a in state.amendments if a.status == "incorporated"],
+        "objections_standing": sum(len(unanswered_objections(state, i.id)) for i in state.items),
+    }

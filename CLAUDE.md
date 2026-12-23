@@ -175,8 +175,8 @@ Cada argumento indica su respaldo: código, documento, dato aportado por la pers
 4. **Comprobación de citas, sin IA.** La app verifica que existe lo citado: fichero, línea y texto en el código; documento, apartado y texto en la documentación. Estados: comprobada, encontrada en otro lugar, no encontrada, suposición. Confirma que la cita existe, no que el argumento sea correcto.
 5. **Rondas.** Dos por defecto. Cada uno apoya, matiza o rebate, siempre con motivo, y puede presentar una enmienda. Si cambia de postura, dice qué le convenció. Todos los puntos se tratan en la misma llamada, para no multiplicar el gasto.
 6. **Pedir la palabra.** Entre rondas la persona puede añadir información, corregir o levantar la sesión.
-7. **Votación.** Los ponentes votan cada punto en su última intervención: a favor, en contra o abstención, con una frase de motivo. Después votan los asistentes y la persona. Es consultiva.
-8. **Acta.** La redacta la secretaria, que no opina: resumen, confianza y en qué se apoya, acuerdos por punto, qué haría cambiar cada uno, desacuerdos, opiniones particulares, tareas, suposiciones por comprobar y propuesta final. Se guarda en Markdown, con formato de ADR.
+7. **Votación.** Los ponentes votan cada punto en su última intervención: a favor, en contra o abstención, con una frase de motivo. La última ronda es a ciegas: nadie ve lo que dicen los demás en ella, para que nadie vote siguiendo al primero. Si la persona levanta la sesión antes, la ronda siguiente pasa a ser la última. Después votan los asistentes y la persona. Es consultiva.
+8. **Acta.** La redacta la secretaria, que no opina: resumen, confianza y en qué se apoya, acuerdos por punto, qué haría cambiar cada uno, desacuerdos, opiniones particulares, tareas, suposiciones por comprobar y propuesta final. La app añade, sin IA, qué aportó el debate respecto a los informes previos: cambios de postura, enmiendas incorporadas y objeciones en pie. Se guarda en Markdown, con formato de ADR.
 9. **Decisión y aprobación.** La persona decide, corrige el borrador si hace falta y lo aprueba.
 
 **Ponentes y asistentes**
@@ -190,7 +190,7 @@ Cada argumento indica su respaldo: código, documento, dato aportado por la pers
 
 **Llamadas:** con 5 participantes y 2 rondas son 17: 5 informes, 1 propuesta, 10 intervenciones y 1 acta. Cada 10 asistentes suman 1 llamada.
 
-**Objeción con pruebas:** si alguien se opone con una cita comprobada y nadie la responde, el punto no puede figurar como acuerdo. Queda como desacuerdo, aunque gane la votación. Las prioridades del proyecto sirven para desempatar.
+**Objeción con pruebas:** si alguien se opone con una cita comprobada y nadie la responde, el punto no puede figurar como acuerdo. Queda como desacuerdo, aunque gane la votación. Cuenta como respondida si alguien le contestó desde que la planteó, aunque después la repita: no depende de quién hable el último. Las prioridades del proyecto sirven para desempatar.
 
 Modo rápido: tres participantes y una ronda.
 

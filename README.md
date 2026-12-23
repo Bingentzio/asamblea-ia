@@ -34,11 +34,11 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Enmiendas:**
   - Cada ponente puede apoyar u oponerse a las pendientes.
   - Una enmienda se incorpora si nadie se opone en la ronda siguiente. Si alguien se opone, queda como alternativa en el acta, con quién la apoyaba y quién se opuso.
-  - En la última ronda se vota el texto que queda.
+  - En la última ronda se vota el texto que queda. Es a ciegas: nadie ve lo que dicen los demás en ella, para que nadie vote siguiendo al primero.
 - **Sin repeticiones:** los ponentes no repiten lo ya dicho y la secretaria dice cada cosa una sola vez.
 - **Un modelo por ficha:** con Claude Code, cada ponente habla con el modelo de su ficha (`model:` en su YAML: `opus`, `sonnet`, `haiku` o un nombre completo como `claude-opus-5-5`). Sin él, usa el de la conexión, igual que la secretaria. De serie, Opus para los perfiles más técnicos y el abogado del diablo, Sonnet para la mayoría y Haiku para las voces de usuario. Al convocar se ve al pasar el ratón por cada cara, y se cambia en Participantes, en la propia ficha: en una de serie, el cambio crea una copia tuya que la sustituye en el catálogo, porque las de serie no se tocan.
 - **Citas comprobadas sin IA:** comprobada, encontrada en otro lugar, no encontrada o suposición.
-- **Objeción con pruebas:** una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación.
+- **Objeción con pruebas:** una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación. Si alguien le contestó, repetirla después no la reabre.
 - **Qué recibe cada ponente:**
   - El código va entero solo en los informes previos, hasta 120 KB por defecto.
   - Con Claude Code, lo marcado que no cabe entero va a la carpeta de trabajo, y los ponentes lo abren si lo necesitan.
@@ -54,7 +54,8 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 
 ### El acta
 
-- **Orden:** primero el resultado, con la propuesta final de cada punto. Después, acuerdos, tareas, votación, desacuerdos, enmiendas que quedaron fuera, suposiciones por comprobar y en qué se apoya.
+- **Orden:** primero el resultado, con la propuesta final de cada punto. Después, acuerdos, tareas, votación, desacuerdos, enmiendas que quedaron fuera, suposiciones por comprobar, qué aportó el debate y en qué se apoya.
+- **Qué aportó el debate:** lo que cambiaron las rondas respecto a los informes previos, contado sin IA: quién cambió de postura, qué enmiendas entraron y qué objeciones siguen en pie. Si no cambió nada, lo dice.
 - **Al validar una decisión,** el acta dice primero si la decisión, tal como se tomó, se sostiene, solo se sostiene con cambios o no se sostiene. Lo calcula con reglas, sin IA. Debajo muestra la decisión original, qué fallaría si se mantiene tal cual y, aparte, el texto enmendado que votaron los ponentes.
 - **Enmiendas y votos:** cada ponente cuenta una vez, con lo último que dijo. «Prefería la enmienda N» solo aparece si seguía apoyándola al final.
 - **Tu voto** se muestra aparte y nunca se suma al de los ponentes.

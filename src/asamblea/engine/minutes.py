@@ -82,6 +82,7 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
         "items": items,
         "evidence_basis": dict(Counter(e.basis for e in evidence)),
         "citation_status": dict(Counter(e.check_status for e in evidence if e.check_status)),
+        "contribution": moderator.debate_contribution(state),
         "speakers": {p.id: p.label for p in state.speakers},
         "files_sent": len(state.files),
         "files_on_request": len(state.files_on_request),
@@ -198,6 +199,7 @@ def render_markdown(
     names = payload["speakers"]
     alternatives = [amendment_line(a, names) for item in payload["items"] for a in item["alternatives"]]
     out += _section("alternatives", alternatives)
+    out += _contribution(payload)
     out += _evidence(payload)
     out += _context(state, payload)
     out += [
@@ -414,6 +416,35 @@ def _disagreements(payload: dict) -> list[str]:
         for d in secretary["dissents"]
     ]
     return _section("disagreements", lines)
+
+
+def _contribution(payload: dict) -> list[str]:
+    """What the rounds added to the initial reports. Older minutes do not have it."""
+    added = payload.get("contribution")
+    if added is None:
+        return []
+    names = payload["speakers"]
+    lines = []
+    for change in added["position_changes"]:
+        line = text(
+            "minutes.position_change",
+            name=names.get(change["profile_id"], change["profile_id"]),
+            position=change["position"],
+            before=text("stances." + change["before"]),
+            after=text("stances." + change["after"]),
+        )
+        if change["convinced_by"]:
+            line += " " + text("minutes.convinced_by", reason=change["convinced_by"])
+        lines.append(line)
+    if added["amendments_incorporated"]:
+        numbers = ", ".join(str(n) for n in added["amendments_incorporated"])
+        lines.append(text("minutes.contribution_amendments", numbers=numbers))
+    if added["objections_standing"]:
+        lines.append(text("minutes.contribution_objections", count=added["objections_standing"]))
+    if not lines:
+        lines = [text("minutes.contribution_nothing")]
+    return ["", f"## {text('minutes.contribution')}", "", text("minutes.contribution_note"), "",
+            *[f"- {line}" for line in lines]]
 
 
 def _evidence(payload: dict) -> list[str]:
