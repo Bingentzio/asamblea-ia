@@ -28,3 +28,13 @@ def test_kinds_not_built_yet_say_so():
     connection = connections.Connection(id=1, workspace_id=1, name="x", kind="claude_api", model="m")
     with pytest.raises(ConnectionNotAvailable):
         connections.provider_for(connection)
+
+
+def test_a_connection_with_an_unfinished_review_is_not_removed(db, project, convene):
+    workspace = workspaces.list_workspaces(db)[0]
+    claude = connections.create_claude_code_connection(db, workspace.id, "Mía", "", None)
+    review_id = convene(connection_id=claude.id)
+    with pytest.raises(connections.ConnectionSetupError, match="in_use"):
+        connections.delete_connection(db, claude.id)
+    db.execute("UPDATE review SET status = 'approved' WHERE id = ?", (review_id,))
+    connections.delete_connection(db, claude.id)  # a finished review no longer needs it

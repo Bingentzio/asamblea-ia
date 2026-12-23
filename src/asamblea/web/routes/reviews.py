@@ -6,14 +6,14 @@ import asyncio
 import json
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import PlainTextResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from asamblea.engine import minutes, profiles, reviews, tags
+from asamblea.engine import minutes, profiles, questions, reviews, tags
 from asamblea.engine.connections import kind_of
 from asamblea.engine.export import export_call_log
-from asamblea.texts import text
+from asamblea.engine.materials import reads_file
 from asamblea.web.deps import ArchiveInput, Db, Jobs, conflict, not_found
 from asamblea.web.jobs import ReviewBusy
 from asamblea.web.views import ReviewView, load_view
@@ -24,10 +24,7 @@ KEEPALIVE_SECONDS = 15
 
 
 def _view(db, jobs, review_id: int) -> ReviewView:
-    try:
-        return load_view(db, review_id, jobs.is_running(review_id))
-    except LookupError:
-        raise not_found() from None
+    return load_view(db, review_id, jobs.is_running(review_id))
 
 
 def _require(db, review_id: int) -> None:
@@ -39,12 +36,17 @@ def _require(db, review_id: int) -> None:
 # --- before convening ---------------------------------------------------------------
 
 
+class SentFile(BaseModel):
+    path: str
+    size: int
+
+
 class PreviewInput(BaseModel):
     review_type: reviews.ReviewType
     speaker_ids: list[str]
-    rounds: int = reviews.DEFAULT_ROUNDS
-    # Characters of code and documents ticked, to estimate tokens.
-    context_chars: int = 0
+    rounds: int = Field(reviews.DEFAULT_ROUNDS, ge=1, le=reviews.MAX_ROUNDS)
+    # The files that would be sent (ticked and fitting), to estimate tokens and see who reads what.
+    files: list[SentFile] = []
     connection_id: int | None = None
 
 
@@ -59,6 +61,14 @@ class Preview(BaseModel):
     # The cap a review gets if the person sets none (None: no cap, as in the demo).
     default_max_calls: int | None = None
     missing_viewpoints: list[MissingViewpoint]
+    # Speakers who search the internet: what they look up goes to a search engine.
+    searching_web: list[str] = []
+    # Nobody reads everything, with code or documents ticked.
+    nobody_reads_deep: bool = False
+    # The only speaker who reads everything, when there is exactly one: what it misses, nobody sees.
+    one_reads_deep: str | None = None
+    # Speakers who read some kinds of file, none of which was ticked: they judge from the question.
+    nothing_to_read: list[str] = []
     recommended_speakers: tuple[int, int] = reviews.RECOMMENDED_SPEAKERS
     max_speakers: int = reviews.MAX_SPEAKERS
 
@@ -75,15 +85,32 @@ def preview(db: Db, data: PreviewInput) -> Preview:
     labels = {t.slug: t.label for t in tags.list_tags(db)}
     calls = reviews.estimate_calls(len(found), data.rounds, data.review_type)
     kind = kind_of(db, data.connection_id) or "demo"
+    sent = data.files
+    reading = {p.id: [f for f in sent if reads_file(p.reads, f.path)] for p in found}
+    deep = [p.name for p in found if "all" in p.reads]
     return Preview(
         estimated_calls=calls,
         estimated_tokens=reviews.estimate_tokens(
-            len(found), data.rounds, data.review_type, data.context_chars, kind
+            len(found),
+            data.rounds,
+            data.review_type,
+            sum(f.size for f in sent),
+            kind,
+            read_chars=[sum(f.size for f in reading[p.id]) for p in found],
+            searchers=sum(p.web for p in found),
         ),
         default_max_calls=reviews.default_call_cap(kind, calls),
         missing_viewpoints=[
             MissingViewpoint(slug=s, label=labels.get(s, s))
             for s in reviews.quorum_warnings(data.review_type, found)
+        ],
+        searching_web=[p.name for p in found if p.web],
+        nobody_reads_deep=bool(found and sent) and not deep,
+        one_reads_deep=deep[0] if sent and len(deep) == 1 else None,
+        nothing_to_read=[
+            p.name
+            for p in found
+            if sent and p.reads and not reading[p.id] and "structure" not in p.reads
         ],
     )
 
@@ -91,14 +118,7 @@ def preview(db: Db, data: PreviewInput) -> Preview:
 @router.post("/reviews", status_code=201)
 def convene(db: Db, jobs: Jobs, data: reviews.ConveneRequest) -> ReviewView:
     """Convene and start the review straight away."""
-    try:
-        review_id = jobs.create_and_start(lambda: reviews.convene(db, data))
-    except reviews.ProjectNotFound:
-        raise not_found() from None
-    except reviews.ConveneError as error:
-        raise HTTPException(
-            422, detail={"code": error.code, "message": text(f"errors.convene.{error.code}")}
-        ) from None
+    review_id = jobs.create_and_start(lambda: reviews.convene(db, data))
     return _view(db, jobs, review_id)
 
 
@@ -111,8 +131,9 @@ def get_review(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
 
 
 @router.get("/reviews/{review_id}/events")
-async def events(request: Request, review_id: int) -> StreamingResponse:
+async def events(request: Request, db: Db, review_id: int) -> StreamingResponse:
     """Live view (SSE). Each event says what happened; the page then reloads the review."""
+    _require(db, review_id)
     broker = request.app.state.broker
     queue = broker.subscribe(review_id)
 
@@ -232,10 +253,7 @@ class VoteInput(BaseModel):
 @router.post("/reviews/{review_id}/vote")
 def cast_vote(db: Db, jobs: Jobs, review_id: int, data: VoteInput) -> ReviewView:
     def action():
-        try:
-            reviews.cast_person_vote(db, review_id, data.agenda_item_id, data.vote, data.reason)
-        except LookupError:
-            raise not_found() from None
+        reviews.cast_person_vote(db, review_id, data.agenda_item_id, data.vote, data.reason)
 
     return _person_action(db, jobs, review_id, action)
 
@@ -244,10 +262,7 @@ def cast_vote(db: Db, jobs: Jobs, review_id: int, data: VoteInput) -> ReviewView
 
 
 def _minutes(db, review_id: int) -> dict:
-    try:
-        return minutes.get_minutes(db, review_id)
-    except LookupError:
-        raise not_found("errors.minutes_not_ready") from None
+    return minutes.get_minutes(db, review_id)
 
 
 def _minutes_action(db, review_id: int, action) -> dict:
@@ -308,3 +323,26 @@ def download_log(db: Db, review_id: int) -> PlainTextResponse:
         media_type="application/x-ndjson; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="registro-{review_id}.jsonl"'},
     )
+
+
+# --- ruegos y preguntas ------------------------------------------------------------------
+
+
+class QuestionInput(BaseModel):
+    target: str  # a speaker's profile id, "all" or "secretary"
+    text: str
+
+
+@router.get("/reviews/{review_id}/questions")
+def list_questions(db: Db, review_id: int) -> list[questions.Question]:
+    _require(db, review_id)
+    return questions.list_questions(db, review_id)
+
+
+@router.post("/reviews/{review_id}/questions", status_code=202)
+def ask_question(db: Db, jobs: Jobs, review_id: int, data: QuestionInput) -> list[questions.Question]:
+    """Store the question and answer it in the background: a real model can take a while."""
+    _require(db, review_id)
+    question_id = questions.add_question(db, review_id, data.target, data.text)
+    jobs.ask(question_id)
+    return questions.list_questions(db, review_id)

@@ -2,7 +2,7 @@
 
 Every call is logged as soon as it returns, unusable answers included, so the
 log is the true count. Tokens read include those served from the provider's
-cache.
+cache, which are also counted apart: they cost far less.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from pydantic import BaseModel
 class Spending(BaseModel):
     calls: int
     input_tokens: int
+    cache_read_tokens: int = 0
     output_tokens: int
     # Real models used; empty when every answer came from the demo.
     models: list[str]
@@ -30,6 +31,7 @@ class Spending(BaseModel):
 def review_spending(conn: sqlite3.Connection, review_id: int) -> Spending:
     row = conn.execute(
         "SELECT COUNT(*) AS calls, COALESCE(SUM(input_tokens), 0) AS input_tokens,"
+        " COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens,"
         " COALESCE(SUM(output_tokens), 0) AS output_tokens, SUM(cost) AS cost, SUM(is_demo) AS demo,"
         " MIN(created_at) AS first, MAX(created_at) AS last FROM call_log WHERE review_id = ?",
         (review_id,),
@@ -49,6 +51,7 @@ def review_spending(conn: sqlite3.Connection, review_id: int) -> Spending:
     return Spending(
         calls=row["calls"],
         input_tokens=row["input_tokens"],
+        cache_read_tokens=row["cache_read_tokens"],
         output_tokens=row["output_tokens"],
         models=models,
         cost=row["cost"],

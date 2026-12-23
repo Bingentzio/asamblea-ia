@@ -50,9 +50,9 @@ def test_speakers_are_named_with_their_short_role(db, convene, scripted):
     provider = scripted()
     ReviewRunner(db, provider).run(convene())
     prompts = "\n".join(r.prompt for r in provider.requests)
-    assert 'You are "Edurne (Seguridad)" (id: security)' in prompts
+    assert 'You are "Edurne (Analista de seguridad)" (id: security)' in prompts
     # Others are named the same way, with the id the model must answer to.
-    assert "Edurne (Seguridad) (id: security)" in prompts
+    assert "Edurne (Analista de seguridad) (id: security)" in prompts
 
 
 def test_pause_between_rounds_and_ask_for_the_floor(db, convene, scripted):
@@ -68,15 +68,19 @@ def test_pause_between_rounds_and_ask_for_the_floor(db, convene, scripted):
     assert round_two and all("Tenemos 300 socios" in r.prompt for r in round_two)
 
 
-def test_adjourn_goes_straight_to_minutes(db, convene, scripted):
-    review_id = convene(pause_between_rounds=True)
+def test_adjourn_runs_one_closing_round_with_the_vote(db, convene, scripted):
+    review_id = convene(rounds=4, pause_between_rounds=True)
     runner = ReviewRunner(db, scripted())
     runner.run(review_id)
     reviews.adjourn(db, review_id)
     state = runner.run(review_id)
-    assert state.status == "minutes_draft"
-    assert state.last_completed_round == 1
-    assert moderator.item_outcome(state, state.items[0].id) == "no_vote"
+    assert state.status == "minutes_draft" and state.adjourned
+    # Round 2 became the last one: everyone spoke and voted in it, and rounds 3 and 4 never ran.
+    assert state.last_completed_round == state.final_round == 2
+    assert {s.round for s in state.statements} == {0, 1, 2}
+    speaker_votes = [v for v in state.votes if v.voter_kind == "speaker"]
+    assert len(speaker_votes) == len(state.speakers) * len(state.items)
+    assert moderator.item_outcome(state, state.items[0].id) != "no_vote"
 
 
 def test_call_limit_stops_and_resumes(db, convene, scripted):
@@ -92,7 +96,8 @@ def test_connection_error_interrupts_and_resumes(db, convene, scripted):
     review_id = convene()
     state = ReviewRunner(db, scripted(fail_at_call=5)).run(review_id)
     assert state.status == "interrupted" and "usage limit" in state.stop_reason
-    assert state.calls_made == 4
+    # The failed call counts too: it may have been spent, and resuming must not go round the cap.
+    assert state.calls_made == 5
     assert ReviewRunner(db, scripted()).run(review_id).status == "minutes_draft"
 
 
@@ -106,6 +111,9 @@ def test_validating_a_decision_uses_it_as_proposal(db, convene, scripted):
     state = ReviewRunner(db, provider).run(review_id)
     assert not any(r.task == "proposal" for r in provider.requests)
     assert state.proposals[state.items[0].id] == decision
+    # The secretary still makes one call, only for the findings: no proposal is asked for.
+    [listing] = [r for r in provider.requests if r.task == "findings"]
+    assert "List the findings" in listing.prompt and "Draft the first proposal" not in listing.prompt
 
 
 def test_turns_rotate_and_rebutted_speakers_reply_first(db, convene, scripted):
@@ -182,6 +190,57 @@ def test_answered_objection_does_not_block(db, convene, scripted):
     assert moderator.unanswered_objections(state, state.items[0].id) == []
 
 
+def test_objection_answered_once_stays_answered_when_repeated(db, convene, scripted):
+    # Security objects in round 1 and is answered; repeating it in the last round, where
+    # nobody can reply, does not bring it back: who speaks last does not decide.
+    provider = scripted({
+        ("statement", "security", 1): {"stance": "rebut", "evidence": VERIFIED},
+        ("statement", "qa", 1): {"stance": "qualify", "target": "security"},
+        ("statement", "security", 2): {"stance": "rebut", "evidence": VERIFIED},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    assert moderator.unanswered_objections(state, state.items[0].id) == []
+
+
+def test_last_round_is_blind(db, convene, scripted):
+    provider = scripted({
+        ("statement", "security", 1): {"reason": "dicho en la ronda uno"},
+        ("statement", "security", 2): {"reason": "dicho en la ronda final"},
+        ("statement", "qa", 2): {"reason": "dicho en la ronda final"},
+    })
+    ReviewRunner(db, provider).run(convene())
+    final = [r for r in provider.requests if r.task == "statement" and r.round == 2]
+    assert len(final) == 3
+    # Everyone reads round 1; nobody reads what the others say in the last round.
+    assert all("dicho en la ronda uno" in r.prompt for r in final)
+    assert not any("dicho en la ronda final" in r.prompt for r in final)
+    # The secretary does read it, to write the minutes.
+    assert "dicho en la ronda final" in provider.requests[-1].prompt
+
+
+def test_minutes_say_what_the_debate_added(db, convene, scripted):
+    amendment = {"old_text": "cinco veces", "new_text": "tres veces"}
+    provider = scripted({
+        ("initial_report", "qa", 0): {"stance": "rebut"},
+        ("statement", "qa", 1): {"stance": "support", "changed_position": True,
+                                 "convinced_by": "el dato de los reintentos", "amendment": amendment},
+    })
+    ReviewRunner(db, provider).run(convene())
+    row = db.execute("SELECT payload, markdown FROM minutes").fetchone()
+    added = json.loads(row["payload"])["contribution"]
+    assert added["rounds"] == 2 and added["amendments_incorporated"] == [1]
+    [change] = added["position_changes"]
+    assert (change["profile_id"], change["before"], change["after"]) == ("qa", "rebut", "support")
+    assert "## Qué aportó el debate" in row["markdown"]
+    assert "de «Rebate» a «Apoya». Le convenció: el dato de los reintentos" in row["markdown"]
+
+
+def test_minutes_say_so_when_the_debate_added_nothing(db, convene, scripted):
+    ReviewRunner(db, scripted()).run(convene())
+    markdown = db.execute("SELECT markdown FROM minutes").fetchone()["markdown"]
+    assert "Nada: las rondas no cambiaron ninguna postura ni el texto de la propuesta" in markdown
+
+
 def test_jsonl_export_has_every_call_in_order(db, convene):
     review_id = convene()
     ReviewRunner(db).run(review_id)
@@ -239,7 +298,7 @@ def test_next_speaker_already_sees_checked_quotes(db, convene, scripted):
 
 
 def test_left_out_files_are_named_in_the_prompt(db, convene, scripted, project_folder):
-    (project_folder / "big.py").write_text("x = 1\n" * 30_000)
+    (project_folder / "big.py").write_text("x = 1\n" * 30_000, newline="\n")
     provider = scripted()
     ReviewRunner(db, provider).run(convene())
     assert all("Not sent, they did not fit: big.py" in r.prompt for r in provider.requests
@@ -274,7 +333,7 @@ def test_supports_are_recorded_and_an_objection_wins(db, convene, scripted):
     assert record.supported_by == ["security"] and record.objected_by == ["senior-developer"]
     assert record.status == "alternative"
     minutes = db.execute("SELECT payload, markdown FROM minutes").fetchone()
-    assert "La apoyaban: Edurne (Seguridad)." in minutes["markdown"]
+    assert "La apoyaban: Edurne (Analista de seguridad)." in minutes["markdown"]
     # Security voted for the final text but wanted amendment 1: the minutes say so.
     assert "Prefería la enmienda 1, que quedó fuera." in minutes["markdown"]
 
@@ -297,3 +356,80 @@ def test_the_minutes_say_what_the_review_spent(db, convene):
     spending = json.loads(payload)["spending"]
     assert spending["calls"] == estimate_calls(3, 2) and spending["input_tokens"] > 0
     assert spending["models"] == []  # The demo is not a model.
+
+
+def test_each_speaker_counts_once_with_the_last_thing_they_said(db, convene, scripted):
+    # As in a real review: speaking order in round 1 is senior, security, qa.
+    amendment = {"old_text": "con espera", "new_text": "sin espera"}
+    provider = scripted({
+        ("statement", "senior-developer", 1): {"amendment": amendment},
+        ("statement", "security", 1): {"objects_to_amendments": [1]},
+        ("statement", "security", 2): {"objects_to_amendments": [1]},
+        ("statement", "qa", 1): {"supports_amendments": [1]},
+        ("statement", "qa", 2): {"objects_to_amendments": [1]},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    assert moderator.turn_order(state, 1) == ["senior-developer", "security", "qa"]
+    [record] = state.amendments
+    assert record.status == "alternative"
+    # Security objected twice but is named once; QA changed their mind.
+    assert record.objected_by == ["security", "qa"] and record.supported_by == []
+    # Only the proposer still backs it at the end.
+    payload = json.loads(db.execute("SELECT payload FROM minutes").fetchone()[0])
+    preferred = {v["voter_id"]: v["preferred"] for v in payload["items"][0]["votes"]}
+    assert preferred == {"senior-developer": [1], "security": [], "qa": []}
+
+
+def test_validating_says_whether_the_decision_holds_as_it_was_taken(db, convene, scripted):
+    decision = "Reintentar cinco veces con espera"
+    provider = scripted({
+        ("statement", "qa", 1): {
+            "amendment": {"old_text": "con espera", "new_text": "con espera exponencial"},
+        },
+        ("minutes", None, None): {"items": [
+            {"item": 1, "agreement": "Se acepta con espera exponencial.",
+             "fails_if_unchanged": ["Con espera fija, los reintentos saturan el servidor."]},
+        ]},
+    })
+    review_id = convene(
+        review_type="validate_decision",
+        agenda=[reviews.AgendaItemInput(title="Reintentos", description=decision)],
+    )
+    ReviewRunner(db, provider).run(review_id)
+    minutes_prompt = next(r.prompt for r in provider.requests if r.task == "minutes")
+    assert "does not hold as it was taken" in minutes_prompt
+    item = json.loads(db.execute("SELECT payload FROM minutes").fetchone()[0])["items"][0]
+    assert item["verdict"] == "holds_amended" and item["original_proposal"] == decision
+    markdown = db.execute("SELECT markdown FROM minutes").fetchone()[0]
+    assert "No se sostiene tal como se tomó; solo con cambios (Acuerdo sobre el texto enmendado)" in markdown
+    assert "Con espera fija, los reintentos saturan el servidor." in markdown
+    assert "no votaron la decisión original, sino el texto final" in markdown
+    # The amendment that went in is named, not only counted.
+    assert "Enmienda 1, de Amaia (Ingeniera de QA): cambiar «con espera» por «con espera exponencial». " \
+        "Entró en el texto final." in markdown
+
+
+def test_evidence_from_a_web_page_is_kept_unchecked(db, convene, scripted):
+    web = {"basis": "web", "path": "https://example.org/precios", "quote": "0,05 € por SMS"}
+    script = scripted({("initial_report", "qa", 0): {"evidence": [web]}})
+    state = ReviewRunner(db, script).run(convene(rounds=1))
+    assert state.status == "minutes_draft"
+    [evidence] = [e for s in state.statements for st in s.stances for e in st.evidence if e.basis == "web"]
+    assert evidence.check_status == "unchecked" and evidence.path == "https://example.org/precios"
+
+
+def test_a_rebuttal_that_defends_the_proposal_is_not_an_objection():
+    from asamblea.engine import moderator
+    from asamblea.engine.state import EvidenceRecord, StanceRecord, StatementRecord
+
+    def statement(profile, turn, target):
+        evidence = [EvidenceRecord(id=turn, basis="code", quote="x", check_status="verified")]
+        stance = StanceRecord(id=turn, agenda_item_id=1, stance="rebut", reason="r", target=target,
+                              evidence=evidence)
+        return StatementRecord(id=turn, profile_id=profile, round=1, turn=turn, stances=[stance])
+
+    class State:
+        statements = [statement("b", 1, None), statement("a", 2, "b")]
+
+    # A answered B's objection; A's own rebuttal was aimed at B, not at the proposal.
+    assert moderator.unanswered_objections(State, 1) == []

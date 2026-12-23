@@ -25,7 +25,12 @@ def test_the_code_goes_whole_only_in_the_initial_reports(db, convene, scripted):
     for r in statements:
         assert "def send(message):" not in r.prompt
         assert "- app.py (9 lines)" in r.prompt
-        assert "- DECISIONS.md (9 lines)" in r.prompt
+    # In the rounds each one is reminded only of its own files: the senior reads everything,
+    # security reads code and configuration, not the documents.
+    senior = next(r for r in statements if r.speaker_id == "senior-developer")
+    security = next(r for r in statements if r.speaker_id == "security")
+    assert "- DECISIONS.md (9 lines)" in senior.prompt
+    assert "- DECISIONS.md (9 lines)" not in security.prompt
 
 
 def test_rounds_get_the_fragments_the_debate_cited(db, convene, scripted):
@@ -59,11 +64,13 @@ def test_what_is_the_same_for_everyone_goes_first(db, convene, scripted):
     reports = [r for r in requests if r.task == "initial_report"]
     # One system prompt for every speaker, so a provider can cache it.
     assert len({r.system for r in reports}) == 1
-    # The prompts differ only from the role on: the code before it is shared.
+    # The prompts differ only from the material on (each reads its own kinds of file),
+    # and the material goes before the role, so those who read the same share more.
+    first = reports[0].prompt
     for r in reports:
-        role = r.prompt.index("Your role.")
-        assert r.prompt[:role] == reports[0].prompt[: reports[0].prompt.index("Your role.")]
-        assert r.prompt.index("def send(message):") < role
+        material = r.prompt.index("Files you read")
+        assert r.prompt[:material] == first[: first.index("Files you read")]
+        assert r.prompt.index("def send(message):") < r.prompt.index("Your role.")
 
 
 def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
@@ -71,7 +78,8 @@ def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
     from asamblea.engine import reviews
 
     seen = {}
-    for review_type in ("validate_decision", "code_review", "propose_changes", "assess_idea"):
+    every_type = ("validate_decision", "code_review", "propose_changes", "assess_idea", "explore_options")
+    for review_type in every_type:
         provider = scripted(None)
         agenda = [reviews.AgendaItemInput(title="Reintentos", description="Reintentamos tres veces.")]
         review_id = convene(review_type=review_type, agenda=agenda)
@@ -83,11 +91,47 @@ def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
         assert prompts.REVIEW_GOALS[review_type] in by_task["initial_report"].prompt
         assert prompts.STANCE_MEANING[review_type] in by_task["initial_report"].prompt
 
-    # Validating a decision: the decision itself is the proposal, no call for it.
-    assert "proposal" not in seen["validate_decision"]
-    for review_type in ("code_review", "propose_changes", "assess_idea"):
+    # Validating a decision: the decision itself is the proposal; the call only lists findings.
+    assert "proposal" not in seen["validate_decision"] and "findings" in seen["validate_decision"]
+    for review_type in ("code_review", "propose_changes", "assess_idea", "explore_options"):
         assert prompts.PROPOSAL_FOCUS[review_type] in seen[review_type]["proposal"].prompt
     # An idea is never put to a plain yes or no: what is voted is the cheapest test.
     assert "not a yes or no to the idea" in seen["assess_idea"]["proposal"].prompt
     assert '"idea"' in seen["assess_idea"]["minutes"].prompt
     assert '"idea"' not in seen["code_review"]["minutes"].prompt
+    # Exploring options: each brings its own, and the minutes compare them.
+    assert "propose one or two concrete options" in seen["explore_options"]["initial_report"].prompt
+    assert '"options"' in seen["explore_options"]["minutes"].prompt
+    assert '"options"' not in seen["assess_idea"]["minutes"].prompt
+
+
+def test_each_profile_reads_only_its_material(db, convene):
+    state = load_review(db, convene(rounds=1))
+    qa = state.speaker("qa")
+    code_file = next(p for p in state.files if not p.endswith(".md"))
+    line = state.files[code_file].splitlines()[0]
+
+    deep = prompts.initial_report(state, qa)
+    assert line in deep.prompt and deep.read_files and not deep.web
+
+    structure = prompts.initial_report(state, qa.model_copy(update={"reads": ["structure"]}))
+    assert code_file in structure.prompt and line not in structure.prompt
+    assert not structure.read_files
+
+    docs = prompts.initial_report(state, qa.model_copy(update={"reads": ["docs"]}))
+    assert line not in docs.prompt and docs.read_files
+    assert all(path.endswith(".md") for path in docs.visible_files)
+
+    question = prompts.initial_report(state, qa.model_copy(update={"reads": [], "web": True}))
+    assert code_file not in question.prompt and question.web
+    assert "search the internet" in question.prompt
+    assert "code and documents sent" not in question.prompt
+    # It searches with its own focus, a few times, and only in its report.
+    focused = qa.model_copy(update={"reads": [], "web": True, "web_focus": "precios de los SMS"})
+    assert "Search for: precios de los SMS" in prompts.initial_report(state, focused).prompt
+    assert "at most 3 searches" in prompts.initial_report(state, focused).prompt
+    # Each one comes with its own question to answer; without one, nothing is said about it.
+    assert f"Your assignment, the question you are here to answer: {qa.assignment}" in docs.prompt
+    plain = prompts.initial_report(state, qa.model_copy(update={"assignment": ""}))
+    assert "Your assignment" not in plain.prompt
+    assert not prompts.statement(state, focused, 1).web

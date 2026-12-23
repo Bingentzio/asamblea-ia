@@ -6,6 +6,7 @@ be sent. After that the runner (``runner.py``) takes over.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from collections.abc import Iterable
@@ -17,6 +18,7 @@ from typing import Literal, get_args
 import yaml
 from pydantic import BaseModel, Field
 
+from asamblea.engine import library
 from asamblea.engine.connections import get_connection, reads_files
 from asamblea.engine.context import (
     MAX_CONTEXT_BUDGET,
@@ -30,12 +32,13 @@ from asamblea.engine.context import (
     scan_folders,
 )
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound, UserError
 from asamblea.engine.minutes import refresh_markdown
 from asamblea.engine.profiles import Profile, ProfileNotFound, get_profile
 from asamblea.engine.prompts import FRAGMENTS_BUDGET
 from asamblea.engine.workspaces import get_project
 
-ReviewType = Literal["validate_decision", "code_review", "propose_changes", "assess_idea"]
+ReviewType = Literal["validate_decision", "code_review", "propose_changes", "assess_idea", "explore_options"]
 REVIEW_TYPES: tuple[str, ...] = get_args(ReviewType)
 
 MAX_AGENDA_ITEMS = 3
@@ -47,15 +50,12 @@ MAX_ROUNDS = 4
 QUICK_MODE = {"speakers": 3, "rounds": 1}
 
 
-class ConveneError(ValueError):
+class ConveneError(UserError):
     """The review cannot be convened. ``code`` names the rule that failed."""
-
-    def __init__(self, code: str, detail: str = "") -> None:
-        super().__init__(f"{code}: {detail}" if detail else code)
-        self.code = code
+    area = "convene"
 
 
-class ProjectNotFound(LookupError):
+class ProjectNotFound(NotFound):
     """Convening in a project that does not exist (it was removed, for example)."""
 
 
@@ -78,12 +78,16 @@ class ConveneRequest(BaseModel):
     connection_id: int
     rounds: int = DEFAULT_ROUNDS
     pause_between_rounds: bool = True
+    # Go to the last round as soon as nothing is left to debate.
+    close_early: bool = True
     max_calls: int | None = None
     # Files the person ticked before launching; None sends every file (as many as fit).
     included_paths: list[str] | None = None
     # Characters sent whole in each initial report (an advanced option).
     context_budget: int = Field(MAX_CONTEXT_CHARS, ge=MIN_CONTEXT_BUDGET, le=MAX_CONTEXT_BUDGET)
     language: str = "es"
+    # Library documents the person unticked before launching.
+    excluded_documents: list[int] = []
 
 
 # --- before convening: what will be sent, how much it costs, who is missing ------
@@ -118,16 +122,18 @@ def context_preview(
 
 
 def needs_proposal_call(review_type: str) -> bool:
-    """When validating a decision, the decision itself is the proposal: no call needed."""
+    """When validating a decision, the decision itself is the proposal: the secretary's
+    call after the reports only lists the findings."""
     return review_type != "validate_decision"
 
 
 def estimate_calls(speakers: int, rounds: int, review_type: str = "code_review") -> int:
-    """Reports + proposal + one statement per speaker and round + minutes.
+    """Reports + findings and proposal + one statement per speaker and round + minutes.
 
-    With 5 speakers and 2 rounds: 5 + 1 + 10 + 1 = 17.
+    With 5 speakers and 2 rounds: 5 + 1 + 10 + 1 = 17. It is the most: rounds with nothing
+    left to debate are skipped.
     """
-    return speakers + int(needs_proposal_call(review_type)) + speakers * rounds + 1
+    return speakers + 1 + speakers * rounds + 1
 
 
 # Rough sizes, in tokens, to estimate a review before convening it. Measured on
@@ -137,6 +143,8 @@ _INSTRUCTIONS = 1_200   # system prompt, convocation, role and what is asked
 _STATEMENT = 400        # one statement, as the others read it in the debate
 _ANSWER = 3_500         # what the model writes in each call, its reasoning included
 _FRAGMENTS = FRAGMENTS_BUDGET // CHARS_PER_TOKEN  # most cited fragments a round sends
+# What a speaker who searches the internet reads in results and pages (case 2: about 35 000).
+_SEARCH = 30_000
 # What a connection adds to every call by itself (Claude Code: its tools and rules).
 PROVIDER_OVERHEAD = {"claude_code": 3_500}
 # Calls allowed above the estimate before a review stops by itself. An answer
@@ -145,19 +153,28 @@ CALL_CAP_MARGIN = 3
 
 
 def estimate_tokens(
-    speakers: int, rounds: int, review_type: str, context_chars: int, connection_kind: str = "demo"
+    speakers: int,
+    rounds: int,
+    review_type: str,
+    context_chars: int,
+    connection_kind: str = "demo",
+    read_chars: list[int] | None = None,
+    searchers: int = 0,
 ) -> int:
     """Approximate tokens of a whole review, read and written.
 
-    The code goes whole in each initial report; each round sends the debate so
-    far and at most ``_FRAGMENTS`` of cited fragments.
+    ``read_chars`` says how much of the material each speaker reads (by default,
+    all of it): it goes whole in their initial report, and each round sends them
+    the debate so far and at most ``_FRAGMENTS`` of cited fragments. Each speaker
+    who searches the internet reads about ``_SEARCH`` more in its report.
     """
-    code = context_chars // CHARS_PER_TOKEN
-    total = speakers * (_INSTRUCTIONS + code)
-    if needs_proposal_call(review_type):
-        total += _INSTRUCTIONS + speakers * _STATEMENT
+    reads = read_chars if read_chars is not None else [context_chars] * speakers
+    code = [chars // CHARS_PER_TOKEN for chars in reads]
+    total = speakers * _INSTRUCTIONS + sum(code) + searchers * _SEARCH
+    total += _INSTRUCTIONS + speakers * _STATEMENT  # the secretary: findings and proposal
+    fragments = sum(min(c, _FRAGMENTS) for c in code) / speakers if speakers else 0
     for spoken in range(speakers, speakers * (rounds + 1)):
-        total += _INSTRUCTIONS + min(code, _FRAGMENTS) + spoken * _STATEMENT
+        total += _INSTRUCTIONS + round(fragments) + spoken * _STATEMENT
     total += _INSTRUCTIONS + speakers * (rounds + 1) * _STATEMENT
     per_call = _ANSWER + PROVIDER_OVERHEAD.get(connection_kind, 0)
     return total + estimate_calls(speakers, rounds, review_type) * per_call
@@ -206,6 +223,56 @@ def _validate(request: ConveneRequest) -> None:
 
 def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     """Create the review and freeze its context. Returns the review id."""
+    project, connection, speakers = _who_and_where(conn, request)
+    try:
+        # Only what is sent is stored: prompts and citation checks use exactly this.
+        context = context_preview(
+            conn, project.id, request.included_paths, request.context_budget, reads_files(connection.kind)
+        )
+    except NotADirectoryError as error:
+        raise ConveneError("folder_missing", str(error)) from None
+    commits = {
+        folder: commit for folder in project.folders if (commit := git_commit(Path(folder)))
+    }
+    max_calls = request.max_calls or default_call_cap(
+        connection.kind,
+        estimate_calls(len(speakers), request.rounds, request.review_type),
+    )
+    fragments = _library_fragments(conn, project.id, request, speakers)
+    now = utc_now()
+    with transaction(conn):
+        review_id = conn.execute(
+            "INSERT INTO review (project_id, question, review_type, connection_id, language,"
+            " rounds_planned, pause_between_rounds, close_early, max_calls, code_commits,"
+            " context_left_out, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                project.id,
+                request.question,
+                request.review_type,
+                request.connection_id,
+                request.language,
+                request.rounds,
+                int(request.pause_between_rounds),
+                int(request.close_early),
+                max_calls,
+                json.dumps(commits),
+                json.dumps(context.left_out),
+                now,
+                now,
+            ),
+        ).lastrowid
+        # The project remembers the connection it last convened with.
+        conn.execute(
+            "UPDATE project SET default_connection_id = ? WHERE id = ?",
+            (request.connection_id, project.id),
+        )
+        _store_agenda_and_speakers(conn, review_id, request, speakers)
+        _store_files(conn, review_id, context, fragments)
+    return review_id
+
+
+def _who_and_where(conn: sqlite3.Connection, request: ConveneRequest):
+    """The project, the connection and the speakers of a convocation, checked."""
     _validate(request)
     try:
         project = get_project(conn, request.project_id)
@@ -221,62 +288,67 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
         speakers = [get_profile(conn, pid) for pid in request.speaker_ids]
     except ProfileNotFound as error:
         raise ConveneError("profile_missing", str(error)) from None
-    try:
-        # Only what is sent is stored: prompts and citation checks use exactly this.
-        context = context_preview(
-            conn, project.id, request.included_paths, request.context_budget, reads_files(connection.kind)
-        )
-    except NotADirectoryError as error:
-        raise ConveneError("folder_missing", str(error)) from None
-    commits = {
-        folder: commit for folder in project.folders if (commit := git_commit(Path(folder)))
-    }
-    max_calls = request.max_calls or default_call_cap(
-        connection.kind,
-        estimate_calls(len(speakers), request.rounds, request.review_type),
+    return project, connection, speakers
+
+
+def _store_agenda_and_speakers(conn, review_id: int, request: ConveneRequest, speakers) -> None:
+    conn.executemany(
+        "INSERT INTO agenda_item (review_id, position, title, description) VALUES (?, ?, ?, ?)",
+        [(review_id, n, i.title, i.description) for n, i in enumerate(request.agenda, start=1)],
     )
-    now = utc_now()
-    with transaction(conn):
-        review_id = conn.execute(
-            "INSERT INTO review (project_id, question, review_type, connection_id, language,"
-            " rounds_planned, pause_between_rounds, max_calls, code_commits, context_left_out,"
-            " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                project.id,
-                request.question,
-                request.review_type,
-                request.connection_id,
-                request.language,
-                request.rounds,
-                int(request.pause_between_rounds),
-                max_calls,
-                json.dumps(commits),
-                json.dumps(context.left_out),
-                now,
-                now,
-            ),
-        ).lastrowid
-        # The project remembers the connection it last convened with.
-        conn.execute(
-            "UPDATE project SET default_connection_id = ? WHERE id = ?",
-            (request.connection_id, project.id),
-        )
-        conn.executemany(
-            "INSERT INTO agenda_item (review_id, position, title, description) VALUES (?, ?, ?, ?)",
-            [(review_id, n, i.title, i.description) for n, i in enumerate(request.agenda, start=1)],
-        )
-        conn.executemany(
-            "INSERT INTO review_speaker (review_id, profile_id, position, profile_snapshot)"
-            " VALUES (?, ?, ?, ?)",
-            [(review_id, p.id, n, p.model_dump_json()) for n, p in enumerate(speakers, start=1)],
-        )
-        conn.executemany(
-            "INSERT INTO review_file (review_id, path, content, sha256, sent_whole)"
-            " VALUES (?, ?, ?, ?, ?)",
-            [(review_id, f.path, f.content, f.sha256, 1) for f in context.included]
-            + [(review_id, f.path, f.content, f.sha256, 0) for f in context.on_request],
-        )
-    return review_id
+    # Each speaker as they were that day: later changes to the profile do not touch the minutes.
+    conn.executemany(
+        "INSERT INTO review_speaker (review_id, profile_id, position, profile_snapshot)"
+        " VALUES (?, ?, ?, ?)",
+        [(review_id, p.id, n, p.model_dump_json()) for n, p in enumerate(speakers, start=1)],
+    )
+
+
+def _store_files(conn, review_id: int, context, fragments) -> None:
+    """What is sent: the project's files, whole or on request, and the library fragments."""
+    conn.executemany(
+        "INSERT INTO review_file (review_id, path, content, sha256, sent_whole)"
+        " VALUES (?, ?, ?, ?, ?)",
+        [(review_id, f.path, f.content, f.sha256, 1) for f in context.included]
+        + [(review_id, f.path, f.content, f.sha256, 0) for f in context.on_request],
+    )
+    # Library fragments are kept as they were sent: what the document said that day.
+    conn.executemany(
+        "INSERT INTO review_file (review_id, path, content, sha256, sent_whole, fragments)"
+        " VALUES (?, ?, ?, ?, 1, ?)",
+        [
+            (review_id, path, content, hashlib.sha256(content.encode()).hexdigest(), json.dumps(ranges))
+            for path, content, ranges in library.as_review_files(fragments)
+        ],
+    )
+
+
+LIBRARY_FOLDER = "bibliotecas"
+# Characters of library fragments sent to a review, all speakers together.
+LIBRARY_BUDGET = 30_000
+
+
+def _library_fragments(
+    conn: sqlite3.Connection, project_id: int, request: ConveneRequest, speakers: list[Profile]
+) -> list[library.Fragment]:
+    """The library fragments that match what is debated, for those who read documents.
+
+    Folders are checked first, so nothing stale is sent. The search uses the question,
+    the agenda and what the speakers who read documents look for; without AI.
+    """
+    readers = [p for p in speakers if "all" in p.reads or "docs" in p.reads]
+    if not readers or not library.project_libraries(conn, project_id):
+        return []
+    library.sync_project(conn, project_id)
+    looked_for = [request.question]
+    looked_for += [f"{i.title} {i.description}" for i in request.agenda]
+    looked_for += [f"{p.concerns} {' '.join(p.review_focus)}" for p in readers]
+    found = library.search(
+        conn, project_id, "\n".join(looked_for), LIBRARY_BUDGET, excluded=request.excluded_documents
+    )
+    return [
+        library.Fragment(**{**f.__dict__, "path": f"{LIBRARY_FOLDER}/{f.path}"}) for f in found
+    ]
 
 
 # --- what the person does while the review runs --------------------------------------
@@ -287,7 +359,7 @@ def _status(conn: sqlite3.Connection, review_id: int) -> sqlite3.Row:
         "SELECT status, rounds_allowed, rounds_planned FROM review WHERE id = ?", (review_id,)
     ).fetchone()
     if row is None:
-        raise LookupError(review_id)
+        raise NotFound(review_id)
     return row
 
 
@@ -323,15 +395,25 @@ def continue_review(conn: sqlite3.Connection, review_id: int) -> None:
 
 
 def adjourn(conn: sqlite3.Connection, review_id: int) -> None:
-    """End the debate now. The runner goes straight to the minutes."""
-    row = _status(conn, review_id)
-    if row["status"] in ("minutes_draft", "approved"):
-        raise ReviewStateError("The debate is already over")
+    """End the debate early: one closing round, in which the speakers vote, then the minutes.
+
+    Speakers vote in their last statement, so the round after the last one started
+    becomes the final one. A round cut off halfway is finished first: those who
+    already spoke in it were not asked to vote.
+    """
     with transaction(conn):
+        row = _status(conn, review_id)
+        if row["status"] in ("minutes_draft", "approved"):
+            raise ReviewStateError("The debate is already over")
+        started = conn.execute(
+            "SELECT COALESCE(MAX(round), 0) FROM statement WHERE review_id = ?", (review_id,)
+        ).fetchone()[0]
+        closing = min(row["rounds_planned"], started + 1)
         conn.execute(
-            "UPDATE review SET adjourned = 1, status = CASE WHEN status = 'awaiting_person'"
-            " THEN 'running' ELSE status END, updated_at = ? WHERE id = ?",
-            (utc_now(), review_id),
+            "UPDATE review SET adjourned = 1, rounds_planned = ?, rounds_allowed = ?,"
+            " status = CASE WHEN status = 'awaiting_person' THEN 'running' ELSE status END,"
+            " updated_at = ? WHERE id = ?",
+            (closing, closing, utc_now(), review_id),
         )
 
 
@@ -347,7 +429,7 @@ def cast_person_vote(
         "SELECT review_id FROM agenda_item WHERE id = ?", (agenda_item_id,)
     ).fetchone()
     if owner is None or owner["review_id"] != review_id:
-        raise LookupError(agenda_item_id)
+        raise NotFound(agenda_item_id)
     with transaction(conn):
         # Checked inside the transaction, so an approval at the same moment cannot slip in.
         if _status(conn, review_id)["status"] == "approved":
@@ -363,8 +445,25 @@ def cast_person_vote(
 
 
 def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | None) -> None:
-    """Change the call cap, for example to resume a review stopped by it."""
+    """Change the call cap, for example to resume a review stopped by it.
+
+    Only while the review is unfinished, never below one call, and without a cap only
+    with the demo: a subscription is not paid per call, so its cap is the only brake.
+    """
+    if max_calls is not None and max_calls < 1:
+        raise ConveneError("call_limit", "at least 1 call")
     with transaction(conn):
+        row = conn.execute(
+            "SELECT r.status, c.kind FROM review r LEFT JOIN connection c ON c.id = r.connection_id"
+            " WHERE r.id = ?",
+            (review_id,),
+        ).fetchone()
+        if row is None:
+            raise NotFound(review_id)
+        if row["status"] in ("minutes_draft", "approved"):
+            raise ReviewStateError("The review is finished: its call cap no longer changes")
+        if max_calls is None and row["kind"] != "demo":
+            raise ConveneError("call_limit_needed", "a cap is needed")
         conn.execute(
             "UPDATE review SET max_calls = ?, updated_at = ? WHERE id = ?",
             (max_calls, utc_now(), review_id),

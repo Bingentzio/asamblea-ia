@@ -4,6 +4,9 @@
   and opens the app in the browser once it is ready (``--no-browser`` to skip it).
 * ``asamblea demo`` runs a whole review with the demo connection, in memory, and
   prints the minutes. Nothing is saved.
+* ``asamblea backup [file or folder]`` copies all the app's data, without keys.
+* ``asamblea restore <file>`` puts a backup back; the app must be closed.
+* ``asamblea shortcut`` puts a shortcut on the desktop that starts the app.
 """
 
 from __future__ import annotations
@@ -37,6 +40,13 @@ def _parser() -> argparse.ArgumentParser:
     demo.add_argument("--question", default=text("cli.demo_question"))
     demo.add_argument("--rounds", type=int, default=2)
     demo.add_argument("--speakers", nargs="+", default=DEMO_SPEAKERS)
+    backup = commands.add_parser("backup", help=text("cli.backup_help"))
+    backup.add_argument(
+        "target", type=Path, nargs="?", default=Path.cwd(), help=text("cli.backup_target_help")
+    )
+    restore = commands.add_parser("restore", help=text("cli.restore_help"))
+    restore.add_argument("source", type=Path)
+    commands.add_parser("shortcut", help=text("cli.shortcut_help"))
     return parser
 
 
@@ -57,9 +67,16 @@ def serve(settings: Settings, open_browser: bool = True) -> int:
         print(text("cli.network_refused", port=settings.port), file=sys.stderr)
         return 2
 
+    host = f"[{settings.host}]" if ":" in settings.host else settings.host  # IPv6
+    url = f"http://{host}:{settings.port}"
     try:
         lock = lock_data_folder(settings.data_dir)
     except DataFolderInUse:
+        # Started again (a second click on the shortcut): open the one that is running.
+        if open_browser and _answers(url):
+            print(text("cli.already_open", url=url), flush=True)
+            webbrowser.open(url)
+            return 0
         print(text("cli.data_dir_in_use", path=settings.data_dir), file=sys.stderr)
         return 2
 
@@ -67,7 +84,6 @@ def serve(settings: Settings, open_browser: bool = True) -> int:
 
     from asamblea.web.app import SHUTDOWN_GRACE_SECONDS, create_app
 
-    url = f"http://{settings.host}:{settings.port}"
     print(text("cli.starting", url=url), flush=True)
     print(text("cli.data_dir", path=settings.data_dir), flush=True)
     server = uvicorn.Server(
@@ -85,6 +101,30 @@ def serve(settings: Settings, open_browser: bool = True) -> int:
         server.run()
     finally:
         lock.close()
+    return 0
+
+
+def _answers(url: str) -> bool:
+    """Whether the app answers at this address (only on this computer)."""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"{url}/api/health", timeout=2) as response:
+            return response.status == 200
+    except OSError:
+        return False
+
+
+def shortcut() -> int:
+    from asamblea.shortcut import create_shortcut
+
+    try:
+        written = create_shortcut()
+    except FileExistsError as error:
+        print(text("cli.shortcut_exists", path=error.args[0]), file=sys.stderr)
+        return 2
+    for path in written:
+        print(text("cli.shortcut_done", path=path))
     return 0
 
 
@@ -109,8 +149,50 @@ def demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def backup(args: argparse.Namespace, settings: Settings) -> int:
+    from asamblea.engine.backup import make_backup
+
+    if not settings.db_path.exists():
+        print(text("cli.nothing_to_back_up", path=settings.data_dir), file=sys.stderr)
+        return 2
+    try:
+        target = make_backup(settings.db_path, args.target)
+    except FileExistsError as error:
+        print(text("cli.backup_exists", path=error.args[0]), file=sys.stderr)
+        return 2
+    print(text("cli.backup_done", path=target))
+    return 0
+
+
+def restore(args: argparse.Namespace, settings: Settings) -> int:
+    from asamblea.engine.backup import NotABackup, restore_backup
+
+    try:
+        lock = lock_data_folder(settings.data_dir)
+    except DataFolderInUse:
+        print(text("cli.restore_app_open", path=settings.data_dir), file=sys.stderr)
+        return 2
+    try:
+        kept = restore_backup(settings.db_path, args.source)
+    except (NotABackup, FileNotFoundError):
+        print(text("cli.not_a_backup", path=args.source), file=sys.stderr)
+        return 2
+    finally:
+        lock.close()
+    print(text("cli.restore_done", path=args.source))
+    if kept:
+        print(text("cli.restore_kept", path=kept))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args, settings = parse_args(argv)
     if args.command == "demo":
         return demo(args)
+    if args.command == "backup":
+        return backup(args, settings)
+    if args.command == "restore":
+        return restore(args, settings)
+    if args.command == "shortcut":
+        return shortcut()
     return serve(settings, open_browser=not args.no_browser)

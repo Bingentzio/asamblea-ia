@@ -50,7 +50,7 @@ def test_first_screen_is_the_sample_project(app_page):
 
 def test_a_participant_shows_their_card(app_page):
     edurne = app_page.locator(".people .participant", has_text="Edurne")
-    expect(edurne).to_contain_text("Seguridad")
+    expect(edurne).to_contain_text("Analista de seguridad")
     card = app_page.locator("#participant-card")
     # In sight first: scrolling closes the card, and a person only points at what they see.
     edurne.scroll_into_view_if_needed()
@@ -204,7 +204,7 @@ def test_new_project_from_the_menu(app_page, tmp_path):
     dialog = app_page.get_by_role("dialog")
     dialog.get_by_label("Nombre").fill("Mi app")
     dialog.get_by_label("Carpetas que se leen, una por línea").fill(str(folder))
-    dialog.get_by_role("button", name="Guardar").click()
+    dialog.get_by_role("button", name="Guardar", exact=True).click()
     expect(app_page.get_by_role("link", name="Mi app")).to_be_visible()
     expect(app_page.get_by_text("main.py")).to_be_visible()
 
@@ -240,7 +240,7 @@ def test_the_speaker_picker_keeps_its_size(app_page):
         chips.nth(i).click()
         expect(chips.nth(i)).to_have_attribute("aria-pressed", "true")
         window_sizes.add(size(dialog))
-        card_sizes.update(size(card) for card in dialog.locator(".profile-option").all())
+        card_sizes.update(size(card) for card in dialog.locator(".catalogue-card").all())
     assert len(window_sizes) == 1, window_sizes
     assert len(card_sizes) == 1, card_sizes
 
@@ -260,7 +260,7 @@ def test_connections_from_the_menu_to_the_convene_form(app_page, fake_claude):
     expect(card.get_by_text("Responde. Modelo: claude-test-1.")).to_be_visible()
 
     # Before convening, the account that will be used is in sight, and there is a cap.
-    page.get_by_role("link", name="Proyecto", exact=True).click()
+    page.get_by_role("link", name="Asambleas", exact=True).click()
     page.locator(".connection-picker select").select_option(label="Claude personal (Claude Code)")
     expect(page.get_by_text("Cuenta: ane@example.org · Personal")).to_be_visible()
     expect(page.locator(".options summary")).to_contain_text("tope de 20 llamadas")
@@ -375,6 +375,7 @@ def test_with_claude_code_what_does_not_fit_is_opened_on_request(app_page, serve
         f"{server.url}/api/workspaces/1/connections", data={"name": "Claude", "model": "haiku"}, headers=WRITE
     )
     page.goto(f"{server.url}/#/proyecto/{created['id']}")
+    expect(page.get_by_role("heading", name="Grande", exact=True)).to_be_visible()
     page.get_by_role("button", name="Todo", exact=True).click()
     expect(page.get_by_text(re.compile(r"No caben y no se envían 1"))).to_be_visible()
 
@@ -432,6 +433,8 @@ def test_archive_and_delete_reviews_and_projects(app_page, server, tmp_path):
         headers=WRITE,
     ).json()
     page.goto(f"{server.url}/#/proyecto/{created['id']}")
+    # The screen before stays until this one is drawn: wait for it, or the dialog is the other's.
+    expect(page.get_by_role("heading", name="Para borrar", exact=True)).to_be_visible()
     page.get_by_role("button", name="Editar proyecto").click()
     page.get_by_text("Archivar o borrar el proyecto").click()
     delete = page.get_by_role("button", name="Borrar el proyecto")
@@ -496,7 +499,7 @@ def test_editing_the_project_keeps_the_files_ticked(app_page):
     box = page.get_by_role("checkbox", name="notifications.py")
     box.uncheck()
     page.get_by_role("button", name="Editar proyecto").click()
-    page.get_by_role("button", name="Guardar").click()
+    page.get_by_role("button", name="Guardar", exact=True).click()
     expect(page.locator("dialog")).to_have_count(0)
     expect(page.get_by_role("checkbox", name="DECISIONS.md")).to_be_checked()
     expect(box).not_to_be_checked()
@@ -511,7 +514,7 @@ def test_a_folder_added_to_the_project_comes_ticked(app_page, tmp_path):
     page.get_by_role("button", name="Editar proyecto").click()
     folders = page.get_by_label("Carpetas que se leen, una por línea")
     folders.fill(folders.input_value() + "\n" + str(extra))
-    page.get_by_role("button", name="Guardar").click()
+    page.get_by_role("button", name="Guardar", exact=True).click()
     expect(page.locator("dialog")).to_have_count(0)
     # The new file comes ticked (it fits); the one the person unticked stays unticked.
     expect(page.get_by_role("checkbox", name="IDEAS.md")).to_be_checked()
@@ -542,3 +545,219 @@ def test_each_kind_of_review_says_when_to_choose_it(app_page):
     expect(page.get_by_placeholder(re.compile(r"reservar libros desde el móvil"))).to_be_visible()
     page.get_by_role("button", name="Validar una decisión").click()
     expect(hint).to_contain_text("una decisión que ya has tomado")
+
+
+def test_a_speaker_model_shows_on_their_card_and_is_not_changed_when_convening(app_page):
+    page = app_page
+    page.locator(".speakers .people .participant", has_text="Amaia").hover()
+    expect(page.locator(".participant-card")).to_contain_text("Modelo: Sonnet")
+    expect(page.locator(".speakers select")).to_have_count(0)
+
+
+def test_the_minutes_book_follows_tasks_and_decisions(app_page, server):
+    page = app_page
+    review_id = convene_by_api(page, server)
+    wait_until_stopped(page, server, review_id)
+    page.goto(f"{server.url}/#/proyecto/1/actas")
+    expect(page.get_by_role("heading", name="Libro de actas")).to_be_visible()
+    expect(page.locator(".book-entry")).to_contain_text("Sin aprobar")
+    expect(page.locator(".book-side")).to_contain_text("Nada pendiente")
+
+    assert page.request.post(f"{server.url}/api/reviews/{review_id}/approve", headers=WRITE).ok
+    page.reload()
+    entry = page.locator(".book-entry")
+    expect(entry).to_contain_text("N.º 1")
+    tasks = page.locator(".book-side .book-task")
+    count = tasks.count()
+    assert count > 0
+    tasks.first.get_by_role("button", name="Hecho").click()
+    expect(tasks).to_have_count(count - 1)
+
+    entry.get_by_role("button", name="Revisar más adelante").click()
+    entry.get_by_label("¿Salió bien?").select_option("worked")
+    entry.get_by_label("Qué pasó").fill("Nadie se quejó")
+    entry.get_by_role("button", name="Guardar", exact=True).click()
+    expect(entry).to_contain_text("Salió bien Nadie se quejó")
+
+    page.get_by_label("Buscar en las actas").fill("palabraquenoesta")
+    expect(page.get_by_text("Ninguna acta dice eso.")).to_be_visible()
+    # The menu takes you there from the project.
+    page.goto(f"{server.url}/#/proyecto/1")
+    page.get_by_role("link", name="Libro de actas").click()
+    expect(page).to_have_url(re.compile(r"#/proyecto/1/actas$"))
+
+
+def test_profiles_are_duplicated_changed_written_freely_and_deleted(app_page, server):
+    page = app_page
+    page.get_by_role("link", name="Participantes").click()
+    expect(page).to_have_url(re.compile(r"#/participantes$"))
+    page.locator(".catalogue-card", has_text="Amaia").click()
+    panel = page.locator(".profile-panel")
+    expect(panel).to_contain_text("Ficha de serie")
+    panel.get_by_role("button", name="Duplicar para cambiarla").click()
+    expect(panel).to_contain_text("Ingeniera de QA · Tuya")
+    # The model changes in the profile itself, without opening the form.
+    panel.get_by_label("Modelo de Claude").select_option("opus")
+    expect(panel).to_contain_text("Modelo cambiado.")
+    expect(page.locator(".catalogue-card.on")).to_contain_text("Opus")
+    panel.get_by_role("button", name="Cambiar la ficha").click()
+    panel.get_by_label("Rol corto").fill("QA prudente")
+    panel.get_by_label("Modelo de Claude").select_option("haiku")
+    panel.get_by_role("button", name="Guardar", exact=True).click()
+    expect(panel).to_contain_text("Ficha guardada.")
+    expect(panel).to_contain_text("QA prudente")
+    expect(panel).to_contain_text("Haiku")
+
+    page.get_by_role("button", name="Escribir en texto libre").click()
+    panel.get_by_label("Nombre").fill("Maddi")
+    panel.get_by_label("Cómo es este participante").fill("Mira siempre cuánto cuesta mantenerlo.")
+    panel.get_by_role("button", name="Guardar", exact=True).click()
+    expect(panel).to_contain_text("Ficha creada.")
+    expect(page.locator(".catalogue-card", has_text="Maddi")).to_be_visible()
+
+    page.once("dialog", lambda dialog: dialog.accept())
+    panel.get_by_role("button", name="Borrar").click()
+    expect(panel).to_contain_text("Ficha de Maddi borrada.")
+    expect(page.locator(".catalogue-card", has_text="Maddi")).to_have_count(0)
+
+
+def test_face_styles_choose_hair_but_never_the_wrong_kind(app_page):
+    counts = app_page.evaluate(
+        """async () => {
+            const { faceSvg } = await import("/static/js/faces.js");
+            const beard = "M29 57 C29 80";
+            const moustache = "M38 66 C42 61";
+            const long = "M20 46 C14 10";
+            const count = { feminineFacial: 0, masculineLong: 0, anyFacial: 0 };
+            for (let i = 0; i < 200; i++) {
+                const html = (style) => faceSvg(`seed-${i}`, null, style).outerHTML;
+                const f = html("feminine"), m = html("masculine"), a = html("");
+                if (f.includes(beard) || f.includes(moustache)) count.feminineFacial++;
+                if (m.includes(long)) count.masculineLong++;
+                if (a.includes(beard) || a.includes(moustache)) count.anyFacial++;
+            }
+            return count;
+        }"""
+    )
+    assert counts["feminineFacial"] == 0 and counts["masculineLong"] == 0
+    assert counts["anyFacial"] > 0  # Left to chance, anything can still appear.
+
+
+def test_the_speaker_picker_is_alphabetical_and_searches_name_and_role(app_page):
+    app_page.get_by_role("button", name="Cambiar").first.click()
+    dialog = app_page.locator("dialog[open]")
+    names = [n.strip() for n in dialog.locator(".catalogue-card strong").all_inner_texts()]
+    assert names == sorted(names, key=lambda n: n.lower().replace("ñ", "n"))
+    search = dialog.get_by_role("searchbox", name="Buscar por nombre o rol")
+    # By role, without accents: «seguridad» finds Edurne.
+    search.fill("seguridad")
+    expect(dialog.locator(".catalogue li:visible")).to_have_count(1)
+    expect(dialog.locator(".catalogue li:visible")).to_contain_text("Edurne")
+    # By name, without the ñ: «inaki» finds Iñaki.
+    search.fill("inaki")
+    expect(dialog.locator(".catalogue li:visible")).to_contain_text("Iñaki")
+    search.fill("nadie se llama así")
+    expect(dialog.get_by_text("Nadie con ese nombre o rol.")).to_be_visible()
+
+
+def test_a_library_links_a_folder_and_lists_its_documents(app_page, tmp_path):
+    notes = tmp_path / "notas"
+    (notes / ".obsidian").mkdir(parents=True)
+    (notes / "avisos.md").write_text("# Avisos\n\nNunca enviamos SMS.\n", encoding="utf-8")
+    (notes / ".obsidian" / "ajustes.md").write_text("# Ajustes\n", encoding="utf-8")
+    app_page.get_by_role("link", name="Bibliotecas").click()
+    app_page.get_by_label("Nombre").fill("Normas")
+    app_page.get_by_role("button", name="Crear la biblioteca").click()
+    app_page.get_by_label("Enlazar una carpeta").fill(str(notes))
+    app_page.get_by_role("button", name="Enlazar", exact=True).click()
+    # The tool folder is skipped; the interface says the files are not touched.
+    expect(app_page.locator(".document-table tbody tr")).to_have_count(1)
+    expect(app_page.get_by_text("Avisos", exact=True)).to_be_visible()
+    expect(app_page.get_by_text("Tus ficheros no se tocan", exact=False)).to_be_visible()
+    app_page.get_by_role("checkbox", name="obsoleto").check()
+    expect(app_page.locator(".document-table tr.obsolete")).to_have_count(1)
+
+    # The project uses it, and the document can be unticked when convening.
+    app_page.get_by_role("link", name="Asambleas", exact=True).click()
+    app_page.get_by_role("button", name="Editar proyecto").click()
+    app_page.locator("dialog[open]").get_by_label("Normas").check()
+    app_page.locator("dialog[open]").get_by_role("button", name="Guardar", exact=True).click()
+    # Obsolete documents are not offered.
+    expect(app_page.locator(".library-docs")).to_have_count(0)
+
+
+def test_a_team_made_in_participants_is_the_usual_one_of_a_project(app_page, server):
+    # Made in Participantes, for every project.
+    app_page.goto(f"{server.url}#/participantes")
+    app_page.get_by_role("button", name="Equipos", exact=True).click()
+    app_page.get_by_role("button", name="+ Nuevo equipo").click()
+    app_page.get_by_label("Nombre del equipo").fill("Revisión técnica")
+    panel = app_page.locator(".profile-panel")
+    for name in ("Edurne", "Mikel"):
+        panel.locator(".catalogue-card").filter(has_text=name).first.click()
+    expect(panel.get_by_text("2 de 8 elegidos")).to_be_visible()
+    panel.get_by_role("button", name="Guardar").click()
+    card = app_page.locator(".team-card").filter(has_text="Revisión técnica")
+    expect(card).to_contain_text("Aún no lo usa ningún proyecto.")
+
+    # Chosen in the project, as its usual one: its members come chosen when convening.
+    app_page.goto(f"{server.url}#/proyecto/1")
+    expect(app_page.get_by_text("Este proyecto no tiene equipos.")).to_be_visible()
+    app_page.get_by_role("button", name="Editar proyecto").click()
+    dialog = app_page.locator("dialog[open]")
+    dialog.locator(".team-choice-row").filter(has_text="Revisión técnica").get_by_label("Habitual").check()
+    dialog.get_by_role("button", name="Guardar", exact=True).click()
+    team = app_page.get_by_role("button", name="Revisión técnica")
+    expect(team).to_be_visible()
+    app_page.reload()
+    expect(app_page.locator(".speakers .people li")).to_have_count(2)
+    expect(app_page.get_by_role("button", name="Revisión técnica")).to_have_attribute("aria-pressed", "true")
+
+
+def test_a_question_is_saved_as_a_template_and_used_again(app_page):
+    app_page.once("dialog", lambda d: d.accept("Dependencia nueva"))
+    app_page.get_by_role("button", name="Validar una decisión").click()
+    app_page.locator(".main-card textarea").first.fill("¿Añadimos la librería X?")
+    app_page.get_by_role("button", name="Guardar como plantilla").click()
+    expect(app_page.get_by_text("Plantilla «Dependencia nueva» guardada.")).to_be_visible()
+    app_page.reload()
+    app_page.get_by_label("Partir de una plantilla").select_option(label="Dependencia nueva")
+    expect(app_page.locator(".main-card textarea").first).to_have_value("¿Añadimos la librería X?")
+    validate = app_page.get_by_role("button", name="Validar una decisión")
+    expect(validate).to_have_attribute("aria-pressed", "true")
+
+
+def test_after_the_debate_everyone_answers_a_question_side_by_side(app_page, server):
+    review_id = convene_by_api(app_page, server)
+    app_page.goto(f"{server.url}#/revision/{review_id}")
+    expect(app_page.get_by_role("link", name="Ver el acta")).to_be_visible(timeout=60_000)
+    app_page.get_by_role("link", name="Ver el acta").click()
+    app_page.get_by_label("Pregunta a").select_option("all")
+    app_page.get_by_label("Tu pregunta").fill("¿Qué haríais primero?")
+    app_page.get_by_role("button", name="Preguntar").click()
+    question = app_page.locator(".question").filter(has_text="¿Qué haríais primero?")
+    expect(question.locator(".answer")).to_have_count(3, timeout=20_000)
+    expect(question.get_by_text("A todos los ponentes:")).to_be_visible()
+
+
+def test_the_room_lists_the_findings_and_the_minutes_what_only_one_saw(app_page, server):
+    review_id = convene_by_api(app_page, server, rounds=2, close_early=False)
+    wait_until_stopped(app_page, server, review_id)
+    app_page.goto(f"{server.url}/#/revision/{review_id}")
+    findings = app_page.locator("section.findings")
+    expect(findings.locator("summary")).to_contain_text("Hallazgos")
+    findings.locator("summary").click()
+    expect(findings.locator(".finding").first).to_contain_text("Lo señaló:")
+    # What a speaker says about a finding is shown with their statement, and leads to it.
+    app_page.locator(".statements summary", has_text="Ronda 1").click()
+    app_page.locator(".stance.on-finding a").first.click()
+    expect(findings.locator(".finding").first).to_be_in_viewport()
+    app_page.goto(f"{server.url}/#/revision/{review_id}/acta")
+    expect(app_page.get_by_role("heading", name="Lo que solo vio uno")).to_be_visible()
+    expect(app_page.get_by_role("heading", name="Qué aportó el debate")).to_be_visible()
+
+
+def test_convening_can_keep_every_round(app_page):
+    app_page.locator("details.options summary").click()
+    box = app_page.get_by_label("Pasar a la votación si no queda nada que debatir")
+    expect(box).to_be_checked()

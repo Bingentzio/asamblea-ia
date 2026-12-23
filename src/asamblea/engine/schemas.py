@@ -18,7 +18,7 @@ from typing import Annotated, Literal, TypeVar
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
 Stance = Literal["support", "qualify", "rebut"]
-Basis = Literal["code", "document", "person", "general_knowledge", "assumption"]
+Basis = Literal["code", "document", "person", "web", "general_knowledge", "assumption"]
 VoteValue = Literal["for", "against", "abstain"]
 Confidence = Literal["low", "medium", "high"]
 
@@ -51,12 +51,37 @@ def _amendment_numbers(value: object) -> object:
 AmendmentNumbers = Annotated[list[int], BeforeValidator(_amendment_numbers)]
 
 
-class Evidence(_Answer):
-    """What backs an argument. ``path``/``line``/``section``/``quote`` are checked without AI."""
+def _line(value: object) -> object:
+    """A line given as "12-14" or "L12" is read as its first number; anything else, as no line."""
+    if value is None or isinstance(value, int):
+        return value
+    number = re.search(r"\d+", str(value))
+    return int(number.group()) if number else None
 
-    basis: Basis
+
+_BASIS_ALIASES = {"url": "web", "internet": "web", "doc": "document", "documentation": "document",
+                  "file": "code", "knowledge": "general_knowledge", "user": "person"}
+
+
+def _basis(value: object) -> object:
+    """An unknown basis does not throw the statement away: it becomes an assumption."""
+    if isinstance(value, str):
+        value = value.strip().lower().replace(" ", "_")
+        value = _BASIS_ALIASES.get(value, value)
+        if value not in Basis.__args__:
+            return "assumption"
+    return value
+
+
+class Evidence(_Answer):
+    """What backs an argument. ``path``/``line``/``section``/``quote`` are checked without AI.
+
+    Read leniently: one badly formed entry must not throw away a paid answer.
+    """
+
+    basis: Annotated[Basis, BeforeValidator(_basis)]
     path: str | None = None
-    line: int | None = None
+    line: Annotated[int | None, BeforeValidator(_line)] = None
     section: str | None = None
     quote: str | None = None
 
@@ -78,8 +103,45 @@ class ProposalText(_Answer):
     text: str = Field(min_length=1)
 
 
+def _number(value: object) -> object:
+    """A finding named "Finding 3" or "3" is read as 3."""
+    if isinstance(value, str) and (number := re.search(r"\d+", value)):
+        return int(number.group())
+    return value
+
+
+def _lenient(model: type[BaseModel]):
+    """Drop the entries of a list that are badly formed, instead of the whole paid answer."""
+
+    def keep_valid(value: object) -> object:
+        if not isinstance(value, list):
+            return []
+        kept = []
+        for entry in value:
+            try:
+                kept.append(model.model_validate(entry))
+            except ValidationError:
+                continue
+        return kept
+
+    return BeforeValidator(keep_valid)
+
+
+class FindingInput(_Answer):
+    """One distinct claim of the initial reports, as the secretary lists it."""
+
+    item: int
+    text: str = Field(min_length=1)
+    # Profile ids of everyone who said it.
+    raised_by: list[str] = []
+
+
 class ProposalDraft(_Answer):
-    items: list[ProposalText] = Field(min_length=1)
+    """The secretary's call after the initial reports: the first proposal of each item
+    (none when validating: the decision is the proposal) and the list of findings."""
+
+    items: list[ProposalText] = []
+    findings: Annotated[list[FindingInput], _lenient(FindingInput)] = []
 
 
 class AmendmentInput(_Answer):
@@ -110,14 +172,35 @@ class StatementItem(_Answer):
     vote: VoteInput | None = None
 
 
+class FindingStance(_Answer):
+    """What a speaker says about a finding: confirm it (support), qualify it or rebut it."""
+
+    number: Annotated[int, BeforeValidator(_number)]
+    stance: Stance
+    reason: str = ""
+    evidence: list[Evidence] = []
+
+
+class NewFinding(_Answer):
+    """A finding nobody had raised, brought up during a round."""
+
+    item: int
+    text: str = Field(min_length=1)
+    evidence: list[Evidence] = []
+
+
 class StatementAnswer(_Answer):
     items: list[StatementItem] = Field(min_length=1)
+    findings: Annotated[list[FindingStance], _lenient(FindingStance)] = []
+    new_findings: Annotated[list[NewFinding], _lenient(NewFinding)] = []
 
 
 class MinutesItem(_Answer):
     item: int
     agreement: str
     what_would_change_minds: list[str] = []
+    # Only when validating a decision: what would go wrong if it stayed as it was taken.
+    fails_if_unchanged: list[str] = []
 
 
 class Dissent(_Answer):
@@ -140,6 +223,17 @@ class IdeaAssessment(_Answer):
     cheapest_test: str = ""
 
 
+class OptionCompared(_Answer):
+    """For "explore options": one way to do it, beside the others."""
+
+    name: str
+    what: str = ""
+    cost: str = ""
+    risk: str = ""
+    time: str = ""
+    backed_by: list[str] = []
+
+
 class MinutesDraft(_Answer):
     summary: str
     confidence: Confidence = "medium"
@@ -151,6 +245,9 @@ class MinutesDraft(_Answer):
     assumptions_to_check: list[str] = []
     # Only when assessing an idea.
     idea: IdeaAssessment | None = None
+    # Only when exploring options.
+    options: list[OptionCompared] = []
+    recommended: str = ""
 
 
 class ModelOutputError(ValueError):

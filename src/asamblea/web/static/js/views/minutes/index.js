@@ -3,10 +3,11 @@ import { api } from "../../api.js";
 import { errorBox, mapLink } from "../../components.js";
 import { h } from "../../dom.js";
 import { setCurrentProject } from "../../app.js";
-import { createScreen } from "../../screen.js";
+import { actions, createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { minutesDocument } from "./document.js";
 import { reviewActions } from "../review-actions.js";
+import { questionsCard } from "./questions.js";
 import { decisionCard, yourVoteCard } from "./your-say.js";
 
 export function showMinutes(main, reviewId) {
@@ -16,13 +17,19 @@ export function showMinutes(main, reviewId) {
     view: null,
     minutes: null,
     error: null,
-    actionError: null,
     // What the person is typing, kept apart so redraws never lose it:
     draft: null, // The corrected Markdown, while correcting.
     decision: { value: null, reason: null }, // Until saved.
     voteReasons: {}, // agenda item id -> reason for the person's vote.
     justApproved: false, // The stamp comes down once, right after approving.
+    questions: null, // Ruegos y preguntas, once loaded.
+    asking: { target: "secretary", text: "" },
+    questionError: null,
   };
+  // Something the person does here; true if it worked.
+  const attempt = actions(state, () => render());
+  let closed = false;
+  let pollTimer = null;
 
   // What the pieces of the screen may read and do.
   const ctx = {
@@ -39,6 +46,17 @@ export function showMinutes(main, reviewId) {
         state.minutes = await api.get(`${base}/minutes`); // The minutes show the vote too.
       });
     },
+    async ask() {
+      state.questionError = null;
+      try {
+        state.questions = await api.post(`${base}/questions`, state.asking);
+        state.asking.text = "";
+        poll();
+      } catch (error) {
+        state.questionError = error;
+      }
+      render();
+    },
     async approve() {
       if (!confirm(t("ui.minutes.approve_confirm"))) return;
       const { value, reason } = state.decision;
@@ -54,7 +72,31 @@ export function showMinutes(main, reviewId) {
   };
 
   load();
-  return () => screen.close();
+  return () => {
+    closed = true;
+    clearTimeout(pollTimer);
+    screen.close();
+  };
+
+  async function loadQuestions() {
+    try {
+      state.questions = await api.get(`${base}/questions`);
+    } catch {
+      state.questions = state.questions ?? []; // never stops the minutes
+    }
+  }
+
+  /** While an answer is on its way, ask again every two seconds. */
+  function poll() {
+    clearTimeout(pollTimer);
+    if (closed || !state.questions?.some((q) => q.status === "pending")) return;
+    pollTimer = setTimeout(async () => {
+      await loadQuestions();
+      if (closed) return;
+      render();
+      poll();
+    }, 2000);
+  }
 
   async function load() {
     try {
@@ -62,6 +104,8 @@ export function showMinutes(main, reviewId) {
       setCurrentProject(state.view.project_id);
       state.minutes = await api.get(`${base}/minutes`);
       state.error = null;
+      await loadQuestions();
+      poll();
     } catch (error) {
       state.error = error;
     }
@@ -73,17 +117,6 @@ export function showMinutes(main, reviewId) {
     return attempt(async () => {
       state.minutes = await api[method](`${base}/${path}`, body);
     });
-  }
-
-  async function attempt(action) {
-    state.actionError = null;
-    try {
-      await action();
-    } catch (error) {
-      state.actionError = error;
-    }
-    render();
-    return !state.actionError;
   }
 
   function render() {
@@ -101,7 +134,7 @@ export function showMinutes(main, reviewId) {
       h(
         "div",
         { class: "columns" },
-        minutesDocument(ctx, approved),
+        h("div", { class: "minutes-main" }, minutesDocument(ctx, approved), questionsCard(ctx)),
         h("aside", { class: "side" }, yourVoteCard(ctx, approved), decisionCard(ctx, approved)),
       ),
     );

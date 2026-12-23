@@ -10,6 +10,7 @@ from pydantic import BaseModel, StringConstraints
 from asamblea.engine import reviews, workspaces
 from asamblea.engine.connections import list_connections
 from asamblea.engine.context import MAX_CONTEXT_BUDGET, MAX_CONTEXT_CHARS, MIN_CONTEXT_BUDGET
+from asamblea.engine.materials import file_kind
 from asamblea.texts import text
 from asamblea.web.deps import ArchiveInput, Db, Jobs, conflict, not_found, require_workspace
 from asamblea.web.jobs import ReviewBusy
@@ -36,6 +37,7 @@ def _invalid(error: Exception) -> HTTPException:
 
 @router.get("/workspaces/{workspace_id}/projects")
 def list_projects(db: Db, workspace_id: int) -> list[workspaces.Project]:
+    require_workspace(db, workspace_id)
     return workspaces.list_projects(db, workspace_id)
 
 
@@ -57,10 +59,7 @@ def create_project(db: Db, workspace_id: int, data: ProjectInput) -> workspaces.
 
 @router.get("/projects/{project_id}")
 def get_project(db: Db, project_id: int) -> workspaces.Project:
-    try:
-        return workspaces.get_project(db, project_id)
-    except LookupError:
-        raise not_found() from None
+    return workspaces.get_project(db, project_id)
 
 
 @router.put("/projects/{project_id}")
@@ -75,6 +74,8 @@ def update_project(db: Db, project_id: int, data: ProjectInput) -> workspaces.Pr
 class ContextFile(BaseModel):
     path: str
     size: int
+    # Its kind of material (docs, frontend, backend, tests, config, other): who reads it.
+    kind: str
 
 
 class ProjectFiles(BaseModel):
@@ -94,11 +95,15 @@ def project_files(db: Db, project_id: int) -> ProjectFiles:
         files = reviews.context_files(db, project_id)
     except NotADirectoryError as error:
         raise _invalid(error) from None
-    return ProjectFiles(files=[ContextFile(path=f.path, size=len(f.content)) for f in files])
+    return ProjectFiles(
+        files=[ContextFile(path=f.path, size=len(f.content), kind=file_kind(f.path)) for f in files]
+    )
 
 
 @router.get("/projects/{project_id}/reviews")
 def list_reviews(db: Db, project_id: int) -> list[reviews.ReviewSummary]:
+    if db.execute("SELECT 1 FROM project WHERE id = ?", (project_id,)).fetchone() is None:
+        raise not_found()
     return reviews.list_reviews(db, project_id)
 
 

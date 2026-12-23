@@ -58,3 +58,39 @@ function focusKey(element) {
     row && row !== element ? row.textContent.trim().slice(0, 120) : "",
   ].join("|");
 }
+
+/**
+ * Something the person does (save, remove, approve…), handled the same on every screen.
+ * Actions run one after another: one asked for while another runs waits for it, so
+ * nothing the person does is lost (voting and then saving a correction at once, say).
+ * While any runs, `state.busy` is true; if one fails, its error stays in
+ * `state.actionError` until the next one. Draws before and after.
+ * Returns a `run(action)` that resolves to true if the action worked.
+ */
+export function actions(state, draw) {
+  state.busy = false;
+  state.actionError = null;
+  let queue = Promise.resolve();
+  let waiting = 0;
+  return function run(action) {
+    waiting += 1;
+    const done = queue.then(async () => {
+      state.busy = true;
+      state.actionError = null;
+      draw();
+      try {
+        await action();
+        return true;
+      } catch (error) {
+        state.actionError = error;
+        return false;
+      } finally {
+        waiting -= 1;
+        state.busy = waiting > 0;
+        draw();
+      }
+    });
+    queue = done;
+    return done;
+  };
+}

@@ -25,6 +25,8 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from asamblea.engine import questions
+from asamblea.engine.connections import get_connection, provider_for
 from asamblea.engine.connections.base import (
     CompletionRequest,
     CompletionResult,
@@ -48,6 +50,7 @@ class ReviewJobs:
         self.broker = broker
         self.demo_delay = demo_delay
         self._threads: dict[int, threading.Thread] = {}
+        self._questions: dict[int, threading.Thread] = {}
         self._lock = threading.Lock()  # Guards _threads: starting and stopping never overlap.
 
     def is_running(self, review_id: int) -> bool:
@@ -110,6 +113,59 @@ class ReviewJobs:
                 if self.is_running(review_id):
                     raise ReviewBusy(review_id)
             yield
+
+    def ask(self, question_id: int) -> None:
+        """Answer a stored question in the background (ruegos y preguntas)."""
+        thread = threading.Thread(
+            target=self._answer, args=(question_id,), name=f"question-{question_id}", daemon=True
+        )
+        with self._lock:
+            self._questions[question_id] = thread
+        thread.start()
+
+    def _answer(self, question_id: int) -> None:
+        review_id = None
+        try:
+            conn = connect(self.db_path)
+            try:
+                review_id = conn.execute(
+                    "SELECT review_id FROM review_question WHERE id = ?", (question_id,)
+                ).fetchone()[0]
+                connection_id = conn.execute(
+                    "SELECT connection_id FROM review WHERE id = ?", (review_id,)
+                ).fetchone()[0]
+                provider = self._paced(provider_for(get_connection(conn, connection_id)))
+                questions.answer_question(conn, provider, question_id)
+            finally:
+                conn.close()
+        except Exception as error:
+            # answer_question marks what it can; anything else (no connection) is marked here.
+            log.warning("Question %s failed: %s", question_id, error)
+            try:
+                conn = connect(self.db_path)
+                try:
+                    conn.execute(
+                        "UPDATE review_question SET status = 'failed', error = ?"
+                        " WHERE id = ? AND status = 'pending'",
+                        (str(error)[:500] or type(error).__name__, question_id),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            except sqlite3.Error:
+                log.exception("Could not mark question %s as failed", question_id)
+        finally:
+            with self._lock:
+                self._questions.pop(question_id, None)
+            if review_id is not None:
+                self.broker.publish({"type": "question_answered", "review_id": review_id})
+
+    def wait_question(self, question_id: int, timeout: float | None = None) -> None:
+        """Block until the question is answered (used by tests)."""
+        with self._lock:
+            thread = self._questions.get(question_id)
+        if thread is not None:
+            thread.join(timeout)
 
     def wait(self, review_id: int, timeout: float | None = None) -> None:
         """Block until the review stops running (used by tests)."""

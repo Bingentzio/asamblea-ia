@@ -22,7 +22,8 @@ def test_the_map_draws_the_speakers_around_the_proposal(app_page, server):
     # Three speakers and the proposal in the middle.
     expect(page.locator(".map-node")).to_have_count(4)
     expect(page.get_by_role("button", name=re.compile(r"^La propuesta: ver"))).to_be_visible()
-    expect(page.locator(".map-link").first).to_be_visible()
+    # Arrows are drawn (a straight vertical one has no width, so do not ask for it to be "visible").
+    expect(page.locator(".map-link")).not_to_have_count(0)
     expect(page.get_by_text("No mide quién tiene razón.", exact=False)).to_be_visible()
 
 

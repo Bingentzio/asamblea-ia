@@ -7,10 +7,11 @@ import { api } from "../../api.js";
 import { errorBox, mapLink } from "../../components.js";
 import { h } from "../../dom.js";
 import { setCurrentProject } from "../../app.js";
-import { createScreen } from "../../screen.js";
+import { actions, createScreen } from "../../screen.js";
 import { t } from "../../texts.js";
 import { reviewActions } from "../review-actions.js";
 import { agendaAndProposal } from "./agenda.js";
+import { findingsList } from "./findings.js";
 import { hall } from "./hall.js";
 import { minutesLink, personPanel } from "./person-panel.js";
 import { phases } from "./phases.js";
@@ -23,6 +24,7 @@ const RELOAD_ON = [
   "statement_added",
   "proposal_ready",
   "round_finished",
+  "closed_early",
   "awaiting_person",
   "interrupted",
   "minutes_ready",
@@ -36,11 +38,11 @@ export function showRoom(main, reviewId) {
     project: null,
     current: null, // The call in progress, from "call_started": who is preparing to speak.
     error: null,
-    actionError: null,
     floor: { text: "", kind: "information" }, // What the person is typing between rounds.
     folds: new Map(), // Rounds of statements the person opened or closed.
     proposalWhole: false, // Long proposals are trimmed until the person asks to read them whole.
   };
+  const run = actions(state, () => render());
 
   const events = new EventSource(`/api/reviews/${reviewId}/events`);
   events.addEventListener("call_started", (event) => {
@@ -80,15 +82,10 @@ export function showRoom(main, reviewId) {
   }
 
   /** Something the person does (take the floor, continue...). True if it worked. */
-  async function act(path, body) {
-    state.actionError = null;
-    try {
+  function act(path, body) {
+    return run(async () => {
       state.view = await api.post(`/api/reviews/${reviewId}/${path}`, body);
-    } catch (error) {
-      state.actionError = error;
-    }
-    render();
-    return !state.actionError;
+    });
   }
 
   function render() {
@@ -117,11 +114,15 @@ export function showRoom(main, reviewId) {
         ),
       ),
       phases(view),
+      view.closed_early && !["minutes_draft", "approved"].includes(view.status)
+        ? h("p", { class: "notice" }, t(`ui.room.closed_early_${view.closed_early}`))
+        : null,
       state.error ? errorBox(state.error, reload) : null,
       state.actionError ? errorBox(state.actionError) : null,
       personPanel(view, { act, floor: state.floor, redraw: render }),
       agendaAndProposal(view, state, render),
       hall(view, state.current),
+      findingsList(view, state.folds),
       statementsList(view, state.folds),
     );
   }

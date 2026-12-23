@@ -4,6 +4,7 @@ Nothing here runs the real program or uses an account.
 """
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +16,7 @@ from asamblea.engine.connections.claude_code import (
     login_command,
     settings,
 )
+from asamblea.engine.profiles import ProfileData
 from asamblea.engine.runner import ReviewRunner
 from asamblea.engine.state import load_review
 
@@ -49,11 +51,12 @@ def test_a_call_runs_read_only_with_the_prompt_on_standard_input(fake_claude, mo
         "ANTHROPIC_API_KEY": None,
         "ANTHROPIC_AUTH_TOKEN": None,
         "CLAUDE_CODE_OAUTH_TOKEN": None,
-        "CLAUDE_CONFIG_DIR": "/home/ane/.claude-personal",
+        "CLAUDE_CONFIG_DIR": str(Path("/home/ane/.claude-personal")),
     }
     assert result.text == '{"ok": true}'
     assert result.model == "claude-test-1"
     assert result.input_tokens == 1110 and result.output_tokens == 50
+    assert result.cache_read_tokens == 1000  # counted apart: it costs far less
     assert result.cost is None
 
 
@@ -114,6 +117,7 @@ def test_account_comes_from_the_official_status(fake_claude, monkeypatch):
 
 def test_login_command_uses_the_session_folder(monkeypatch):
     monkeypatch.setenv("HOME", "/home/ane")
+    monkeypatch.setenv("USERPROFILE", "/home/ane")  # where Windows looks for ~
     assert login_command(None) == "claude auth login"
     assert login_command("~/.claude-work", windows=False) == (
         "CLAUDE_CONFIG_DIR=/home/ane/.claude-work claude auth login"
@@ -142,6 +146,34 @@ def test_a_whole_review_runs_through_claude_code(db, convene, fake_claude, monke
     assert len(calls) == state.calls_made
     reports = [c for c in calls if "def send(message):" in c["stdin"]]
     assert len(reports) == 3, "Only the initial reports carry the code whole"
+
+
+def test_each_participant_speaks_with_the_model_of_their_profile(
+    db, convene, fake_claude, monkeypatch, scripted
+):
+    script = scripted()
+    who = []
+
+    class Relay(ClaudeCodeProvider):
+        def complete(self, request):
+            who.append(request.speaker_id)
+            monkeypatch.setenv("FAKE_ANSWER", script.complete(request).text)
+            return super().complete(request)
+
+    # The secretary has no profile: she uses the connection's model.
+    ReviewRunner(db, Relay("haiku", executable=fake_claude.path)).run(convene(rounds=1))
+    models = {}
+    for speaker, call in zip(who, fake_claude.calls(), strict=True):
+        models.setdefault(speaker, set()).add(call["args"][call["args"].index("--model") + 1])
+    assert models == {
+        "senior-developer": {"opus"}, "security": {"opus"}, "qa": {"sonnet"}, None: {"haiku"},
+    }
+
+
+def test_a_profile_model_must_be_a_claude_one():
+    assert ProfileData(name="Ane", model="claude-opus-5-5").model == "claude-opus-5-5"
+    with pytest.raises(ValueError):
+        ProfileData(name="Ane", model="gpt-5")
 
 
 # --- stored connections ------------------------------------------------------------
@@ -191,3 +223,19 @@ def test_without_tools_what_does_not_fit_is_left_out(db, convene, project_folder
     state = load_review(db, convene(context_budget=20_000))
     assert state.files_on_request == [] and state.context_left_out == ["big.py"]
     assert "big.py" not in state.files
+
+
+def test_tools_and_files_follow_what_the_profile_reads(fake_claude, db, convene):
+    state = load_review(db, convene(rounds=1))
+    provider = ClaudeCodeProvider(executable=fake_claude.path)
+    for reads, web in ((["all"], True), (["structure"], False), ([], True), (["docs"], False)):
+        profile = state.speaker("qa").model_copy(update={"reads": reads, "web": web})
+        provider.complete(prompts.initial_report(state, profile))
+    code, structure, question, docs = (call["args"] for call in fake_claude.calls())
+    # Only the documents are written to its working folder.
+    assert sorted(fake_claude.calls()[3]["files"]) == ["DECISIONS.md"]
+    assert code[code.index("--tools") + 1] == "Read,Grep,Glob,WebSearch,WebFetch"
+    assert code[code.index("--allowedTools") + 1] == "WebSearch,WebFetch"
+    assert structure[structure.index("--tools") + 1] == ""
+    assert "--allowedTools" not in structure
+    assert question[question.index("--tools") + 1] == "WebSearch,WebFetch"

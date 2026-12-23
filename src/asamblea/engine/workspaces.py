@@ -14,6 +14,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound
 from asamblea.engine.profiles import PACKS
 
 
@@ -66,7 +67,11 @@ def _check_packs(packs: Iterable[str]) -> list[str]:
 def _check_folders(folders: Iterable[str | Path]) -> list[str]:
     checked: list[str] = []
     for folder in folders:
-        path = Path(folder).expanduser().resolve()
+        expanded = Path(str(folder).strip()).expanduser()
+        # A blank or relative path would resolve against wherever the server started.
+        if not str(folder).strip() or not expanded.is_absolute():
+            raise NotADirectoryError(str(folder))
+        path = expanded.resolve()
         if not path.is_dir():
             raise NotADirectoryError(str(folder))
         checked.append(str(path))
@@ -115,7 +120,7 @@ def create_project(
 def get_project(conn: sqlite3.Connection, project_id: int) -> Project:
     row = conn.execute("SELECT * FROM project WHERE id = ?", (project_id,)).fetchone()
     if row is None:
-        raise LookupError(project_id)
+        raise NotFound(project_id)
     packs = [
         r["pack"]
         for r in conn.execute(

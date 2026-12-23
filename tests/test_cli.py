@@ -65,3 +65,108 @@ def test_no_browser_option():
 
     assert parse_args([])[0].no_browser is False
     assert parse_args(["--no-browser", "serve"])[0].no_browser is True
+
+
+def _data_folder(tmp_path):
+    """A data folder with a migrated database and one project."""
+    from asamblea.engine.db import connect, migrate
+    from asamblea.engine.workspaces import create_project, ensure_workspace
+
+    folder = tmp_path / "data"
+    folder.mkdir()
+    conn = connect(folder / "asamblea.db")
+    migrate(conn)
+    create_project(conn, ensure_workspace(conn, "Personal").id, "Copiado")
+    conn.commit()
+    conn.close()
+    return folder
+
+
+def _projects(folder):
+    import sqlite3
+
+    conn = sqlite3.connect(folder / "asamblea.db")
+    try:
+        return [r[0] for r in conn.execute("SELECT name FROM project")]
+    finally:
+        conn.close()
+
+
+def test_a_backup_restores_everything_and_keeps_what_it_replaced(tmp_path, capsys):
+    folder = _data_folder(tmp_path)
+    copy = tmp_path / "copia.db"
+    assert main(["--data-dir", str(folder), "backup", str(copy)]) == 0
+    assert "sin claves" not in capsys.readouterr().err
+
+    # Later the data changes; restoring brings back the copy.
+    import sqlite3
+
+    conn = sqlite3.connect(folder / "asamblea.db")
+    conn.execute("UPDATE project SET name = 'Cambiado'")
+    conn.commit()
+    conn.close()
+    assert main(["--data-dir", str(folder), "restore", str(copy)]) == 0
+    assert _projects(folder) == ["Copiado"]
+    kept = [p for p in folder.iterdir() if "antes-de-restaurar" in p.name]
+    assert len(kept) == 1 and _projects_in(kept[0]) == ["Cambiado"]
+
+
+def _projects_in(path):
+    import sqlite3
+
+    conn = sqlite3.connect(path)
+    try:
+        return [r[0] for r in conn.execute("SELECT name FROM project")]
+    finally:
+        conn.close()
+
+
+def test_a_backup_never_overwrites_a_file_and_restore_refuses_other_files(tmp_path, capsys):
+    folder = _data_folder(tmp_path)
+    copy = tmp_path / "copia.db"
+    copy.write_text("algo")
+    assert main(["--data-dir", str(folder), "backup", str(copy)]) == 2
+    assert main(["--data-dir", str(folder), "restore", str(copy)]) == 2
+    assert "no es una copia" in capsys.readouterr().err
+    assert _projects(folder) == ["Copiado"]
+
+
+def test_restore_waits_for_the_app_to_be_closed(tmp_path, capsys):
+    from asamblea.data_lock import lock_data_folder
+
+    folder = _data_folder(tmp_path)
+    copy = tmp_path / "copia.db"
+    assert main(["--data-dir", str(folder), "backup", str(copy)]) == 0
+    lock = lock_data_folder(folder)
+    try:
+        assert main(["--data-dir", str(folder), "restore", str(copy)]) == 2
+    finally:
+        lock.close()
+    assert "Ciérrala" in capsys.readouterr().err
+
+
+def test_starting_again_opens_the_app_that_is_already_running(tmp_path, monkeypatch, capsys):
+    from asamblea import cli
+    from asamblea.data_lock import lock_data_folder
+
+    opened = []
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    monkeypatch.setattr(cli, "_answers", lambda url: True)
+    first = lock_data_folder(tmp_path)
+    try:
+        assert main(["--data-dir", str(tmp_path)]) == 0
+        assert len(opened) == 1 and opened[0].startswith("http://127.0.0.1:")
+        # Without a browser to open, or nobody answering, it is the old message.
+        monkeypatch.setattr(cli, "_answers", lambda url: False)
+        assert main(["--data-dir", str(tmp_path)]) == 2
+    finally:
+        first.close()
+
+
+def test_the_shortcut_command(tmp_path, monkeypatch, capsys):
+    from asamblea import shortcut
+
+    monkeypatch.setattr(shortcut.Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("XDG_DESKTOP_DIR", raising=False)
+    assert main(["shortcut"]) == 0
+    assert "Acceso directo creado" in capsys.readouterr().out

@@ -84,8 +84,6 @@ function takeTheFloor(view, { act, floor, redraw }) {
       {
         type: "button",
         class: "chip",
-        role: "radio",
-        "aria-checked": String(floor.kind === kind),
         "aria-pressed": String(floor.kind === kind),
         onClick: () => {
           floor.kind = kind;
@@ -101,7 +99,7 @@ function takeTheFloor(view, { act, floor, redraw }) {
     h("h2", {}, t("ui.room.awaiting_title", { n: roundDone })),
     yourNotes(view),
     h("label", { class: "field" }, h("span", {}, t("ui.room.floor_label")), text),
-    h("div", { class: "chips", role: "radiogroup" }, kindChip("information"), kindChip("correction")),
+    h("div", { class: "chips", role: "group" }, kindChip("information"), kindChip("correction")),
     h(
       "div",
       { class: "actions" },

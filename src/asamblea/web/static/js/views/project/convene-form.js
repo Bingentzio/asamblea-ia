@@ -9,7 +9,7 @@ import { t } from "../../texts.js";
 import { accountName } from "../connections.js";
 import { options } from "./options.js";
 
-const REVIEW_TYPES = ["validate_decision", "code_review", "propose_changes", "assess_idea"];
+const REVIEW_TYPES = ["validate_decision", "code_review", "propose_changes", "assess_idea", "explore_options"];
 const MAX_AGENDA_ITEMS = 3;
 
 export function conveneForm(ctx) {
@@ -18,11 +18,13 @@ export function conveneForm(ctx) {
     "section",
     { class: "card main-card" },
     h("h1", {}, t("ui.project.headline")),
+    templatesRow(ctx),
     typeChooser(ctx),
     questionField(ctx),
     agendaEditor(ctx),
     speakers(ctx),
     quorumWarning(ctx),
+    readingNotices(ctx),
     options(ctx),
     state.error ? errorBox(state.error) : null,
     h(
@@ -86,7 +88,7 @@ function connectionNote({ state, form }) {
   return h("span", { class: "strong" }, t("ui.project.account", { who: accountName(account.data) }));
 }
 
-/** The four kinds of review, and under them when to choose the one chosen. */
+/** The kinds of review, and under them when to choose the one chosen. */
 function typeChooser({ form, setReviewType }) {
   return h(
     "div",
@@ -110,6 +112,47 @@ function typeChooser({ form, setReviewType }) {
       ),
     ),
     h("p", { id: "review-type-hint", class: "small type-hint" }, t(`review_type_hints.${form.review_type}`)),
+  );
+}
+
+/** Saved questions: start from one, or keep this one for next time. */
+function templatesRow({ state, useTemplate, saveTemplate, removeTemplate }) {
+  // The question is typed without drawing again, so "save" is always offered: with
+  // nothing written, the app says so.
+  const templates = state.templates ?? [];
+  const select = h(
+    "select",
+    {
+      onChange: (event) => {
+        const chosen = templates.find((tpl) => String(tpl.id) === event.target.value);
+        if (chosen) useTemplate(chosen);
+      },
+    },
+    h("option", { value: "" }, t("ui.templates.none_chosen")),
+    templates.map((tpl) => h("option", { value: String(tpl.id) }, tpl.name)),
+  );
+  const note = state.templateNote;
+  return h(
+    "div",
+    { class: "templates-row" },
+    templates.length ? h("label", { class: "field inline" }, h("span", { class: "small" }, t("ui.templates.use")), select) : null,
+    h("button", { type: "button", class: "link small", onClick: saveTemplate }, t("ui.templates.save")),
+    templates.length
+      ? h(
+          "details",
+          { class: "templates-manage" },
+          h("summary", { class: "small muted" }, t("ui.templates.manage")),
+          h(
+            "ul",
+            { class: "plain-list" },
+            templates.map((tpl) =>
+              h("li", {}, tpl.name, " ", h("button", { type: "button", class: "link small", onClick: () => removeTemplate(tpl) }, t("ui.templates.remove"))),
+            ),
+          ),
+        )
+      : null,
+    note?.text ? h("small", { class: "muted", role: "status" }, note.text) : null,
+    note?.error ? errorBox(note.error) : null,
   );
 }
 
@@ -181,12 +224,12 @@ function agendaEditor({ form, redraw }) {
  * A decision to validate is a statement ("El precio será 4,99 €"). A question
  * ("¿Es correcto el precio?", "tendrá público o no") leaves nothing to amend.
  */
-export function looksLikeAQuestion(text) {
+function looksLikeAQuestion(text) {
   const clean = text.trim();
   return clean.includes("?") || /\bo no\.?$/i.test(clean);
 }
 
-function speakers({ state, form, choosePeople }) {
+function speakers({ state, form, choosePeople, useTeam }) {
   const chosen = form.speaker_ids.map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
   const [min, max] = state.preview?.recommended_speakers ?? [4, 6];
   const limit = state.preview?.max_speakers ?? 8;
@@ -200,9 +243,33 @@ function speakers({ state, form, choosePeople }) {
       linkButton(t("ui.project.change_speakers"), () => choosePeople()),
     ),
     chosen.length
-      ? h("ul", { class: "people" }, chosen.map((p) => h("li", {}, person(p, { size: 56 }))))
+      ? // Pointing at a face shows their card, with their model: it is changed in Participants.
+        h("ul", { class: "people" }, chosen.map((p) => h("li", {}, person(p, { size: 56 }))))
       : h("p", { class: "muted" }, t("ui.project.no_speakers")),
     h("small", { class: "muted" }, t("ui.project.speakers_hint", { min, max, limit })),
+    teamsRow({ state, form, useTeam }),
+  );
+}
+
+/** The project's teams: one click convenes them; the usual one comes chosen. */
+function teamsRow({ state, form, useTeam }) {
+  const teams = state.teams?.teams ?? [];
+  if (!teams.length) return h("small", { class: "muted teams-row" }, t("ui.teams.none_in_project"));
+  // Compared with its members who fit this project, as useTeam chooses them.
+  const here = new Set(state.profiles.map((p) => p.id));
+  const same = (team) => team.profile_ids.filter((id) => here.has(id)).join() === form.speaker_ids.join();
+  return h(
+    "div",
+    { class: "teams-row", role: "group", "aria-label": t("ui.teams.label") },
+    h("span", { class: "small muted" }, t("ui.teams.label")),
+    teams.map((team) =>
+      h(
+        "button",
+        { type: "button", class: "chip", "aria-pressed": String(same(team)), onClick: () => useTeam(team) },
+        team.name,
+        team.id === state.teams.usual_team_id ? h("span", { class: "chip-count" }, t("ui.teams.usual")) : null,
+      ),
+    ),
   );
 }
 
@@ -219,6 +286,22 @@ function quorumWarning({ state, choosePeople }) {
   );
 }
 
+
+/** Nobody reads in depth; who searches the internet. Computed without AI; never blocks. */
+function readingNotices({ state }) {
+  const preview = state.preview;
+  if (!preview) return null;
+  const names = preview.searching_web ?? [];
+  const idle = preview.nothing_to_read ?? [];
+  return [
+    preview.nobody_reads_deep ? h("div", { class: "notice warning" }, t("ui.project.nobody_reads_deep")) : null,
+    preview.one_reads_deep
+      ? h("div", { class: "notice" }, t("ui.project.one_reads_deep", { name: preview.one_reads_deep }))
+      : null,
+    idle.length ? h("p", { class: "small notice" }, t("ui.project.nothing_to_read", { names: idle.join(", ") })) : null,
+    names.length ? h("p", { class: "small notice" }, t("ui.project.searching_web", { names: names.join(", ") })) : null,
+  ];
+}
 
 /**
  * When validating a decision, the decision itself; a warning if it reads like a

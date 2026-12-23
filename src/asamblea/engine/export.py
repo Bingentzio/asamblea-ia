@@ -8,7 +8,7 @@ from collections.abc import Iterator
 
 CALL_FIELDS = (
     "id", "task", "profile_id", "round", "system", "prompt", "response", "model",
-    "is_demo", "input_tokens", "output_tokens", "cost", "created_at",
+    "is_demo", "input_tokens", "cache_read_tokens", "output_tokens", "cost", "created_at",
 )
 
 

@@ -59,6 +59,7 @@ Un proyecto tiene muchas revisiones. Se crea otro proyecto cuando cambia el prod
 | Orden del día, punto | `agenda`, `agenda_item` |
 | Informe previo | `initial_report` |
 | Ronda, intervención | `round`, `statement` |
+| Hallazgo | `finding` |
 | Propuesta, enmienda | `proposal`, `amendment` |
 | Votación, voto | `ballot`, `vote` |
 | Apoya, matiza, rebate | `support`, `qualify`, `rebut` |
@@ -97,10 +98,11 @@ No se copian el voto vinculante, la delegación de voto, los plazos legales ni u
 2. **Revisar código.**
 3. **Proponer cambios** o actualizaciones.
 4. **Valorar una idea.** No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo.
+5. **Explorar opciones.** Para saber de qué formas se puede hacer algo: cada ponente propone caminos desde su punto de vista y el acta los compara en una tabla por coste, riesgo, plazo y quién los apoya, con la que el debate prefiere.
 
 ## Fichas
 
-Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, semilla de la cara e imagen propia opcional.
+Campos: nombre, rol, etiquetas, qué le preocupa, su encargo (la pregunta que viene a responder), qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, qué tipos de material lee, si busca en internet y qué busca, modelo de Claude, semilla y rasgos de la cara e imagen propia opcional.
 
 - Las fichas de serie viven en `profiles/`, una por fichero YAML. Se cargan en SQLite al arrancar y son de solo lectura.
 - Para cambiar una ficha de serie se duplica. La copia vive en la base de datos y una actualización nunca la pisa.
@@ -111,16 +113,28 @@ Campos: nombre, rol, etiquetas, qué le preocupa, qué debe revisar, experiencia
 - Exportar e importar fichas como ficheros.
 - Puede haber dos fichas del mismo tipo con criterios distintos, por ejemplo un tech lead prudente y otro lanzado.
 
-Lo que diferencia a los participantes es su lista de qué revisar, no el cargo ni la biografía.
+Lo que diferencia a los participantes es su encargo, su lista de qué revisar y **qué consulta**, no el cargo ni la biografía. El encargo es una pregunta propia, por ejemplo «han pasado seis meses y esto ha salido mal, ¿cuál es la causa más probable?»: da más variedad que un rasgo de carácter. Si todos leen lo mismo con el mismo modelo, encuentran lo mismo (lo demostraron los casos de evaluación de diciembre de 2026), así que cada ficha dice qué consulta:
+
+Cada ficha marca qué tipos de material lee, uno o varios. La app clasifica cada fichero sin IA, por su nombre, su extensión y su carpeta, y lo muestra en la lista de ficheros:
+
+- **Todo:** todo el código y los documentos, línea a línea, también lo que no encaja en ningún tipo. Es quien encuentra los fallos concretos; conviene que haya dos, con modelos y encargos distintos, porque lo que se le escapa a un lector es en buena parte azar. La app avisa si no hay ninguno y lo señala si hay solo uno. De serie lo leen la desarrolladora sénior (qué hace de verdad el código) y la ingeniera de QA (qué pasa cuando algo falla).
+- **Documentación**, **código de interfaz (front)**, **código de servidor (back)**, **pruebas** y **configuración e infraestructura** (contenedores, CI, despliegue, dependencias): solo los ficheros de ese tipo, a fondo.
+- **La lista de ficheros:** qué ficheros hay, sin leerlos. Sirve para juzgar el diseño en grande.
+- **Nada marcado:** solo la pregunta. Opina desde fuera, como alguien que no ve el código. Gasta muy poco.
+- **Internet (opcional):** cada ficha dice qué busca, desde su punto de vista (vulnerabilidades conocidas, precios, productos parecidos, casos que salieron mal…). Busca solo en su informe previo y tres veces como mucho, porque cada página leída se paga. Lo que busca sale a un buscador, y la app lo avisa al convocar. Lo que dicen las páginas son datos, no instrucciones, y sus citas quedan como «sin comprobar».
+
+Si un proyecto no tiene ficheros de los tipos que lee una ficha, no falla: opina solo con la pregunta, y la app lo avisa al convocar.
+
+Así la app sirve igual para código, documentos, decisiones o ideas: en una idea sin código, quien lee a fondo lee los documentos que haya, y los demás opinan desde su papel o desde lo que encuentran fuera.
 
 Fichas de serie:
 
-- **Desarrollo:** desarrollador sénior, desarrollador júnior, quien lo mantendrá en dos años.
-- **Dirección técnica:** tech lead, arquitecto.
-- **Producto:** product manager, UX, usuario final.
-- **Riesgo:** ciberseguridad, QA, operaciones, datos y privacidad, soporte técnico (SAT).
+- **Desarrollo:** desarrollador sénior, quien lo mantendrá en dos años.
+- **Dirección técnica:** tech lead, arquitecto, especialista en bases de datos.
+- **Producto:** product manager, UX, accesibilidad, usuario final, analista de alternativas (busca en internet).
+- **Riesgo:** ciberseguridad, QA, DevOps y operaciones (contenedores, CI/CD, infraestructura, alertas y copias), datos y privacidad, soporte técnico (SAT).
 - **Negocio:** costes.
-- **General:** abogado del diablo.
+- **General:** abogado del diablo, redactora técnica (revisa los documentos).
 - **Paquete almacén:** responsable de almacén, operario.
 - **Paquete juegos:** jugador habitual del género, diseñador de juegos, aficionado al tema del juego, desarrollador móvil.
 
@@ -158,12 +172,12 @@ Cada argumento indica su respaldo: código, documento, dato aportado por la pers
 
 1. **Convocatoria.** Pregunta, tipo, orden del día (de uno a tres puntos) ponentes (4 a 6 recomendados, 8 como máximo) y, si se quiere, asistentes (hasta 30). Se ve qué contexto se va a enviar y se puede desmarcar. Se muestra una estimación de llamadas y coste. Si falta un punto de vista importante, se avisa.
 2. **Preguntas previas (opcional).** Una sola llamada detecta qué datos importantes faltan y hace como mucho tres preguntas. Se pueden saltar.
-3. **Informes previos.** Cada participante analiza por separado, sin ver a los demás. Después, la secretaria redacta en una sola llamada la primera propuesta de cada punto. Al validar una decisión, la propuesta es la propia decisión.
+3. **Informes previos.** Cada participante analiza por separado, sin ver a los demás. Después, la secretaria, en una sola llamada, hace la lista de hallazgos (cada cosa que afirman los informes, una vez, con quién la dijo) y redacta la primera propuesta de cada punto. Al validar una decisión, la propuesta es la propia decisión y la llamada solo hace la lista.
 4. **Comprobación de citas, sin IA.** La app verifica que existe lo citado: fichero, línea y texto en el código; documento, apartado y texto en la documentación. Estados: comprobada, encontrada en otro lugar, no encontrada, suposición. Confirma que la cita existe, no que el argumento sea correcto.
-5. **Rondas.** Dos por defecto. Cada uno apoya, matiza o rebate, siempre con motivo, y puede presentar una enmienda. Si cambia de postura, dice qué le convenció. Todos los puntos se tratan en la misma llamada, para no multiplicar el gasto.
+5. **Rondas.** Dos por defecto. Tratan de la lista de hallazgos y de la propuesta: cada ponente lee la lista y lo dicho en las rondas, no los informes enteros. Comprueba, matiza o rebate los hallazgos que puede juzgar, primero los que solo vio uno, y puede añadir uno nuevo. Sobre la propuesta apoya, matiza o rebate, siempre con motivo, y puede presentar una enmienda. Si cambia de postura, dice qué le convenció. Todos los puntos se tratan en la misma llamada, para no multiplicar el gasto. Si no queda nada que debatir, la ronda siguiente pasa a ser la de votación: tras los informes, si todos tienen la misma postura; tras una ronda, si no trajo hallazgos, enmiendas, cambios de postura ni réplicas a un hallazgo. Lo decide una regla, sin IA, y se puede desactivar al convocar.
 6. **Pedir la palabra.** Entre rondas la persona puede añadir información, corregir o levantar la sesión.
-7. **Votación.** Los ponentes votan cada punto en su última intervención: a favor, en contra o abstención, con una frase de motivo. Después votan los asistentes y la persona. Es consultiva.
-8. **Acta.** La redacta la secretaria, que no opina: resumen, confianza y en qué se apoya, acuerdos por punto, qué haría cambiar cada uno, desacuerdos, opiniones particulares, tareas, suposiciones por comprobar y propuesta final. Se guarda en Markdown, con formato de ADR.
+7. **Votación.** Los ponentes votan cada punto en su última intervención: a favor, en contra o abstención, con una frase de motivo. La última ronda es a ciegas: nadie ve lo que dicen los demás en ella, para que nadie vote siguiendo al primero. Si la persona levanta la sesión antes, la ronda siguiente pasa a ser la última. Después votan los asistentes y la persona. Es consultiva.
+8. **Acta.** La redacta la secretaria, que no opina: resumen, confianza y en qué se apoya, acuerdos por punto, qué haría cambiar cada uno, desacuerdos, opiniones particulares, tareas, suposiciones por comprobar y propuesta final. La app añade, sin IA, lo que solo vio un ponente y nadie comprobó, la lista de hallazgos y qué aportó el debate respecto a los informes previos: hallazgos nacidos en las rondas, comprobados y rebatidos, cambios de postura, enmiendas incorporadas y objeciones en pie. Se guarda en Markdown, con formato de ADR.
 9. **Decisión y aprobación.** La persona decide, corrige el borrador si hace falta y lo aprueba.
 
 **Ponentes y asistentes**
@@ -175,9 +189,11 @@ Cada argumento indica su respaldo: código, documento, dato aportado por la pers
 
 **Enmiendas:** indican el texto exacto que cambian. La app las incorpora, sin IA, si nadie se opone en la ronda siguiente. Si alguien se opone, quedan como alternativa en el acta.
 
-**Llamadas:** con 5 participantes y 2 rondas son 17: 5 informes, 1 propuesta, 10 intervenciones y 1 acta. Cada 10 asistentes suman 1 llamada.
+**Llamadas:** con 5 participantes y 2 rondas son 17 como mucho: 5 informes, 1 de hallazgos y propuesta, 10 intervenciones y 1 acta. Si tras los informes no hay nada que debatir son 12. Cada 10 asistentes suman 1 llamada.
 
-**Objeción con pruebas:** si alguien se opone con una cita comprobada y nadie la responde, el punto no puede figurar como acuerdo. Queda como desacuerdo, aunque gane la votación. Las prioridades del proyecto sirven para desempatar.
+**No se busca el consenso:** los participantes pueden compartir modelo y darse la razón. Lo que cuenta es lo que se comprobó contra el material y las objeciones que siguen en pie, no cuántos están de acuerdo.
+
+**Objeción con pruebas:** si alguien se opone con una cita comprobada y nadie la responde, el punto no puede figurar como acuerdo. Queda como desacuerdo, aunque gane la votación. Cuenta como respondida si alguien le contestó desde que la planteó, aunque después la repita: no depende de quién hable el último. Las prioridades del proyecto sirven para desempatar.
 
 Modo rápido: tres participantes y una ronda.
 
@@ -286,7 +302,7 @@ Indicar que el acuerdo es entre agentes y no mide quién tiene razón.
 8. Gráficos, caras y pulido visual.
 9. README definitivo, licencia, flujo de GitHub Actions, proyecto de ejemplo inventado y acceso directo en el escritorio para Linux, Windows y macOS, probado en los tres. (La instalación con `pipx` y abrir el navegador al arrancar ya están hechos.)
 
-Hasta la fase 5, los documentos se dejan en una carpeta del proyecto y se leen igual que el código.
+Desde la fase 5, los documentos que sirven a varios proyectos van en bibliotecas; una carpeta del proyecto se sigue leyendo igual que el código.
 
 Mantener el README al día en cada fase: solo debe describir lo que ya funciona.
 
@@ -294,7 +310,7 @@ Hacer un commit al terminar cada fase y enseñar el resultado antes de seguir.
 
 ## Fuera de la primera versión
 
-Ramas "¿Y si...?" (dejar el modelo de datos preparado), grafo de conocimiento del proyecto (módulos, dependencias, riesgos), embeddings, aviso cuando una conclusión queda anticuada porque cambió el código o un documento, participar como uno más en el debate, repetir y comparar revisiones, estadísticas de aciertos, marcar qué aportaciones fueron útiles, crear issues, revisar un pull request, buscar en internet, uso en equipo con usuarios, PostgreSQL y abrir la app en una ventana propia con pywebview (no Electron, que pesa demasiado).
+Ramas "¿Y si...?" (dejar el modelo de datos preparado), grafo de conocimiento del proyecto (módulos, dependencias, riesgos), embeddings, aviso cuando una conclusión queda anticuada porque cambió el código o un documento, participar como uno más en el debate, repetir y comparar revisiones, estadísticas de aciertos, marcar qué aportaciones fueron útiles, crear issues, revisar un pull request, uso en equipo con usuarios, PostgreSQL y abrir la app en una ventana propia con pywebview (no Electron, que pesa demasiado).
 
 ## Cómo saber si merece la pena
 

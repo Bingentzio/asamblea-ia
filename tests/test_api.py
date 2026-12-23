@@ -36,6 +36,7 @@ def convene(client, project, **overrides):
         "connection_id": project["default_connection_id"],
         "rounds": 1,
         "pause_between_rounds": False,
+        "close_early": False,
         **overrides,
     }
     return client.post("/api/reviews", json=body, headers=WRITE)
@@ -111,6 +112,46 @@ def test_preview_estimates_calls_and_missing_viewpoints(client):
     assert labels and all(isinstance(label, str) for label in labels)
 
 
+CODE_AND_DOCS = [
+    {"path": "src/app/server.py", "size": 30_000},
+    {"path": "web/static/app.js", "size": 8_000},
+    {"path": "docs/decisions.md", "size": 2_000},
+]
+
+
+def test_preview_says_who_searches_the_internet_and_if_nobody_reads_in_depth(client):
+    def preview(*speakers, files=CODE_AND_DOCS):
+        body = {"review_type": "assess_idea", "speaker_ids": list(speakers), "rounds": 1, "files": files}
+        return client.post("/api/reviews/preview", json=body, headers=WRITE).json()
+
+    outside = preview("end-user", "architect", "alternatives")
+    assert outside["nobody_reads_deep"] and outside["searching_web"] == ["Nahia"]
+    deep = preview("end-user", "architect", "senior-developer")
+    assert not deep["nobody_reads_deep"] and deep["searching_web"] == []
+    # A single deep reader is pointed out: what she misses, nobody sees. Two are not.
+    assert deep["one_reads_deep"] == "Miren" and outside["one_reads_deep"] is None
+    assert preview("senior-developer", "qa")["one_reads_deep"] is None
+    # Those who do not read the code cost far less; searching the internet costs more.
+    assert preview("end-user", "architect", "theme-fan")["estimated_tokens"] < deep["estimated_tokens"]
+    assert outside["estimated_tokens"] > preview("end-user", "architect", "theme-fan")["estimated_tokens"]
+    # The UX designer reads only the interface and the documents: less than the senior.
+    ux = preview("end-user", "architect", "ux-designer")
+    assert ux["estimated_tokens"] < deep["estimated_tokens"]
+
+
+def test_preview_says_who_has_nothing_to_read(client):
+    def preview(files):
+        speakers = ["operations", "technical-writer", "end-user"]
+        body = {"review_type": "assess_idea", "speaker_ids": speakers, "files": files}
+        return client.post("/api/reviews/preview", json=body, headers=WRITE).json()
+
+    # Only documents: the DevOps engineer reads configuration and server code, of which there is none.
+    only_docs = preview([{"path": "docs/idea.md", "size": 3_000}])
+    assert only_docs["nothing_to_read"] == ["Itziar"]
+    # Nothing ticked: an idea without files is normal, nobody is warned.
+    assert preview([])["nothing_to_read"] == []
+
+
 def test_convene_error_has_a_code_and_a_message(client, sample):
     _, project = sample
     response = convene(client, project, speaker_ids=["qa"])
@@ -152,14 +193,15 @@ def test_the_person_takes_the_floor_between_rounds(client, sample):
     assert client.post(f"{url}/continue", headers=WRITE).status_code == 409
 
 
-def test_adjourn_goes_straight_to_the_minutes(client, sample):
+def test_adjourn_votes_in_a_closing_round_and_goes_to_the_minutes(client, sample):
     _, project = sample
     review_id = convene(client, project, rounds=3, pause_between_rounds=True).json()["id"]
     run_to_stop(client, review_id)
     client.post(f"/api/reviews/{review_id}/adjourn", headers=WRITE)
     view = run_to_stop(client, review_id)
     assert view["status"] == "minutes_draft" and view["adjourned"] is True
-    assert {s["round"] for s in view["statements"]} == {0, 1}
+    assert {s["round"] for s in view["statements"]} == {0, 1, 2}
+    assert view["rounds_planned"] == 2
 
 
 def test_call_limit_stops_and_can_be_lifted(client, sample):
@@ -174,6 +216,34 @@ def test_call_limit_stops_and_can_be_lifted(client, sample):
     view = run_to_stop(client, review_id)
     # Resumed without repeating anything.
     assert view["status"] == "minutes_draft" and view["calls_made"] == 8
+
+    # Once finished, the cap no longer changes; and it is never below one call.
+    assert client.post(f"{url}/call-limit", json={"max_calls": 50}, headers=WRITE).status_code == 409
+
+
+def test_a_call_cap_is_at_least_one_call(client, sample):
+    _, project = sample
+    review_id = convene(client, project, max_calls=1).json()["id"]
+    run_to_stop(client, review_id)
+    url = f"/api/reviews/{review_id}/call-limit"
+    assert client.post(url, json={"max_calls": -5}, headers=WRITE).status_code == 422
+    assert client.post(url, json={"max_calls": 0}, headers=WRITE).status_code == 422
+
+
+def test_unknown_things_answer_404(client):
+    assert client.get("/api/workspaces/999/projects").status_code == 404
+    assert client.get("/api/workspaces/999/connections").status_code == 404
+    assert client.get("/api/projects/999/reviews").status_code == 404
+    assert client.put("/api/reviews/999/follow-up", json={}, headers=WRITE).status_code == 404
+    assert client.get("/api/reviews/999/events").status_code == 404
+
+
+def test_a_project_folder_must_be_a_full_path(client, sample, tmp_path):
+    _, project = sample
+    url = f"/api/projects/{project['id']}"
+    for folder in ["", "relativa", "./code"]:
+        answer = client.put(url, json={"name": project["name"], "folders": [folder]}, headers=WRITE)
+        assert answer.status_code == 422, folder
 
 
 def test_unknown_review(client):
@@ -462,7 +532,7 @@ def test_claude_code_connections_are_created_tested_and_removed(client, sample, 
     again = client.post(
         f"/api/workspaces/{workspace['id']}/connections", json={"name": "Claude personal"}, headers=WRITE
     )
-    assert again.status_code == 422 and "Ya hay una conexión" in again.json()["detail"]
+    assert again.status_code == 422 and "Ya hay una conexión" in again.json()["detail"]["message"]
 
     assert client.delete(f"/api/connections/{connection['id']}", headers=WRITE).status_code == 204
     kinds = [c["kind"] for c in client.get(f"/api/workspaces/{workspace['id']}/connections").json()]
@@ -496,7 +566,7 @@ def test_preview_estimates_tokens_and_the_default_cap(client, sample, fake_claud
         return client.post("/api/reviews/preview", json={**body, **extra}, headers=WRITE).json()
 
     demo = preview(connection_id=project["default_connection_id"])
-    real = preview(connection_id=connection["id"], context_chars=40_000)
+    real = preview(connection_id=connection["id"], files=[{"path": "app.py", "size": 40_000}])
     assert demo["default_max_calls"] is None
     assert real["default_max_calls"] == real["estimated_calls"] + 3
     assert real["estimated_tokens"] > demo["estimated_tokens"]
@@ -546,3 +616,105 @@ def test_a_project_is_deleted_only_with_its_name(client, sample, tmp_path):
     assert right.status_code == 204
     assert client.get(url).status_code == 404
     assert client.get(f"/api/reviews/{review_id}").status_code == 404
+
+
+def test_a_participant_model_is_saved_and_an_unknown_one_refused(client):
+    saved = client.put("/api/profiles/qa/model", json={"model": "haiku"}, headers=WRITE)
+    assert saved.status_code == 200 and saved.json()["model"] == "haiku"
+    refused = client.put("/api/profiles/qa/model", json={"model": "gpt-5"}, headers=WRITE)
+    assert refused.status_code == 422 and "no es de Claude" in refused.json()["detail"]["message"]
+
+
+def test_profiles_are_created_edited_and_deleted_but_builtin_ones_never(client):
+    created = client.post(
+        "/api/profiles", json={"name": "Nerea", "role": "Prudente con los plazos"}, headers=WRITE
+    ).json()
+    changes = {"name": "Nerea", "title": "Tech lead", "model": "haiku"}
+    edited = client.put(f"/api/profiles/{created['id']}", json=changes, headers=WRITE)
+    assert edited.json()["title"] == "Tech lead" and edited.json()["face_seed"] == created["face_seed"]
+    assert client.put("/api/profiles/qa", json={"name": "Otra"}, headers=WRITE).status_code == 409
+    assert client.delete("/api/profiles/qa", headers=WRITE).status_code == 409
+    assert client.delete(f"/api/profiles/{created['id']}", headers=WRITE).status_code == 204
+    assert client.get(f"/api/profiles/{created['id']}").status_code == 404
+
+
+def test_a_profile_is_exported_and_imported_as_a_file(client):
+    exported = client.get("/api/profiles/qa/file")
+    assert "attachment" in exported.headers["content-disposition"] and "name: Amaia" in exported.text
+    imported = client.post("/api/profiles/import", json={"text": exported.text}, headers=WRITE)
+    assert imported.status_code == 201 and imported.json()["name"] == "Amaia"
+    refused = client.post("/api/profiles/import", json={"text": "hola"}, headers=WRITE)
+    assert refused.status_code == 422 and "no es una ficha" in refused.json()["detail"]["message"]
+
+
+# --- libraries -------------------------------------------------------------------------------
+
+
+def test_a_library_from_a_folder_to_a_review(client, sample, tmp_path):
+    _, project = sample
+    folder = tmp_path / "notas"
+    folder.mkdir()
+    (folder / "avisos.md").write_text("# Avisos\n\nNunca enviamos SMS a los socios.\n", encoding="utf-8")
+    created = client.post("/api/workspaces/1/libraries", json={"name": "Normas"}, headers=WRITE).json()
+    url = f"/api/libraries/{created['id']}"
+    view = client.post(f"{url}/folders", json={"path": str(folder)}, headers=WRITE).json()
+    assert [d["title"] for d in view["documents"]] == ["Avisos"]
+    # Same name again, or a folder that does not exist: a clear message.
+    taken = client.post("/api/workspaces/1/libraries", json={"name": "Normas"}, headers=WRITE)
+    assert taken.status_code == 422 and "Normas" in taken.json()["detail"]["message"]
+    missing = client.post(f"{url}/folders", json={"path": str(tmp_path / "no")}, headers=WRITE)
+    assert missing.status_code == 422
+
+    # A new file is picked up by itself the next time the library is shown.
+    (folder / "plazos.md").write_text("# Plazos\n\nTres semanas.\n", encoding="utf-8")
+    assert len(client.get(url).json()["documents"]) == 2
+
+    chosen = [{"library_id": created["id"], "whole": True}]
+    linked = client.put(f"/api/projects/{project['id']}/libraries", json=chosen, headers=WRITE).json()
+    assert len(linked["documents"]) == 2
+    review_id = convene(client, project, question="¿Enviamos SMS a los socios?",
+                        speaker_ids=["senior-developer", "end-user"]).json()["id"]
+    view = run_to_stop(client, review_id)
+    assert view["status"] == "minutes_draft"
+
+    # Removing the folder and the library never touches the files.
+    client.post(f"{url}/folders/remove", json={"path": str(folder.resolve())}, headers=WRITE)
+    assert client.delete(url, headers=WRITE).status_code == 204
+    assert (folder / "avisos.md").exists()
+
+
+def test_a_team_is_saved_and_listed(client):
+    teams_url = "/api/workspaces/1/teams"
+    body = {"name": "Técnica", "profile_ids": ["qa", "security"]}
+    created = client.post(teams_url, json=body, headers=WRITE)
+    assert created.status_code == 201
+    assert [t["name"] for t in client.get(teams_url).json()] == ["Técnica"]
+    taken = client.post(teams_url, json={"name": "técnica", "profile_ids": ["qa"]}, headers=WRITE)
+    assert taken.status_code == 422 and "técnica" in taken.json()["detail"]["message"]
+    url = f"/api/teams/{created.json()['id']}"
+    changed = client.put(url, json={"name": "Técnica", "profile_ids": ["qa"]}, headers=WRITE).json()
+    assert changed["profile_ids"] == ["qa"]
+    # A project uses it, as its usual one.
+    team_id = created.json()["id"]
+    project_url = "/api/projects/1/teams"
+    used = client.put(project_url, json={"team_ids": [team_id], "usual_team_id": team_id}, headers=WRITE)
+    assert used.status_code == 200 and used.json()["usual_team_id"] == team_id
+    wrong = client.put(project_url, json={"team_ids": [], "usual_team_id": team_id}, headers=WRITE)
+    assert wrong.status_code == 422
+    assert client.get("/api/projects/999/teams").status_code == 404
+    assert client.delete(url, headers=WRITE).status_code == 204
+    assert client.delete(url, headers=WRITE).status_code == 404
+
+
+def test_questions_after_the_debate_are_answered_in_the_background(client, sample):
+    _, project = sample
+    review_id = convene(client, project).json()["id"]
+    run_to_stop(client, review_id)
+    url = f"/api/reviews/{review_id}/questions"
+    asked = client.post(url, json={"target": "all", "text": "¿Qué haríais primero?"}, headers=WRITE)
+    assert asked.status_code == 202
+    client.app.state.jobs.wait_question(asked.json()[-1]["id"], timeout=10)
+    [question] = client.get(url).json()
+    assert question["status"] == "answered" and len(question["answers"]) == 3
+    wrong = client.post(url, json={"target": "nobody", "text": "¿Hola?"}, headers=WRITE)
+    assert wrong.status_code == 422 and wrong.json()["detail"]["message"]

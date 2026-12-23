@@ -8,8 +8,8 @@ from asamblea.engine.state import load_review
 def test_estimate_matches_the_spec():
     # 5 reports + 1 proposal + 10 statements + 1 minutes.
     assert estimate_calls(5, 2, "code_review") == 17
-    # Validating a decision: the decision is the proposal, no call for it.
-    assert estimate_calls(5, 2, "validate_decision") == 16
+    # Validating a decision: the decision is the proposal, but the secretary still lists the findings.
+    assert estimate_calls(5, 2, "validate_decision") == 17
 
 
 def test_quorum_warns_about_missing_viewpoints(db):
@@ -74,7 +74,7 @@ def test_unknown_connection_or_profile(convene, overrides, code):
 def test_only_what_fits_is_sent_and_stored(db, convene, project_folder, monkeypatch):
     from asamblea.engine import context
 
-    (project_folder / "big.py").write_text("x = 1\n" * 30_000)  # 180 000 characters.
+    (project_folder / "big.py").write_text("x = 1\n" * 30_000, newline="\n")  # 180 000 characters.
     preview = reviews.context_preview(db, load_review(db, convene()).project_id)
     assert preview.left_out == ["big.py"]
     assert [f.path for f in preview.included] == ["DECISIONS.md", "app.py"]

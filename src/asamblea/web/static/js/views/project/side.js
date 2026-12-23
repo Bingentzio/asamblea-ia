@@ -3,6 +3,7 @@
 // However many reviews a project has, the column keeps its size: the latest few,
 // one line each, and the rest one click away in a box with its own scroll and a
 // filter.
+import { shortDate } from "../../dates.js";
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 
@@ -105,11 +106,8 @@ function reviewLink(review) {
       "a",
       { href, title: review.question },
       h("span", { class: "question" }, review.question),
-      h("span", { class: "small" }, h("span", { class: `text-${colour}` }, label), h("span", { class: "muted" }, ` · ${shortDate(review.created_at)}`)),
+      h("span", { class: "small" }, h("span", { class: `text-${colour}` }, label), h("span", { class: "muted" }, ` · ${shortDate(review.created_at, { year: false })}`)),
     ),
   );
 }
 
-function shortDate(iso) {
-  return new Intl.DateTimeFormat(t("ui.common.locale"), { day: "numeric", month: "short" }).format(new Date(iso));
-}

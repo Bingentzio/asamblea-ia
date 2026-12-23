@@ -47,6 +47,87 @@ export function openProjectDialog(project, onSaved) {
     h("input", { type: "checkbox", value: pack, checked: project?.packs?.includes(pack) }),
   );
   const errorSlot = h("div");
+  // Libraries of the workspace, each one ticked if the project uses it (whole).
+  const libraryBoxes = h("div", { class: "library-choice" }, h("small", { class: "muted" }, t("ui.common.loading")));
+  let libraryInputs = null; // null until they are read: then the project's choice is not touched.
+  loadLibraries();
+
+  async function loadLibraries() {
+    try {
+      const [all, used] = await Promise.all([
+        api.get(`/api/workspaces/${app.workspace.id}/libraries`),
+        project ? api.get(`/api/projects/${project.id}/libraries`) : { chosen: [] },
+      ]);
+      const chosen = new Set(used.chosen.map((c) => c.library_id));
+      libraryInputs = all.map((library) =>
+        h("input", { type: "checkbox", value: String(library.id), checked: chosen.has(library.id) }),
+      );
+      libraryBoxes.replaceChildren(
+        ...(all.length
+          ? libraryInputs.map((box, i) => h("label", { class: "check" }, box, all[i].name))
+          : [h("small", { class: "muted" }, t("ui.edit_project.no_libraries"))]),
+      );
+    } catch (error) {
+      libraryBoxes.replaceChildren(errorBox(error));
+    }
+  }
+
+  // Teams of the workspace (made in Participantes): which ones this project uses, and its usual one.
+  const teamBoxes = h("div", { class: "library-choice team-choice" }, h("small", { class: "muted" }, t("ui.common.loading")));
+  let teamInputs = null; // null until they are read: then the project's choice is not touched.
+  loadTeams();
+
+  async function loadTeams() {
+    try {
+      const [all, used] = await Promise.all([
+        api.get(`/api/workspaces/${app.workspace.id}/teams`),
+        project ? api.get(`/api/projects/${project.id}/teams`) : { teams: [], usual_team_id: null },
+      ]);
+      const chosen = new Set(used.teams.map((team) => team.id));
+      teamInputs = all.map((team) => ({
+        id: team.id,
+        box: h("input", { type: "checkbox", checked: chosen.has(team.id) }),
+        usual: h("input", { type: "radio", name: "usual-team", checked: team.id === used.usual_team_id }),
+      }));
+      // Choosing the usual one uses it; leaving one out cannot keep it as the usual.
+      for (const row of teamInputs) {
+        row.usual.addEventListener("change", () => (row.box.checked = true));
+        row.box.addEventListener("change", () => {
+          if (!row.box.checked) row.usual.checked = false;
+        });
+      }
+      teamBoxes.replaceChildren(
+        ...(all.length
+          ? teamInputs.map((row, i) =>
+              h(
+                "div",
+                { class: "team-choice-row" },
+                h("label", { class: "check" }, row.box, all[i].name),
+                h("label", { class: "check small muted" }, row.usual, t("ui.edit_project.usual_team")),
+              ),
+            )
+          : [h("small", { class: "muted" }, t("ui.edit_project.no_teams"))]),
+      );
+    } catch (error) {
+      teamBoxes.replaceChildren(errorBox(error));
+    }
+  }
+
+  const saveTeams = (projectId) => {
+    if (!teamInputs) return null;
+    const used = teamInputs.filter((row) => row.box.checked);
+    return api.put(`/api/projects/${projectId}/teams`, {
+      team_ids: used.map((row) => row.id),
+      usual_team_id: used.find((row) => row.usual.checked)?.id ?? null,
+    });
+  };
+
+  const saveLibraries = (projectId) =>
+    libraryInputs &&
+    api.put(
+      `/api/projects/${projectId}/libraries`,
+      libraryInputs.filter((box) => box.checked).map((box) => ({ library_id: Number(box.value), whole: true })),
+    );
 
   const field = (label, input, hint) =>
     h("label", { class: "field" }, h("span", {}, label), input, hint ? h("small", { class: "muted" }, hint) : null);
@@ -68,15 +149,20 @@ export function openProjectDialog(project, onSaved) {
             ignore_patterns: lines(fields.ignore.value),
             packs: packs.filter((box) => box.checked).map((box) => box.value),
           };
+          let saved;
           try {
-            const saved = project
+            saved = project
               ? await api.put(`/api/projects/${project.id}`, body)
               : await api.post(`/api/workspaces/${app.workspace.id}/projects`, body);
+            await Promise.all([saveLibraries(saved.id), saveTeams(saved.id)]);
+            // Saved: whatever fails afterwards (reloading the lists) shows on the screen, not
+            // in a dialog that is already closed.
             dialog.close();
-            await onSaved(saved);
           } catch (error) {
             errorSlot.replaceChildren(errorBox(error));
+            return;
           }
+          await onSaved(saved);
         },
       },
       h("h2", {}, project ? t("ui.edit_project.title") : t("ui.edit_project.new_title")),
@@ -84,6 +170,20 @@ export function openProjectDialog(project, onSaved) {
       field(t("ui.edit_project.name"), fields.name),
       field(t("ui.edit_project.context"), fields.context, t("ui.edit_project.context_hint")),
       field(t("ui.edit_project.folders"), fields.folders, t("ui.edit_project.folders_hint")),
+      h(
+        "fieldset",
+        { class: "field" },
+        h("legend", {}, t("ui.edit_project.teams")),
+        h("small", { class: "muted" }, t("ui.edit_project.teams_hint")),
+        teamBoxes,
+      ),
+      h(
+        "fieldset",
+        { class: "field" },
+        h("legend", {}, t("ui.edit_project.libraries")),
+        h("small", { class: "muted" }, t("ui.edit_project.libraries_hint")),
+        libraryBoxes,
+      ),
       h(
         "details",
         { class: "more-options", open: usesMoreOptions(project) },
@@ -181,10 +281,23 @@ function archiveOrDelete(project, close, errorSlot, onSaved) {
     "details",
     { class: "more-options" },
     h("summary", {}, t("ui.edit_project.archive_or_delete")),
-    h("p", { class: "small muted" }, t("ui.edit_project.archive_hint")),
-    archive,
-    h("p", { class: "small notice warning" }, t("ui.edit_project.delete_hint")),
-    h("label", { class: "field" }, h("span", {}, t("ui.edit_project.delete_type", { name: project.name })), typed),
-    remove,
+    h(
+      "div",
+      { class: "archive-block" },
+      h("p", { class: "small muted" }, t("ui.edit_project.archive_hint")),
+      archive,
+    ),
+    h(
+      "div",
+      { class: "delete-block" },
+      h("strong", {}, t("ui.edit_project.delete")),
+      h("p", { class: "small" }, t("ui.edit_project.delete_hint")),
+      h(
+        "label",
+        { class: "field" },
+        h("span", { class: "small" }, t("ui.edit_project.delete_type", { name: project.name })),
+        h("span", { class: "delete-row" }, typed, remove),
+      ),
+    ),
   );
 }

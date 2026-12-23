@@ -12,6 +12,7 @@ import { openPicker } from "../picker.js";
 import { openNewProject, openProjectDialog, setProjectArchived } from "../project-dialog.js";
 import { conveneForm } from "./convene-form.js";
 import { buildTree, filesBlock, firstChoice, fitting, keptChoice } from "./files.js";
+import { libraryBlock } from "./library-block.js";
 import { recentReviews } from "./side.js";
 
 // Sensible first choice of speakers per review type; the person changes it at will.
@@ -20,6 +21,7 @@ const DEFAULT_SPEAKERS = {
   code_review: ["senior-developer", "security", "qa", "future-maintainer", "devils-advocate"],
   propose_changes: ["product-manager", "senior-developer", "operations", "end-user", "devils-advocate"],
   assess_idea: ["product-manager", "end-user", "costs", "devils-advocate"],
+  explore_options: ["alternatives", "architect", "senior-developer", "end-user", "costs"],
 };
 
 export function showProject(main, projectId) {
@@ -55,10 +57,12 @@ export function showProject(main, projectId) {
     speaker_ids: [],
     rounds: 2,
     pause_between_rounds: true,
+    close_early: true, // Go to the vote as soon as nothing is left to debate.
     max_calls: "",
     connection_id: null,
     selected: new Set(), // Paths of the files ticked.
     budget: 0, // Characters sent whole in each initial report (advanced option).
+    excludedDocuments: new Set(), // Library documents unticked for this review.
   };
 
   // What the pieces of the screen may read and do.
@@ -86,6 +90,48 @@ export function showProject(main, projectId) {
       state.speakersTouched = true;
       changed();
     },
+    /** Fill the type, question and agenda from a saved template. */
+    useTemplate(template) {
+      form.question = template.question;
+      form.agenda = template.agenda.length
+        ? template.agenda.map((i) => ({ title: i.title, description: i.description }))
+        : [{ title: "", description: "" }];
+      state.templateNote = null;
+      ctx.setReviewType(template.review_type);
+    },
+    async saveTemplate() {
+      const name = prompt(t("ui.templates.name_prompt"));
+      if (!name?.trim()) return;
+      try {
+        await api.post(`/api/workspaces/${app.workspace.id}/templates`, {
+          name,
+          review_type: form.review_type,
+          question: form.question,
+          agenda: form.agenda,
+        });
+        await loadTemplates();
+        state.templateNote = { text: t("ui.templates.saved", { name: name.trim() }) };
+      } catch (error) {
+        state.templateNote = { error };
+      }
+      render();
+    },
+    async removeTemplate(template) {
+      if (!confirm(t("ui.templates.remove_confirm", { name: template.name }))) return;
+      try {
+        await api.delete(`/api/templates/${template.id}`);
+        await loadTemplates();
+        state.templateNote = null;
+      } catch (error) {
+        state.templateNote = { error };
+      }
+      render();
+    },
+    /** Convene a team: its members who fit this project (a pack may leave some out). */
+    useTeam(team) {
+      const here = new Set(state.profiles.map((p) => p.id));
+      ctx.chooseSpeakers(team.profile_ids.filter((id) => here.has(id)));
+    },
   };
 
   load();
@@ -106,8 +152,9 @@ export function showProject(main, projectId) {
         form.connection_id = project.default_connection_id ?? connections[0]?.id ?? null;
       }
       loadAccount();
+      await loadTeams();
       if (!state.speakersTouched) pickDefaultSpeakers();
-      await loadFiles();
+      await Promise.all([loadFiles(), loadLibraryDocuments(), loadTemplates()]);
       await refreshPreview();
     } catch (error) {
       state.error = error;
@@ -116,8 +163,42 @@ export function showProject(main, projectId) {
   }
 
   function pickDefaultSpeakers() {
-    const available = new Set(state.profiles.map((p) => p.id));
-    form.speaker_ids = DEFAULT_SPEAKERS[form.review_type].filter((id) => available.has(id));
+    // The project's usual team, if it has one; else the usual ones for the kind of review.
+    const usual = state.teams?.teams.find((team) => team.id === state.teams.usual_team_id);
+    const here = new Set(state.profiles.map((p) => p.id));
+    const fromTeam = usual?.profile_ids.filter((id) => here.has(id)) ?? [];
+    if (fromTeam.length) {
+      form.speaker_ids = fromTeam;
+      return;
+    }
+    // A built-in profile the person changed is there as its copy.
+    const current = (id) => state.profiles.find((p) => p.id === id || p.stands_for === id)?.id;
+    form.speaker_ids = DEFAULT_SPEAKERS[form.review_type].map(current).filter(Boolean);
+  }
+
+  async function loadTemplates() {
+    try {
+      state.templates = await api.get(`/api/workspaces/${app.workspace.id}/templates`);
+    } catch {
+      state.templates = []; // never stops the project screen
+    }
+  }
+
+  async function loadTeams() {
+    try {
+      state.teams = await api.get(`/api/projects/${projectId}/teams`);
+    } catch {
+      state.teams = { teams: [], usual_team_id: null }; // never stops the project screen
+    }
+  }
+
+  // Documents of the project's libraries; the person can untick some for this review.
+  async function loadLibraryDocuments() {
+    try {
+      state.libraryDocuments = (await api.get(`/api/projects/${projectId}/libraries`)).documents;
+    } catch {
+      state.libraryDocuments = []; // never stops the project screen
+    }
   }
 
   async function loadFiles() {
@@ -143,7 +224,7 @@ export function showProject(main, projectId) {
       review_type: form.review_type,
       speaker_ids: form.speaker_ids,
       rounds: form.rounds,
-      context_chars: fitting(state.files, form.selected, form.budget).used,
+      files: fitting(state.files, form.selected, form.budget).sent.map(({ path, size }) => ({ path, size })),
       connection_id: form.connection_id,
     });
     if (asked === state.previewAsked) state.preview = preview;
@@ -220,10 +301,12 @@ export function showProject(main, projectId) {
       connection_id: form.connection_id,
       rounds: form.rounds,
       pause_between_rounds: form.pause_between_rounds,
+      close_early: form.close_early,
       max_calls: maxCalls > 0 ? maxCalls : null,
       context_budget: form.budget,
       // In the order they are listed, which is the order they are sent in.
       included_paths: state.files.filter((f) => form.selected.has(f.path)).map((f) => f.path),
+      excluded_documents: [...form.excludedDocuments],
     };
   }
 
@@ -293,7 +376,7 @@ export function showProject(main, projectId) {
         "div",
         { class: "columns" },
         conveneForm(ctx),
-        h("aside", { class: "side" }, filesBlock(ctx), recentReviews(ctx)),
+        h("aside", { class: "side" }, filesBlock(ctx), libraryBlock(ctx), recentReviews(ctx)),
       ),
     );
     keepFilesPlace();
@@ -310,7 +393,8 @@ export function showProject(main, projectId) {
  * On narrow screens the menu has no room for the projects: this list takes its
  * place, with a way to create one. Hidden on wide screens.
  */
-function projectSwitcher(current) {
+/** Another project, on a narrow screen where the menu hides the list. `to` is where it leads. */
+export function projectSwitcher(current, to = (id) => `#/proyecto/${id}`) {
   const NEW = "new";
   const shown = app.projects.filter((p) => !p.archived || p.id === current.id);
   return h(
@@ -322,7 +406,7 @@ function projectSwitcher(current) {
         if (event.target.value === NEW) {
           event.target.value = String(current.id);
           openNewProject();
-        } else location.hash = `#/proyecto/${event.target.value}`;
+        } else location.hash = to(event.target.value);
       },
     },
     shown.map((p) => h("option", { value: p.id, selected: p.id === current.id }, p.name)),

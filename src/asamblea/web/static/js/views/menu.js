@@ -5,9 +5,16 @@ import { app } from "../app.js";
 import { t } from "../texts.js";
 import { openNewProject } from "./project-dialog.js";
 
-const SECTIONS = ["project", "participants", "libraries", "minutes_book", "connections"];
-// Sections that work; the rest arrive in later phases.
-const ADDRESSES = { connections: "#/conexiones" };
+// What belongs to a project, under its name; and what all the projects share.
+const PROJECT_SECTIONS = ["project", "minutes_book"];
+const SHARED_SECTIONS = ["participants", "libraries", "connections"];
+const ADDRESSES = {
+  project: (id) => `#/proyecto/${id}`,
+  minutes_book: (id) => `#/proyecto/${id}/actas`,
+  participants: () => "#/participantes",
+  libraries: () => "#/bibliotecas",
+  connections: () => "#/conexiones",
+};
 
 // Whether the person opened the archived projects: the menu is drawn again often.
 let archivedOpen = false;
@@ -15,14 +22,35 @@ let archivedOpen = false;
 export function renderMenu() {
   const nav = document.getElementById("menu");
   if (!nav || !app.workspace) return;
-  const projectHref = app.projectId ? `#/proyecto/${app.projectId}` : "#/";
   const active = app.projects.filter((p) => !p.archived);
   const archived = app.projects.filter((p) => p.archived);
-  const href = (key) => (key === "project" ? projectHref : ADDRESSES[key]);
-  const link = (key) => {
-    const current = key === app.section;
-    return h("a", { href: href(key), class: current ? "section active" : "section", "aria-current": current ? "page" : null },
-      icon(key, 20), h("span", {}, t(`ui.menu.${key}`)));
+  // The project open, or the one open last, or else the first: its sections show under it.
+  const openId = app.projectId ?? app.lastProjectId ?? active[0]?.id ?? null;
+  const link = (key, projectId = openId, size = 20) => {
+    const current = key === app.section && (!PROJECT_SECTIONS.includes(key) || projectId === app.projectId);
+    return h(
+      "a",
+      { href: ADDRESSES[key](projectId), class: current ? "section active" : "section", "aria-current": current ? "page" : null },
+      icon(key, size),
+      h("span", {}, t(`ui.menu.${key}`)),
+    );
+  };
+  // In the list, only the project in use (or used last) shows its sections.
+  const inUse = app.projectId ?? app.lastProjectId ?? null;
+  const projectLink = (project) => {
+    const open = project.id === inUse;
+    const current = project.id === app.projectId;
+    return h(
+      "li",
+      { class: open ? "open" : null },
+      h(
+        "a",
+        { href: ADDRESSES.project(project.id), class: "project-name", "aria-current": current ? "true" : null },
+        h("span", { class: "project-caret", "aria-hidden": "true" }, open ? "▾" : "▸"),
+        h("span", { class: "project-title" }, project.name),
+      ),
+      open ? h("ul", { class: "project-sections" }, PROJECT_SECTIONS.map((key) => h("li", {}, link(key, project.id, 16)))) : null,
+    );
   };
   mount(
     nav,
@@ -33,31 +61,16 @@ export function renderMenu() {
       h("span", { class: "brand-name" }, t("app.name"), h("small", { class: "brand-motto" }, t("ui.menu.motto"))),
     ),
     h("div", { class: "workspace" }, t("ui.menu.workspace", { name: app.workspace.name })),
+    // On a narrow screen: one bar with every section, the project's ones first.
     h(
       "ul",
-      { class: "sections" },
-      SECTIONS.map((key) =>
-        h(
-          "li",
-          {},
-          href(key)
-            ? link(key)
-            : h("span", { class: "section disabled", "aria-disabled": "true" }, icon(key, 20),
-                h("span", {}, t(`ui.menu.${key}`), h("small", {}, t("ui.menu.later")))),
-        ),
-      ),
+      { class: "sections narrow-bar" },
+      [...(openId ? PROJECT_SECTIONS : []), ...SHARED_SECTIONS].map((key) => h("li", {}, link(key))),
     ),
+    h("ul", { class: "sections shared-sections" }, SHARED_SECTIONS.map((key) => h("li", {}, link(key)))),
     h("div", { class: "menu-title" }, t("ui.menu.my_projects")),
     h("ul", { class: "projects" }, active.map(projectLink)),
-    h(
-      "button",
-      {
-        type: "button",
-        class: "link new-project",
-        onClick: openNewProject,
-      },
-      t("ui.menu.new_project"),
-    ),
+    h("button", { type: "button", class: "link new-project", onClick: openNewProject }, t("ui.menu.new_project")),
     // Archived projects, apart and folded; open while one of them is on screen.
     archived.length
       ? h(
@@ -74,15 +87,6 @@ export function renderMenu() {
         )
       : null,
     themeSwitch(),
-  );
-}
-
-function projectLink(project) {
-  const current = project.id === app.projectId;
-  return h(
-    "li",
-    {},
-    h("a", { href: `#/proyecto/${project.id}`, class: current ? "current" : null, "aria-current": current ? "true" : null }, project.name),
   );
 }
 

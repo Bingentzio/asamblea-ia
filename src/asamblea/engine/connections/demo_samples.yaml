@@ -4,6 +4,12 @@
 default:
   - "[Demo] Respuesta de ejemplo. Esta conexión no usa ningún modelo ni tiene coste."
 
+answers:
+  - "[Demo] Mantengo lo que dije: el riesgo principal sigue siendo el mismo, y lo comprobaría antes de decidir."
+  - "[Demo] Cambié de postura en la segunda ronda porque la cita del código me convenció."
+  - "[Demo] El mayor desacuerdo fue sobre el coste: unos lo veían asumible y otros no."
+  - "[Demo] No lo sé con lo que se dijo en el debate; habría que preguntarlo a quien lo mantiene."
+
 connection_test:
   - "[Demo] La conexión de demostración funciona. No necesita cuenta ni tiene coste."
 
@@ -26,6 +32,15 @@ risks:
   - "[Demo] Depende de un servicio externo sin plan si no responde."
   - "[Demo] Nadie del equipo actual conoce bien esta parte."
   - "[Demo] El cambio genera trabajo de soporte que no se ha previsto."
+
+finding_reasons:
+  support:
+    - "[Demo] Lo he comprobado en lo que leo: es así."
+    - "[Demo] Confirmado: lo citado dice justo eso."
+  qualify:
+    - "[Demo] Es cierto solo en parte: ocurre en un caso concreto, no siempre."
+  rebut:
+    - "[Demo] No es así: lo citado muestra que ese caso ya está tratado."
 
 proposal:
   - "[Demo] Aceptar «{title}» si antes se prueba con un caso real"
@@ -70,6 +85,8 @@ minutes:
     - "[Demo] Una estimación de esfuerzo hecha por quien lo va a mantener."
   disagreement:
     - "[Demo] Hay quien considera que el riesgo no está bien acotado."
+  fails_if_unchanged:
+    - "[Demo] Con datos reales, el caso de error aparecería en la primera semana."
   task:
     - "[Demo] Preparar una prueba pequeña que confirme el supuesto principal."
     - "[Demo] Escribir cómo deshacer el cambio si sale mal."
@@ -79,6 +96,23 @@ minutes:
       - "[Demo] Que el coste de mantenerlo sea menor que lo que ahorra."
     most_doubtful: "[Demo] Que la gente cambie su forma actual de hacerlo."
     cheapest_test: "[Demo] Probarlo a mano con cinco personas durante dos semanas."
+  options:
+    - name: "[Demo] Hacerlo a mano"
+      what: "Una hoja compartida y un aviso semanal."
+      cost: "Casi nada"
+      risk: "Depende de que alguien se acuerde"
+      time: "Un día"
+    - name: "[Demo] Un servicio externo"
+      what: "Contratar una herramienta que ya lo hace."
+      cost: "Una cuota mensual"
+      risk: "Depender de un proveedor"
+      time: "Una semana"
+    - name: "[Demo] Desarrollarlo"
+      what: "Añadirlo a la aplicación actual."
+      cost: "Varias semanas de trabajo"
+      risk: "Mantenerlo después"
+      time: "Un mes"
+  recommended: "[Demo] Empezar a mano y decidir después con datos reales."
   assumption:
     - "[Demo] Que el volumen de uso no se multiplique en el próximo año."
     - "[Demo] Que el equipo tenga tiempo para mantenerlo."

@@ -135,7 +135,7 @@ function votesOf(view, votes) {
         "span",
         { class: `seat-vote vote-${vote.vote}`, title },
         icon(VOTE_ICON[vote.vote], 12),
-        several ? String(item.position) : label,
+        several ? `${item.position} ${label}` : label,
       );
     }),
   );

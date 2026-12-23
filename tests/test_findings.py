@@ -1,0 +1,137 @@
+"""Findings: the list the rounds are about, and closing early when nothing is left to debate."""
+
+import json
+
+from asamblea.engine import moderator
+from asamblea.engine.reviews import estimate_calls
+from asamblea.engine.runner import ReviewRunner
+from asamblea.engine.schemas import StatementAnswer, parse_answer
+
+VERIFIED = [{"basis": "code", "path": "app.py", "line": 3, "quote": "MAX_RETRIES = 5"}]
+LISTED = {
+    "_top": {
+        "findings": [
+            {"item": 1, "text": "Cinco reintentos saturan el servidor", "raised_by": ["qa", "nobody"]},
+            {"item": 1, "text": "Falta una espera entre reintentos", "raised_by": ["qa", "security"]},
+            {"item": 9, "text": "De un punto que no existe", "raised_by": ["qa"]},
+        ]
+    }
+}
+
+
+def test_the_secretary_lists_the_findings_and_the_rounds_are_about_them(db, convene, scripted):
+    provider = scripted({
+        ("initial_report", "qa", 0): {"reason": "motivo largo del informe previo"},
+        ("proposal", None, None): LISTED,
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    assert [(f.number, f.raised_by) for f in state.findings] == [(1, ["qa"]), (2, ["qa", "security"])]
+    in_round = next(r for r in provider.requests if r.task == "statement")
+    assert "Finding 1 (item 1, from the initial reports), raised by" in in_round.prompt
+    assert "[only one speaker saw it; nobody has checked it]" in in_round.prompt
+    # A speaker reads the list and where each one stood, not every report whole.
+    assert "motivo largo del informe previo" not in in_round.prompt
+    assert "Stances in the initial reports:" in in_round.prompt
+    # The secretary reads everything to write the minutes.
+    assert "motivo largo del informe previo" in provider.requests[-1].prompt
+
+
+def test_without_findings_the_rounds_read_the_whole_debate(db, convene, scripted):
+    provider = scripted({("initial_report", "qa", 0): {"reason": "motivo largo del informe previo"}})
+    ReviewRunner(db, provider).run(convene())
+    in_round = next(r for r in provider.requests if r.task == "statement")
+    assert "motivo largo del informe previo" in in_round.prompt
+
+
+def test_speakers_confirm_rebut_and_raise_findings(db, convene, scripted):
+    provider = scripted({
+        ("proposal", None, None): LISTED,
+        ("statement", "security", 1): {"_top": {
+            "findings": [
+                {"number": "Finding 1", "stance": "support", "reason": "lo he visto", "evidence": VERIFIED},
+                {"number": 7, "stance": "rebut", "reason": "no existe"},
+            ],
+            "new_findings": [{"item": 1, "text": "No se registra el fallo", "evidence": VERIFIED}],
+        }},
+        ("statement", "senior-developer", 2): {"_top": {
+            "findings": [{"number": 2, "stance": "rebut", "reason": "sí hay espera"}],
+            # The last round is blind: a finding raised in it could not be answered.
+            "new_findings": [{"item": 1, "text": "Demasiado tarde"}],
+        }},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    summary = {f["number"]: f for f in moderator.findings_summary(state)}
+    assert summary[1]["confirmed_by"] == ["security"] and not summary[1]["seen_by_one"]
+    assert summary[2]["rebutted_by"] == ["senior-developer"]
+    assert (summary[3]["text"], summary[3]["round"], summary[3]["raised_by"]) == (
+        "No se registra el fallo", 1, ["security"])
+    assert summary[3]["seen_by_one"] and len(summary) == 3
+    # Evidence given for a finding is checked like any other.
+    said = state.statement_of("security", 1).findings
+    assert [e.check_status for s in said for e in s.evidence] == ["verified", "verified"]
+    # A stance on a finding is not a stance on the proposal.
+    assert len(state.statement_of("security", 1).stances) == 1
+
+    row = db.execute("SELECT payload, markdown FROM minutes").fetchone()
+    added = json.loads(row["payload"])["contribution"]
+    assert added["findings_in_rounds"] == [3]
+    assert added["findings_confirmed"] == 1 and added["findings_rebutted"] == 1
+    assert "## Lo que solo vio uno" in row["markdown"]
+    assert "Hallazgo 3 (punto 1): No se registra el fallo Lo señaló: " in row["markdown"]
+    assert "Hallazgos que nacieron en las rondas, no en los informes: 3." in row["markdown"]
+
+
+def test_one_bad_finding_does_not_throw_the_answer_away():
+    text = json.dumps({
+        "items": [{"item": 1, "stance": "support", "reason": "ok"}],
+        "findings": [{"number": 1, "stance": "maybe"}, {"number": 2, "stance": "rebut"}, "nonsense"],
+        "new_findings": "none",
+    })
+    answer = parse_answer(text, StatementAnswer)
+    assert [f.number for f in answer.findings] == [2] and answer.new_findings == []
+
+
+def test_unanimous_reports_go_straight_to_the_vote(db, convene, scripted):
+    provider = scripted()
+    state = ReviewRunner(db, provider).run(convene(close_early=True))
+    assert state.status == "minutes_draft"
+    assert (state.rounds_planned, state.closed_early) == (1, "unanimous_reports")
+    # 3 reports + the secretary + one round, in which they vote + the minutes.
+    assert state.calls_made == 8 < estimate_calls(3, 2)
+    assert len([v for v in state.votes if v.voter_kind == "speaker"]) == 3
+    assert "todos tenían la misma postura" in db.execute("SELECT markdown FROM minutes").fetchone()[0]
+
+
+def test_reports_that_differ_are_debated(db, convene, scripted):
+    provider = scripted({("initial_report", "qa", 0): {"stance": "rebut"}})
+    state = ReviewRunner(db, provider).run(convene(close_early=True))
+    assert (state.rounds_planned, state.closed_early) == (2, None)
+    assert state.calls_made == estimate_calls(3, 2)
+
+
+def test_a_round_that_brings_nothing_new_is_the_last_but_one(db, convene, scripted):
+    provider = scripted({("initial_report", "qa", 0): {"stance": "rebut"}})
+    state = ReviewRunner(db, provider).run(convene(close_early=True, rounds=4))
+    # Round 1 was held because the reports differed; it moved nothing, so round 2 is the vote.
+    assert (state.rounds_planned, state.closed_early) == (2, "nothing_new")
+    assert {s.round for s in state.statements} == {0, 1, 2}
+
+
+def test_a_round_with_a_new_finding_keeps_the_debate_open(db, convene, scripted):
+    provider = scripted({
+        ("initial_report", "qa", 0): {"stance": "rebut"},
+        ("proposal", None, None): LISTED,
+        ("statement", "qa", 1): {"_top": {"new_findings": [{"item": 1, "text": "Algo nuevo"}]}},
+    })
+    state = ReviewRunner(db, provider).run(convene(close_early=True, rounds=3))
+    # Round 1 brought a finding, so round 2 is held; round 2 brought nothing, so 3 is the vote.
+    assert state.rounds_planned == 3 and state.closed_early is None
+
+
+def test_closing_early_is_decided_once_and_survives_a_resume(db, convene, scripted):
+    review_id = convene(close_early=True)
+    stopped = ReviewRunner(db, scripted(fail_at_call=6)).run(review_id)  # the second speaker of round 1
+    assert stopped.status == "interrupted" and stopped.rounds_planned == 1
+    state = ReviewRunner(db, scripted()).run(review_id)
+    assert state.status == "minutes_draft" and state.rounds_planned == 1
+    assert len([v for v in state.votes if v.voter_kind == "speaker"]) == 3

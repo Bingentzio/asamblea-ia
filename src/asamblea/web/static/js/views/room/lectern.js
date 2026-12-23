@@ -106,7 +106,8 @@ function speaking(view, { speaker, statement }) {
   const start = startedAt.get(statement.id);
   const animate = stance && !reducedMotion() && performance.now() - start < sayingTime(stance.reason);
   const face = avatar(speaker, { size: LECTERN_SIZE, mood: animate ? null : stance?.stance });
-  const words = stance ? h("p", { "aria-live": "polite" }, animate ? "" : stance.reason) : null;
+  // Not announced as it is typed, letter by letter: the statement is read in the list below.
+  const words = stance ? h("p", {}, animate ? "" : stance.reason) : null;
   const badge = stance ? stanceBadge(stance.stance, target) : null;
   if (animate) {
     face.classList.add("arriving");

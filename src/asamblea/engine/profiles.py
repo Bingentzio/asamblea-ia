@@ -17,10 +17,15 @@ from importlib.resources.abc import Traversable
 from typing import Literal, get_args
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import Conflict, NotFound
+from asamblea.engine.materials import Material
 from asamblea.engine.tags import ensure_tag
+
+# Claude Code aliases that always point to the latest model of each kind.
+MODEL_ALIASES = ("opus", "sonnet", "haiku")
 
 Category = Literal[
     "development",
@@ -36,16 +41,23 @@ Category = Literal[
 Pack = Literal["warehouse", "games"]
 # How hard it is to make the profile change its mind.
 Stubbornness = Literal["low", "medium", "high"]
+FaceStyle = Literal["", "feminine", "masculine"]
+# What "reads" meant before it became a list, as old exported files may still say.
+_OLD_READS = {"code": ["all"], "structure": ["structure", "docs"], "question": []}
 
 CATEGORIES: tuple[str, ...] = get_args(Category)
 PACKS: tuple[str, ...] = get_args(Pack)
 
 
-class BuiltinProfileReadOnly(Exception):
+class BuiltinProfileReadOnly(Conflict):
+    text_key = "errors.builtin_profile_read_only"
+
     """Built-in profiles cannot be edited; duplicate them instead."""
 
 
-class ProfileNotFound(LookupError):
+class ProfileNotFound(NotFound):
+    text_key = "errors.profile_not_found"
+
     pass
 
 
@@ -62,12 +74,40 @@ class ProfileData(BaseModel):
     pack: Pack | None = None
     tags: list[str] = []
     concerns: str = ""
+    # The question this participant must answer in its initial report: what makes it look
+    # for something the others do not.
+    assignment: str = ""
     review_focus: list[str] = []
     experience: str = ""
     stubbornness: Stubbornness = "medium"
     sources: list[str] = []
     face_seed: str | None = None
+    # How the face is drawn: only its hair and facial hair depend on it. "": left to chance.
+    face_style: FaceStyle = ""
     image_path: str | None = None
+    # The Claude model this participant speaks with: an alias of Claude Code ("opus",
+    # "sonnet", "haiku") or a full model name ("claude-opus-5-5"). Empty: the connection's.
+    model: str = ""
+    # The kinds of material the participant reads (see ``materials``). Empty: only the question.
+    reads: list[Material] = ["all"]
+    # Searches the internet, and what for: its own perspective, in its own words.
+    web: bool = False
+    web_focus: str = ""
+
+    @field_validator("reads", mode="before")
+    @classmethod
+    def _reads_as_list(cls, value: object) -> object:
+        if isinstance(value, str):
+            return _OLD_READS.get(value, [value])
+        return list(dict.fromkeys(value)) if isinstance(value, list) else value
+
+    @field_validator("model")
+    @classmethod
+    def _known_model(cls, value: str) -> str:
+        value = value.strip()
+        if value and value not in MODEL_ALIASES and not value.startswith("claude-"):
+            raise ValueError(f"unknown model {value!r}: use {', '.join(MODEL_ALIASES)} or a claude-* name")
+        return value
 
 
 class Profile(ProfileData):
@@ -76,6 +116,8 @@ class Profile(ProfileData):
     is_builtin: bool = False
     is_retired: bool = False
     source_profile_id: str | None = None
+    # In the catalogue: the built-in profile this copy replaces (the copy in use for it).
+    stands_for: str | None = None
 
     @property
     def label(self) -> str:
@@ -122,16 +164,19 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
         """
         INSERT INTO profile (
             id, name, title, role, category, pack, concerns, review_focus, experience,
-            stubbornness, sources, face_seed, image_path, is_builtin, is_retired,
-            source_profile_id, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            stubbornness, sources, face_seed, face_style, image_path, model, reads, web, web_focus,
+            assignment, is_builtin, is_retired, source_profile_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET
             name = excluded.name, title = excluded.title, role = excluded.role,
             category = excluded.category,
             pack = excluded.pack, concerns = excluded.concerns,
             review_focus = excluded.review_focus, experience = excluded.experience,
             stubbornness = excluded.stubbornness, sources = excluded.sources,
-            face_seed = excluded.face_seed, image_path = excluded.image_path,
+            face_seed = excluded.face_seed, face_style = excluded.face_style,
+            image_path = excluded.image_path,
+            model = excluded.model, reads = excluded.reads, web = excluded.web,
+            web_focus = excluded.web_focus, assignment = excluded.assignment,
             is_retired = excluded.is_retired, updated_at = excluded.updated_at
         """,
         (
@@ -147,7 +192,13 @@ def _write(conn: sqlite3.Connection, profile: Profile) -> None:
             profile.stubbornness,
             json.dumps(profile.sources, ensure_ascii=False),
             profile.face_seed,
+            profile.face_style,
             profile.image_path,
+            profile.model,
+            json.dumps(profile.reads),
+            int(profile.web),
+            profile.web_focus,
+            profile.assignment,
             int(profile.is_builtin),
             int(profile.is_retired),
             profile.source_profile_id,
@@ -188,6 +239,15 @@ def _tags_by_profile(conn: sqlite3.Connection, profile_ids: list[str]) -> dict[s
     return tags
 
 
+def copy_in_use(column: str) -> str:
+    """SQL for the person's copy that stands for the built-in profile in ``column``: the oldest
+    one not retired. One rule for the catalogue, the teams and changing the model."""
+    return (
+        f"(SELECT c.id FROM profile c WHERE c.source_profile_id = {column}"
+        " AND c.is_builtin = 0 AND c.is_retired = 0 ORDER BY c.created_at, c.id LIMIT 1)"
+    )
+
+
 def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
     return Profile(
         id=row["id"],
@@ -203,10 +263,17 @@ def _from_row(row: sqlite3.Row, tags: list[str]) -> Profile:
         stubbornness=row["stubbornness"],
         sources=json.loads(row["sources"]),
         face_seed=row["face_seed"],
+        face_style=row["face_style"],
         image_path=row["image_path"],
+        model=row["model"],
+        reads=json.loads(row["reads"]),
+        web=bool(row["web"]),
+        web_focus=row["web_focus"],
+        assignment=row["assignment"],
         is_builtin=bool(row["is_builtin"]),
         is_retired=bool(row["is_retired"]),
         source_profile_id=row["source_profile_id"],
+        stands_for=row["stands_for"] if "stands_for" in row.keys() else None,
     )
 
 
@@ -226,10 +293,16 @@ def list_profiles(
 
     ``packs=None`` returns every pack (the full catalogue).
     """
-    sql = "SELECT * FROM profile WHERE 1 = 1"
+    sql = (
+        "SELECT *, CASE WHEN is_builtin = 0 AND id = "
+        + copy_in_use("profile.source_profile_id")
+        + " THEN source_profile_id END AS stands_for FROM profile WHERE 1 = 1"
+    )
     params: list[object] = []
     if not include_retired:
         sql += " AND is_retired = 0"
+        # A built-in profile changed by the person appears as its copy, not twice.
+        sql += f" AND NOT (is_builtin = 1 AND {copy_in_use('profile.id')} IS NOT NULL)"
     if packs is not None:
         packs = list(packs)
         sql += " AND (pack IS NULL"
@@ -276,6 +349,25 @@ def duplicate_profile(conn: sqlite3.Connection, profile_id: str, name: str | Non
     return get_profile(conn, copy.id)
 
 
+def set_model(conn: sqlite3.Connection, profile_id: str, model: str) -> Profile:
+    """Change the model a profile speaks with. Returns the profile that now has it.
+
+    A built-in profile is read-only: the first change makes its copy, which replaces
+    it in the catalogue, and later changes go to that copy.
+    """
+    current = get_profile(conn, profile_id)
+    model = ProfileData(name=current.name, model=model).model
+    target = current
+    if current.is_builtin:
+        copy = conn.execute(f"SELECT {copy_in_use('?')}", (profile_id,)).fetchone()[0]
+        target = get_profile(conn, copy) if copy else duplicate_profile(conn, profile_id)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE profile SET model = ?, updated_at = ? WHERE id = ?", (model, utc_now(), target.id)
+        )
+    return get_profile(conn, target.id)
+
+
 def update_profile(conn: sqlite3.Connection, profile_id: str, data: ProfileData) -> Profile:
     current = get_profile(conn, profile_id)
     if current.is_builtin:
@@ -286,6 +378,33 @@ def update_profile(conn: sqlite3.Connection, profile_id: str, data: ProfileData)
     with transaction(conn):
         _write(conn, updated)
     return get_profile(conn, profile_id)
+
+
+class InvalidProfileFile(ValueError):
+    """A profile file that is not YAML, or whose fields are not a profile's."""
+
+
+def export_yaml(profile: Profile) -> str:
+    """The profile as a file, in the same form as the built-in ones; empty fields left out."""
+    data = ProfileData.model_validate(profile.model_dump(include=set(ProfileData.model_fields)))
+    fields = data.model_dump(exclude_defaults=True, exclude={"image_path"})
+    fields.setdefault("face_seed", profile.face_seed)
+    return yaml.safe_dump(fields, allow_unicode=True, sort_keys=False, width=100)
+
+
+def import_yaml(conn: sqlite3.Connection, text: str) -> Profile:
+    """A new profile from a file made by ``export_yaml`` or written by hand."""
+    try:
+        fields = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        raise InvalidProfileFile(str(error)) from None
+    if not isinstance(fields, dict):
+        raise InvalidProfileFile("not a profile")
+    try:
+        data = ProfileData.model_validate(fields)
+    except ValueError as error:
+        raise InvalidProfileFile(str(error)) from None
+    return create_profile(conn, data)
 
 
 def delete_profile(conn: sqlite3.Connection, profile_id: str) -> None:

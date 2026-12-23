@@ -1,7 +1,8 @@
-// Choose who debates: the catalogue of profiles, filtered by category.
-import { avatar } from "../components.js";
+// Choose who debates: the same cards as in Participants, in alphabetical order, filtered by
+// category and searched by name or role.
+import { byName, filterCards, profileCard, profileSearch } from "../components.js";
 import { h, mount } from "../dom.js";
-import { t } from "../texts.js";
+import { t, tn } from "../texts.js";
 
 /**
  * profiles: profiles available in the project. selected: ids already chosen.
@@ -9,12 +10,16 @@ import { t } from "../texts.js";
  */
 export function openPicker({ profiles, selected, max, highlightTags = [], onDone }) {
   const chosen = [...selected];
+  const sorted = [...profiles].sort(byName);
   let category = "all";
+  let query = "";
   const categories = ["all", ...new Set(profiles.map((p) => p.category))];
   const body = h("div", { class: "picker" });
   const counter = h("span", { class: "muted" });
   // Beside the "Done" button, so showing it does not change the size of the window.
   const warning = h("span", { class: "notice warning", hidden: true }, t("ui.picker.limit_reached", { max }));
+  const empty = h("p", { class: "muted", hidden: true }, t("ui.picker.nobody_found"));
+  let list = null;
 
   function toggle(id) {
     const index = chosen.indexOf(id);
@@ -26,64 +31,62 @@ export function openPicker({ profiles, selected, max, highlightTags = [], onDone
     }
     warning.hidden = true;
     render();
+    // The cards are drawn again: keep the keyboard on the one just chosen.
+    body.querySelector(`li[data-id="${CSS.escape(id)}"] button`)?.focus();
+  }
+
+  function search(value) {
+    query = value;
+    empty.hidden = filterCards(list, query) > 0;
   }
 
   function render() {
-    counter.textContent = t("ui.picker.selected", { count: chosen.length });
+    counter.textContent = tn("ui.picker.selected", chosen.length, { count: chosen.length });
+    list = h(
+      "ul",
+      { class: "catalogue" },
+      sorted
+        .filter((p) => category === "all" || p.category === category)
+        .map((p) =>
+          profileCard(p, {
+            on: chosen.includes(p.id),
+            helps: p.tags.some((tag) => highlightTags.includes(tag)),
+            onClick: () => toggle(p.id),
+          }),
+        ),
+    );
     mount(
       body,
       h(
         "div",
-        { class: "chips", role: "group", "aria-label": t("ui.picker.title") },
-        categories.map((key) =>
-          h(
-            "button",
-            {
-              type: "button",
-              class: "chip",
-              "aria-pressed": String(category === key),
-              onClick: () => {
-                category = key;
-                render();
+        { class: "picker-filters" },
+        profileSearch(query, search),
+        h(
+          "div",
+          { class: "chips compact-chips", role: "group", "aria-label": t("ui.picker.title") },
+          categories.map((key) =>
+            h(
+              "button",
+              {
+                type: "button",
+                class: "chip",
+                "aria-pressed": String(category === key),
+                "data-category": key,
+                onClick: () => {
+                  category = key;
+                  render();
+                  body.querySelector(`[data-category="${CSS.escape(key)}"]`)?.focus();
+                },
               },
-            },
-            key === "all" ? t("ui.picker.all") : t(`categories.${key}`),
+              key === "all" ? t("ui.picker.all") : t(`categories.${key}`),
+            ),
           ),
         ),
       ),
-      h(
-        "ul",
-        { class: "profile-list" },
-        profiles
-          .filter((p) => category === "all" || p.category === category)
-          .map((profile) => {
-            const on = chosen.includes(profile.id);
-            const helps = profile.tags.some((tag) => highlightTags.includes(tag));
-            return h(
-              "li",
-              {},
-              h(
-                "button",
-                {
-                  type: "button",
-                  class: `profile-option${on ? " on" : ""}${helps ? " helps" : ""}`,
-                  "aria-pressed": String(on),
-                  // The description is cut to two lines so every card is the same size.
-                  title: profile.role,
-                  onClick: () => toggle(profile.id),
-                },
-                avatar(profile, { size: 44 }),
-                h(
-                  "span",
-                  {},
-                  h("strong", {}, profile.title ? `${profile.name} · ${profile.title}` : profile.name),
-                  h("span", { class: "small muted" }, profile.role),
-                ),
-              ),
-            );
-          }),
-      ),
+      list,
+      empty,
     );
+    search(query);
   }
 
   const dialog = h(

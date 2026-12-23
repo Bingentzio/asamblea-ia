@@ -73,6 +73,15 @@ def test_assessing_an_idea_gives_no_plain_yes_or_no(db, convene):
         assert heading in text
 
 
+def test_exploring_options_compares_them_in_a_table(db, convene):
+    review_id = convene(review_type="explore_options")
+    ReviewRunner(db).run(review_id)
+    text = minutes.get_minutes(db, review_id)["markdown"]
+    assert "## Opciones comparadas" in text
+    assert "| Opción | Coste | Riesgo principal | Plazo |" in text
+    assert "Hacerlo a mano" in text and "La que el debate prefiere:" in text
+
+
 def test_minutes_order_follows_the_spec(db, finished):
     text = minutes.get_minutes(db, finished)["markdown"]
     order = ["## Resultado", "## Acuerdos por punto", "## Tareas", "## Votación",
@@ -99,3 +108,15 @@ def test_approved_minutes_are_numbered_in_their_project_and_never_renumbered(db,
     db.execute("DELETE FROM deletion_permit")
     minutes.approve(db, third)
     assert minutes.get_minutes(db, third)["number"] == 3
+
+
+def test_the_spending_line_says_how_much_came_from_the_cache():
+    from asamblea.engine.minutes import spending_line
+    from asamblea.engine.spending import Spending
+
+    line = spending_line(Spending(calls=3, input_tokens=40_000, cache_read_tokens=30_000, output_tokens=2_000,
+                                  models=["claude-sonnet-5-6"], cost=None, minutes=2))
+    assert "40 mil tokens leídos" in line and "30 mil de ellos, de la caché" in line
+    plain = spending_line(Spending(calls=3, input_tokens=40_000, output_tokens=2_000, models=[],
+                                   cost=None, minutes=2))
+    assert "caché" not in plain

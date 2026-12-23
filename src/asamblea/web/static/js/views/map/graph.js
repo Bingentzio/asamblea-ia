@@ -256,6 +256,8 @@ function panAndZoom(drawing, layout, onBackgroundClick) {
   drawing.addEventListener(
     "wheel",
     (event) => {
+      // With Ctrl (or a pinch on a touchpad), so the wheel alone still scrolls the page.
+      if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       // Zoom around the pointer: what is under it stays under it.
       const at = toDrawing(drawing, event);

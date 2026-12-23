@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from asamblea import __version__
 from asamblea.engine import connections, profiles, tags, workspaces
 from asamblea.engine.bootstrap import StartupReport
 from asamblea.texts import load_texts, text
-from asamblea.web.deps import Db, not_found, require_workspace
+from asamblea.web.deps import Db, require_workspace
 
 router = APIRouter(prefix="/api")
 
@@ -40,27 +40,72 @@ def list_profiles(db: Db, project_id: int | None = None) -> list[profiles.Profil
     """The whole catalogue, or only what fits a project (its packs included)."""
     if project_id is None:
         return profiles.list_profiles(db)
-    try:
-        project = workspaces.get_project(db, project_id)
-    except LookupError:
-        raise not_found() from None
+    project = workspaces.get_project(db, project_id)
     return profiles.list_profiles(db, packs=project.packs)
 
 
 @router.get("/profiles/{profile_id}")
 def get_profile(db: Db, profile_id: str) -> profiles.Profile:
+    return profiles.get_profile(db, profile_id)
+
+
+
+
+@router.post("/profiles", status_code=201)
+def create_profile(db: Db, data: profiles.ProfileData) -> profiles.Profile:
+    return profiles.create_profile(db, data)
+
+
+@router.put("/profiles/{profile_id}")
+def update_profile(db: Db, profile_id: str, data: profiles.ProfileData) -> profiles.Profile:
+    return profiles.update_profile(db, profile_id, data)
+
+
+@router.delete("/profiles/{profile_id}", status_code=204, response_class=Response)
+def delete_profile(db: Db, profile_id: str) -> None:
+    """Reviews keep a copy of each profile as it was, so their minutes do not change."""
+    profiles.delete_profile(db, profile_id)
+
+
+@router.get("/profiles/{profile_id}/file")
+def export_profile(db: Db, profile_id: str) -> Response:
+    profile = profiles.get_profile(db, profile_id)
+    return Response(
+        profiles.export_yaml(profile),
+        media_type="application/x-yaml; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="ficha-{profile.id}.yaml"'},
+    )
+
+
+class ProfileFile(BaseModel):
+    text: str
+
+
+@router.post("/profiles/import", status_code=201)
+def import_profile(db: Db, file: ProfileFile) -> profiles.Profile:
     try:
-        return profiles.get_profile(db, profile_id)
-    except profiles.ProfileNotFound:
-        raise not_found("errors.profile_not_found") from None
+        return profiles.import_yaml(db, file.text)
+    except profiles.InvalidProfileFile:
+        detail = {"message": text("errors.invalid_profile_file")}
+        raise HTTPException(status_code=422, detail=detail) from None
 
 
 @router.post("/profiles/{profile_id}/duplicate", status_code=201)
 def duplicate_profile(db: Db, profile_id: str) -> profiles.Profile:
+    return profiles.duplicate_profile(db, profile_id)
+
+
+class ModelChange(BaseModel):
+    model: str = ""
+
+
+@router.put("/profiles/{profile_id}/model")
+def set_profile_model(db: Db, profile_id: str, change: ModelChange) -> profiles.Profile:
+    """The model a participant speaks with. A built-in profile gets a copy that has it."""
     try:
-        return profiles.duplicate_profile(db, profile_id)
-    except profiles.ProfileNotFound:
-        raise not_found("errors.profile_not_found") from None
+        return profiles.set_model(db, profile_id, change.model)
+    except ValidationError:
+        raise HTTPException(status_code=422, detail={"message": text("errors.unknown_model")}) from None
 
 
 @router.get("/workspaces")
@@ -99,10 +144,7 @@ def _connection_view(connection: connections.Connection) -> ConnectionView:
 
 
 def _connection(db, connection_id: int) -> connections.Connection:
-    try:
-        return connections.get_connection(db, connection_id)
-    except LookupError:
-        raise not_found("errors.connection_not_found") from None
+    return connections.get_connection(db, connection_id)
 
 
 def _unusable(error: Exception) -> HTTPException:
@@ -116,6 +158,7 @@ def _unusable(error: Exception) -> HTTPException:
 
 @router.get("/workspaces/{workspace_id}/connections")
 def list_connections(db: Db, workspace_id: int) -> list[ConnectionView]:
+    require_workspace(db, workspace_id)
     return [_connection_view(c) for c in connections.list_connections(db, workspace_id)]
 
 
@@ -123,22 +166,16 @@ def list_connections(db: Db, workspace_id: int) -> list[ConnectionView]:
 def create_connection(db: Db, workspace_id: int, data: ClaudeCodeInput) -> ConnectionView:
     """For now only Claude Code connections are created here; the APIs come later."""
     require_workspace(db, workspace_id)
-    try:
-        connection = connections.create_claude_code_connection(
-            db, workspace_id, data.name, data.model, data.config_dir
-        )
-    except connections.ConnectionSetupError as error:
-        raise HTTPException(422, detail=text(f"errors.connection.{error.code}")) from None
+    connection = connections.create_claude_code_connection(
+        db, workspace_id, data.name, data.model, data.config_dir
+    )
     return _connection_view(connection)
 
 
 @router.delete("/connections/{connection_id}", status_code=204, response_class=Response)
 def delete_connection(db: Db, connection_id: int) -> None:
     _connection(db, connection_id)
-    try:
-        connections.delete_connection(db, connection_id)
-    except connections.ConnectionSetupError as error:
-        raise HTTPException(422, detail=text(f"errors.connection.{error.code}")) from None
+    connections.delete_connection(db, connection_id)
 
 
 class AccountView(BaseModel):

@@ -29,6 +29,7 @@ from asamblea.engine.connections.claude_code import (
 )
 from asamblea.engine.connections.demo import DEMO_MODEL, DemoProvider
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound, UserError
 
 ConnectionKind = Literal["demo", "claude_api", "openai_api", "claude_code"]
 
@@ -63,12 +64,14 @@ __all__ = [
 ]
 
 
-class ConnectionSetupError(Exception):
+class ConnectionSetupError(UserError):
     """A connection cannot be created or removed. ``code`` names the text to show."""
 
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
+    area = "connection"
+
+
+class ConnectionNotFound(NotFound):
+    text_key = "errors.connection_not_found"
 
 
 class Connection(BaseModel):
@@ -140,13 +143,20 @@ def delete_connection(conn: sqlite3.Connection, connection_id: int) -> None:
     if connection.kind == "demo":
         raise ConnectionSetupError("demo_stays")
     with transaction(conn):
+        # A review that is not finished could never be resumed without its connection.
+        in_use = conn.execute(
+            "SELECT 1 FROM review WHERE connection_id = ? AND status NOT IN ('minutes_draft', 'approved')",
+            (connection_id,),
+        ).fetchone()
+        if in_use:
+            raise ConnectionSetupError("in_use")
         conn.execute("DELETE FROM connection WHERE id = ?", (connection_id,))
 
 
 def get_connection(conn: sqlite3.Connection, connection_id: int) -> Connection:
     row = conn.execute("SELECT * FROM connection WHERE id = ?", (connection_id,)).fetchone()
     if row is None:
-        raise LookupError(connection_id)
+        raise ConnectionNotFound(connection_id)
     return _from_row(row)
 
 

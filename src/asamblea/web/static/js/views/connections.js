@@ -8,7 +8,7 @@ import { api } from "../api.js";
 import { errorBox } from "../components.js";
 import { h } from "../dom.js";
 import { app } from "../app.js";
-import { createScreen } from "../screen.js";
+import { actions, createScreen } from "../screen.js";
 import { t } from "../texts.js";
 
 const MODELS = ["default", "sonnet", "opus", "haiku"];
@@ -20,9 +20,9 @@ export function showConnections(main) {
     accounts: {}, // id -> { loading, data, error }
     tests: {}, // id -> { running, result, error }
     copied: null, // id whose command was just copied
-    error: null,
-    adding: false,
+    error: null, // Reading them failed.
   };
+  const run = actions(state, () => render());
   const form = { name: "", model: "default", config_dir: "" };
 
   load();
@@ -63,35 +63,25 @@ export function showConnections(main) {
     render();
   }
 
-  async function remove(connection) {
+  function remove(connection) {
     if (!confirm(t("ui.connections.remove_confirm", { name: connection.name }))) return;
-    try {
+    run(async () => {
       await api.delete(`/api/connections/${connection.id}`);
       await load();
-    } catch (error) {
-      state.error = error;
-      render();
-    }
+    });
   }
 
-  async function add(event) {
+  function add(event) {
     event.preventDefault();
-    state.adding = true;
-    render();
-    try {
+    run(async () => {
       await api.post(`/api/workspaces/${app.workspace.id}/connections`, {
         name: form.name,
         model: form.model,
         config_dir: form.config_dir.trim() || null,
       });
       Object.assign(form, { name: "", model: "default", config_dir: "" });
-      state.error = null;
       await load();
-    } catch (error) {
-      state.error = error;
-    }
-    state.adding = false;
-    render();
+    });
   }
 
   async function copy(connection) {
@@ -124,7 +114,7 @@ export function showConnections(main) {
         { class: "page-header" },
         h("div", {}, h("h1", {}, t("ui.connections.title")), h("p", { class: "muted" }, t("ui.connections.intro"))),
       ),
-      state.error ? errorBox(state.error) : null,
+      state.actionError || state.error ? errorBox(state.actionError ?? state.error) : null,
       h(
         "div",
         { class: "columns" },
@@ -261,7 +251,7 @@ export function showConnections(main) {
         }),
         h("small", { class: "muted" }, t("ui.connections.folder_hint")),
       ),
-      h("button", { type: "submit", class: "primary", disabled: state.adding }, t("ui.connections.add")),
+      h("button", { type: "submit", class: "primary", disabled: state.busy }, t("ui.connections.add")),
     );
   }
 }

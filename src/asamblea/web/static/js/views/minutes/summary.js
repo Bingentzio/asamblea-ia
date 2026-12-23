@@ -3,29 +3,39 @@
 // data, not from their text. The full text stays one click away.
 import { speakerOf, voteLabel } from "../../components.js";
 import { h } from "../../dom.js";
-import { t } from "../../texts.js";
+import { t, tn } from "../../texts.js";
 
 const CONFIDENCE_COLOUR = { high: "support", medium: "qualify", low: "rebut" };
+const VERDICT_COLOUR = { holds: "support", holds_amended: "qualify", does_not_hold: "rebut", undecided: "qualify" };
+
+/** An agreement on an amended text says so: it is not an agreement on the first one. */
+function outcomeLabel(item) {
+  if (item.outcome === "agreement" && item.incorporated?.length) return t("outcomes.agreement_amended");
+  return t(`outcomes.${item.outcome}`);
+}
 const VOTE_ORDER = ["for", "abstain", "against"];
-const BASIS_ORDER = ["code", "document", "person", "general_knowledge", "assumption"];
+const BASIS_ORDER = ["code", "document", "person", "web", "general_knowledge", "assumption"];
 
 export function minutesSummary(view, minutes) {
   const { secretary, items } = minutes.payload;
   return [
     resultCard(view, minutes.payload),
     secretary.idea ? ideaBlock(secretary.idea) : null,
-    agreements(items),
+    secretary.options?.length ? optionsBlock(secretary.options, secretary.recommended) : null,
+    agreements(view, items),
     tasks(view, secretary.tasks),
     ballot(view, items),
     disagreements(view, minutes.payload),
+    findings(view, minutes.payload.findings),
     assumptions(secretary.assumptions_to_check),
     alternatives(view, items),
+    contribution(view, minutes.payload.contribution),
     backing(minutes.payload.evidence_basis),
   ];
 }
 
 /** The first sentence, as a headline, and the rest. A dot inside a word (notifications.py) does not end it. */
-export function splitHeadline(text) {
+function splitHeadline(text) {
   const match = text.trim().match(/^(.+?[.!?])\s+(\S[\s\S]*)$/);
   return match ? [match[1], match[2]] : [text.trim(), ""];
 }
@@ -41,6 +51,7 @@ function resultCard(view, payload) {
     payload.is_demo ? h("p", { class: "small muted" }, t("minutes.demo_warning")) : null,
     h("h1", {}, headline),
     rest ? h("p", { class: "lead" }, rest) : null,
+    items.map(decisionAsTaken),
     finalProposals(items),
     h(
       "div",
@@ -56,13 +67,33 @@ function resultCard(view, payload) {
  * The text each item ends with, as the rules left it: the proposal plus the amendments
  * nobody objected to. Said plainly when none prospered.
  */
+/**
+ * When validating a decision: whether it holds as it was taken, the decision itself and
+ * what would fail if it stayed so. The vote is on the final text, which may differ.
+ */
+function decisionAsTaken(item) {
+  if (!item.verdict) return null;
+  return h(
+    "div",
+    { class: `verdict tone-${VERDICT_COLOUR[item.verdict] ?? "qualify"}` },
+    h("div", { class: "label" }, t("minutes.decision_as_taken"), " · ", t("minutes.item_heading", { position: item.position, title: item.title })),
+    h("strong", {}, t(`verdicts.${item.verdict}`)),
+    h("blockquote", {}, item.original_proposal),
+    item.fails_if_unchanged?.length
+      ? [h("div", { class: "label" }, t("minutes.fails_if_unchanged")), list(item.fails_if_unchanged)]
+      : null,
+  );
+}
+
 function finalProposals(items) {
   if (!items.length) return null;
   const several = items.length > 1;
+  // When a decision was amended, say plainly that the vote was on the new text.
+  const changed = items.some((item) => item.verdict && item.final_proposal !== item.original_proposal);
   return h(
     "div",
     { class: "final-proposal" },
-    h("div", { class: "label" }, t("ui.minutes.final_proposal")),
+    h("div", { class: "label" }, t(changed ? "ui.minutes.voted_text" : "ui.minutes.final_proposal")),
     items.map((item) =>
       h(
         "p",
@@ -77,6 +108,71 @@ function finalProposals(items) {
   );
 }
 
+/** A finding with who said it and what the others made of it. */
+function findingLine(view, finding) {
+  const who = (ids) => ids.map((id) => speakerOf(view, id).name).join(", ");
+  const parts = [t("minutes.finding", { number: finding.number, position: finding.position, text: finding.text })];
+  if (finding.raised_by.length) parts.push(t("minutes.finding_raised_by", { names: who(finding.raised_by) }));
+  for (const key of ["confirmed_by", "qualified_by", "rebutted_by"]) {
+    if (finding[key].length) parts.push(t(`minutes.finding_${key}`, { names: who(finding[key]) }));
+  }
+  return parts.join(" ");
+}
+
+/** What only one speaker saw and nobody checked, first; every finding, one click away. */
+function findings(view, all) {
+  if (!all?.length) return null;
+  const alone = all.filter((f) => f.seen_by_one && !f.rebutted_by.length);
+  return section(
+    "findings",
+    t("minutes.seen_by_one"),
+    h("p", { class: "small muted" }, t("minutes.seen_by_one_note")),
+    alone.length ? list(alone.map((f) => findingLine(view, f))) : h("p", {}, t("minutes.none")),
+    h(
+      "details",
+      {},
+      h("summary", {}, tn("ui.room.findings_count", all.length, { n: all.length })),
+      list(all.map((f) => findingLine(view, f))),
+    ),
+  );
+}
+
+/** What the rounds added to the initial reports, counted without AI. Older minutes lack it. */
+function contribution(view, added) {
+  if (!added) return null;
+  const lines = [];
+  if (added.findings_in_rounds?.length) {
+    lines.push(t("minutes.contribution_new_findings", { numbers: added.findings_in_rounds.join(", ") }));
+  }
+  if (added.findings_confirmed) lines.push(t("minutes.contribution_confirmed", { count: added.findings_confirmed }));
+  if (added.findings_rebutted) lines.push(t("minutes.contribution_rebutted", { count: added.findings_rebutted }));
+  for (const change of added.position_changes) lines.push(changeLine(view, change));
+  if (added.amendments_incorporated.length) {
+    lines.push(t("minutes.contribution_amendments", { numbers: added.amendments_incorporated.join(", ") }));
+  }
+  if (added.objections_standing) {
+    lines.push(t("minutes.contribution_objections", { count: added.objections_standing }));
+  }
+  if (!lines.length) lines.push(t("minutes.contribution_nothing"));
+  if (added.closed_early) lines.push(t(`minutes.closed_early_${added.closed_early}`));
+  return section(
+    "contribution",
+    t("minutes.contribution"),
+    h("p", { class: "small muted" }, t("minutes.contribution_note")),
+    list(lines),
+  );
+}
+
+function changeLine(view, change) {
+  const line = t("minutes.position_change", {
+    name: speakerOf(view, change.profile_id).name,
+    position: change.position,
+    before: t(`stances.${change.before}`),
+    after: t(`stances.${change.after}`),
+  });
+  return change.convinced_by ? `${line} ${t("minutes.convinced_by", { reason: change.convinced_by })}` : line;
+}
+
 function ideaBlock(idea) {
   return section("idea",
     t("minutes.idea"),
@@ -88,7 +184,39 @@ function ideaBlock(idea) {
   );
 }
 
-function agreements(items) {
+/** Exploring options: each way to do it beside the others, and the one the debate favours. */
+function optionsBlock(options, recommended) {
+  const cells = ["cost", "risk", "time"];
+  const backed = options.some((o) => o.backed_by?.length);
+  return section("options",
+    t("minutes.options"),
+    h(
+      "div",
+      { class: "table-scroll" },
+      h(
+        "table",
+        { class: "options-table" },
+        h("thead", {}, h("tr", {}, ["name", ...cells, ...(backed ? ["backed_by"] : [])].map((k) => h("th", {}, t(`minutes.option_${k}`))))),
+        h(
+          "tbody",
+          {},
+          options.map((o) =>
+            h(
+              "tr",
+              {},
+              h("td", {}, h("strong", {}, o.name), o.what ? h("div", { class: "small muted" }, o.what) : null),
+              cells.map((k) => h("td", {}, o[k] || "")),
+              backed ? h("td", {}, (o.backed_by ?? []).join(", ")) : null,
+            ),
+          ),
+        ),
+      ),
+    ),
+    recommended ? [h("div", { class: "label" }, t("minutes.option_recommended")), h("p", {}, recommended)] : null,
+  );
+}
+
+function agreements(view, items) {
   return section("agreements",
     t("ui.minutes.agreements"),
     items.map((item) =>
@@ -99,9 +227,12 @@ function agreements(items) {
           "div",
           { class: "row-between" },
           h("span", { class: "muted small" }, t("minutes.item_heading", { position: item.position, title: item.title })),
-          h("span", { class: `badge outcome-${item.outcome}` }, t(`outcomes.${item.outcome}`)),
+          h("span", { class: `badge outcome-${item.outcome}` }, outcomeLabel(item)),
         ),
         h("p", {}, item.agreement || item.final_proposal),
+        item.incorporated.length
+          ? h("ol", { class: "alternatives" }, item.incorporated.map((a) => amendmentEntry(view, item, a)))
+          : null,
         item.what_would_change_minds.length
           ? h(
               "details",
@@ -237,37 +368,38 @@ function assumptions(lines) {
 function alternatives(view, items) {
   const left = items.flatMap((item) => item.alternatives.map((a) => ({ item, a })));
   if (!left.length) return null;
-  const names = (ids) => ids.map((id) => speakerOf(view, id).name).join(", ");
   return section("alternatives",
     t("minutes.alternatives"),
     h(
       "details",
       {},
-      h("summary", {}, t("ui.minutes.alternatives_count", { count: left.length })),
+      h("summary", {}, tn("ui.minutes.alternatives_count", left.length, { count: left.length })),
       h(
         "ol",
         { class: "alternatives" },
-        left.map(({ item, a }) =>
-          h(
-            "li",
-            {},
-            h(
-              "div",
-              { class: "small muted" },
-              t("ui.minutes.alternative_head", {
-                number: a.number ?? a.id,
-                item: item.position,
-                name: speakerOf(view, a.proposer_id).name,
-                why: t(`amendment_resolution.${a.resolution ?? "not_debated"}`),
-              }),
-            ),
-            h("p", {}, a.new_text),
-            a.supported_by?.length ? h("div", { class: "small" }, t("minutes.supported_by", { names: names(a.supported_by) })) : null,
-            a.objected_by?.length ? h("div", { class: "small" }, t("minutes.objected_by", { names: names(a.objected_by) })) : null,
-          ),
-        ),
+        left.map(({ item, a }) => amendmentEntry(view, item, a)),
       ),
     ),
+  );
+}
+
+/** One amendment: whose it is, what it said, what became of it and who backed it. */
+function amendmentEntry(view, item, a) {
+  const names = (ids) => ids.map((id) => speakerOf(view, id).name).join(", ");
+  const head = { number: a.number ?? a.id, item: item.position, name: speakerOf(view, a.proposer_id).name };
+  return h(
+    "li",
+    {},
+    h(
+      "div",
+      { class: "small muted" },
+      a.status === "incorporated"
+        ? t("ui.minutes.incorporated_head", head)
+        : t("ui.minutes.alternative_head", { ...head, why: t(`amendment_resolution.${a.resolution ?? "not_debated"}`) }),
+    ),
+    h("p", {}, a.new_text),
+    a.supported_by?.length ? h("div", { class: "small" }, t("minutes.supported_by", { names: names(a.supported_by) })) : null,
+    a.objected_by?.length ? h("div", { class: "small" }, t("minutes.objected_by", { names: names(a.objected_by) })) : null,
   );
 }
 
@@ -295,7 +427,7 @@ function backing(counts) {
 }
 
 /** Calls, tokens, time and model, from the call log. */
-export function spendingLine(spending) {
+function spendingLine(spending) {
   // Written as the interface writes numbers: 1,5 in Spanish.
   const decimal = (n, digits) => n.toFixed(digits).replace(".", t("numbers.decimal_separator"));
   const thousands = (n) => decimal(n / 1000, n >= 1000 ? 0 : 1);
@@ -306,8 +438,9 @@ export function spendingLine(spending) {
       written: thousands(spending.output_tokens),
       minutes: spending.minutes,
     }),
-    ...spending.models,
   ];
+  if (spending.cache_read_tokens) parts.push(t("minutes.spending_cached", { cached: thousands(spending.cache_read_tokens) }));
+  parts.push(...spending.models);
   if (spending.cost !== null && spending.cost !== undefined) parts.push(t("minutes.spending_cost", { cost: decimal(spending.cost, 2) }));
   return h("p", { class: "spending small" }, h("strong", {}, t("ui.minutes.spending_title")), " ", parts.join(" · "));
 }
