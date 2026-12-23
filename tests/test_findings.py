@@ -2,7 +2,7 @@
 
 import json
 
-from asamblea.engine import moderator
+from asamblea.engine import moderator, reviews
 from asamblea.engine.reviews import estimate_calls
 from asamblea.engine.runner import ReviewRunner
 from asamblea.engine.schemas import StatementAnswer, parse_answer
@@ -76,6 +76,8 @@ def test_speakers_confirm_rebut_and_raise_findings(db, convene, scripted):
     added = json.loads(row["payload"])["contribution"]
     assert added["findings_in_rounds"] == [3]
     assert added["findings_confirmed"] == 1 and added["findings_rebutted"] == 1
+    assert added["confirmed_numbers"] == [1] and added["rebutted_numbers"] == [2]
+    assert "Hallazgos que otro ponente comprobó: 1." in row["markdown"]
     assert "## Lo que solo vio uno" in row["markdown"]
     assert "Hallazgo 3 (punto 1): No se registra el fallo Lo señaló: " in row["markdown"]
     assert "Hallazgos que nacieron en las rondas, no en los informes: 3." in row["markdown"]
@@ -135,3 +137,59 @@ def test_closing_early_is_decided_once_and_survives_a_resume(db, convene, script
     state = ReviewRunner(db, scripted()).run(review_id)
     assert state.status == "minutes_draft" and state.rounds_planned == 1
     assert len([v for v in state.votes if v.voter_kind == "speaker"]) == 3
+
+
+def test_a_qualified_finding_was_not_seen_by_one_alone(db, convene, scripted):
+    provider = scripted({
+        ("proposal", None, None): LISTED,
+        ("statement", "security", 1): {"_top": {
+            "new_findings": [{"item": 1, "text": "No se registra el fallo"}],
+        }},
+        ("statement", "qa", 1): {"_top": {
+            "findings": [{"number": 3, "stance": "qualify", "reason": "solo en el último intento"}],
+        }},
+    })
+    state = ReviewRunner(db, provider).run(convene(rounds=3))
+    summary = {f["number"]: f for f in moderator.findings_summary(state)}
+    # Someone else answered it: it no longer rests on one reading.
+    assert summary[3]["qualified_by"] == ["qa"] and not summary[3]["seen_by_one"]
+
+
+def test_refining_your_own_finding_is_not_an_answer(db, convene, scripted):
+    provider = scripted({
+        ("proposal", None, None): LISTED,
+        ("statement", "security", 1): {"_top": {
+            "new_findings": [{"item": 1, "text": "No se registra el fallo"}],
+        }},
+        ("statement", "security", 2): {"_top": {
+            "findings": [{"number": 3, "stance": "qualify", "reason": "lo afino"}],
+        }},
+    })
+    state = ReviewRunner(db, provider).run(convene(rounds=3))
+    summary = {f["number"]: f for f in moderator.findings_summary(state)}
+    assert summary[3]["qualified_by"] == [] and summary[3]["seen_by_one"]
+
+
+def test_going_from_the_report_to_the_proposal_is_not_a_change_of_position(db, convene, scripted):
+    provider = scripted({
+        ("initial_report", "qa", 0): {"stance": "rebut"},
+        ("statement", "qa", 1): {"stance": "qualify", "changed_position": True},
+        ("statement", "qa", 2): {"stance": "qualify"},
+    })
+    state = ReviewRunner(db, provider).run(convene(close_early=True, rounds=4))
+    assert moderator.position_changes(state) == []
+    # Nor does it keep the debate open.
+    assert (state.rounds_planned, state.closed_early) == (2, "nothing_new")
+
+
+def test_validating_a_decision_the_report_is_already_about_the_proposal(db, convene, scripted):
+    provider = scripted({
+        ("initial_report", "qa", 0): {"stance": "rebut"},
+        ("statement", "qa", 1): {"stance": "support"},
+    })
+    state = ReviewRunner(db, provider).run(convene(
+        review_type="validate_decision",
+        agenda=[reviews.AgendaItemInput(title="Reintentos", description="Reintentar cinco veces")],
+    ))
+    [change] = moderator.position_changes(state)
+    assert (change["profile_id"], change["before"], change["after"]) == ("qa", "rebut", "support")

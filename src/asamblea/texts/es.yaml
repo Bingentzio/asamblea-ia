@@ -294,7 +294,7 @@ minutes:
   objected_by: "Se opusieron: {names}."
   preferred: "Prefería la enmienda {numbers}, que quedó fuera."
   seen_by_one: Lo que solo vio uno
-  seen_by_one_note: "Hallazgos que señaló un solo ponente y nadie más comprobó. No son acuerdos: conviene comprobarlos."
+  seen_by_one_note: "Hallazgos que señaló un solo ponente y sobre los que nadie más dijo nada. No son acuerdos: conviene comprobarlos."
   findings: Hallazgos
   finding: "Hallazgo {number} (punto {position}): {text}"
   finding_raised_by: "Lo señaló: {names}."
@@ -302,8 +302,10 @@ minutes:
   finding_qualified_by: "Lo matizó: {names}."
   finding_rebutted_by: "Lo rebatió: {names}."
   contribution_new_findings: "Hallazgos que nacieron en las rondas, no en los informes: {numbers}."
-  contribution_confirmed: "Hallazgos que otro ponente comprobó: {count}."
-  contribution_rebutted: "Hallazgos rebatidos: {count}."
+  contribution_confirmed: "Hallazgos que otro ponente comprobó: {count} en total."
+  contribution_rebutted: "Hallazgos rebatidos: {count} en total."
+  contribution_confirmed_numbers: "Hallazgos que otro ponente comprobó: {numbers}."
+  contribution_rebutted_numbers: "Hallazgos rebatidos: {numbers}."
   closed_early_unanimous_reports: "Se pasó a la votación tras los informes previos: todos tenían la misma postura."
   closed_early_nothing_new: "Se pasó a la votación antes de lo previsto: la última ronda no trajo nada nuevo."
   contribution: Qué aportó el debate

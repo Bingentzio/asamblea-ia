@@ -144,8 +144,14 @@ function contribution(view, added) {
   if (added.findings_in_rounds?.length) {
     lines.push(t("minutes.contribution_new_findings", { numbers: added.findings_in_rounds.join(", ") }));
   }
-  if (added.findings_confirmed) lines.push(t("minutes.contribution_confirmed", { count: added.findings_confirmed }));
-  if (added.findings_rebutted) lines.push(t("minutes.contribution_rebutted", { count: added.findings_rebutted }));
+  // Minutes written before the numbers were kept only have how many.
+  for (const kind of ["confirmed", "rebutted"]) {
+    if (added[`${kind}_numbers`]?.length) {
+      lines.push(t(`minutes.contribution_${kind}_numbers`, { numbers: added[`${kind}_numbers`].join(", ") }));
+    } else if (added[`findings_${kind}`]) {
+      lines.push(t(`minutes.contribution_${kind}`, { count: added[`findings_${kind}`] }));
+    }
+  }
   for (const change of added.position_changes) lines.push(changeLine(view, change));
   if (added.amendments_incorporated.length) {
     lines.push(t("minutes.contribution_amendments", { numbers: added.amendments_incorporated.join(", ") }));

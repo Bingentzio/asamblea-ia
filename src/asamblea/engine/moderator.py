@@ -193,8 +193,9 @@ def item_outcome(state: ReviewState, agenda_item_id: int) -> Outcome:
 def finding_status(state: ReviewState, finding: FindingRecord) -> dict:
     """Who confirmed, qualified and rebutted a finding, by the last thing each one said.
 
-    ``seen_by_one``: a single speaker raised it and nobody else confirmed it, so it rests
-    on one reading. ``disputed``: someone qualified or rebutted it.
+    ``seen_by_one``: a single speaker raised it and nobody else said anything about it, so
+    it rests on one reading. ``disputed``: someone else qualified it, or anyone rebutted it.
+    Whoever raised a finding and qualifies it later is refining it, not answering it.
     """
     last: dict[str, StanceRecord] = {}
     for statement in sorted(state.statements, key=lambda s: (s.round, s.turn)):
@@ -206,12 +207,14 @@ def finding_status(state: ReviewState, finding: FindingRecord) -> dict:
         for kind in ("support", "qualify", "rebut")
     }
     confirmed = [p for p in by["support"] if p not in finding.raised_by]
+    qualified = [p for p in by["qualify"] if p not in finding.raised_by]
+    answered = any(p not in finding.raised_by for p in last)
     return {
         "confirmed_by": confirmed,
-        "qualified_by": by["qualify"],
+        "qualified_by": qualified,
         "rebutted_by": by["rebut"],
-        "seen_by_one": len(set(finding.raised_by)) <= 1 and not confirmed,
-        "disputed": bool(by["qualify"] or by["rebut"]),
+        "seen_by_one": len(set(finding.raised_by)) <= 1 and not answered,
+        "disputed": bool(qualified or by["rebut"]),
         "said": {p: s for p, s in last.items()},
     }
 
@@ -252,7 +255,7 @@ def nothing_to_debate(state: ReviewState, after_round: int) -> str | None:
     moved = (
         any(f.round == after_round for f in state.findings)
         or any(a.round == after_round for a in state.amendments)
-        or any(s.changed_position for st in said for s in st.stances)
+        or any(_moved_in(state, item.id, st.profile_id, after_round) for st in said for item in state.items)
         or any(s.stance == "rebut" for st in said for s in st.findings)
     )
     return None if moved else "nothing_new"
@@ -261,21 +264,42 @@ def nothing_to_debate(state: ReviewState, after_round: int) -> str | None:
 # --- what the debate added ------------------------------------------------------------------
 
 
-def position_changes(state: ReviewState) -> list[dict]:
-    """Speakers whose last stance on a proposal differs from their initial report.
+def _on_the_proposal(
+    state: ReviewState, agenda_item_id: int, profile_id: str
+) -> list[tuple[int, StanceRecord]]:
+    """What a speaker said about the proposal of an item, round by round.
 
-    Read from the stances themselves, not from what the model says about itself. Stances
-    aimed at another speaker are about that argument, not about the proposal.
+    Stances aimed at another speaker are about that argument, not about the proposal. The
+    initial report counts only when validating a decision, where the decision is the
+    proposal from the start: in the other types the report answers the question, the
+    proposal is written afterwards, and going from one to the other is not a change of mind.
+    """
+    reports_count = state.review_type == "validate_decision"
+    return [
+        (round_number, stance)
+        for round_number, _, speaker, stance in _timeline(state, agenda_item_id)
+        if speaker == profile_id and (reports_count if round_number == 0 else stance.target is None)
+    ]
+
+
+def _moved_in(state: ReviewState, agenda_item_id: int, profile_id: str, round_number: int) -> bool:
+    """Whether this speaker's stance on the proposal in a round differs from their previous one."""
+    said = _on_the_proposal(state, agenda_item_id, profile_id)
+    now = [s for r, s in said if r == round_number]
+    before = [s for r, s in said if r < round_number]
+    return bool(now and before and now[-1].stance != before[-1].stance)
+
+
+def position_changes(state: ReviewState) -> list[dict]:
+    """Speakers whose last stance on a proposal differs from their first one.
+
+    Read from the stances themselves, not from what the model says about itself.
     """
     changes = []
     for item in state.items:
         for speaker in state.speakers:
-            said = [
-                (round_number, stance)
-                for round_number, _, profile_id, stance in _timeline(state, item.id)
-                if profile_id == speaker.id and (round_number == 0 or stance.target is None)
-            ]
-            if len(said) < 2 or said[0][0] != 0 or said[-1][1].stance == said[0][1].stance:
+            said = _on_the_proposal(state, item.id, speaker.id)
+            if len(said) < 2 or said[-1][1].stance == said[0][1].stance:
                 continue
             reasons = [s.convinced_by for _, s in said if s.changed_position and s.convinced_by]
             changes.append(
@@ -294,6 +318,7 @@ def debate_contribution(state: ReviewState) -> dict:
     """What the rounds added to the initial reports, counted without AI: whether the
     debate was worth what it cost."""
     statuses = [finding_status(state, f) for f in state.findings]
+    numbered = list(zip(state.findings, statuses, strict=True))
     return {
         "rounds": state.last_completed_round,
         # Why rounds were skipped, if they were.
@@ -301,6 +326,9 @@ def debate_contribution(state: ReviewState) -> dict:
         "findings_in_rounds": [f.number for f in state.findings if f.round > 0],
         "findings_confirmed": sum(bool(s["confirmed_by"]) for s in statuses),
         "findings_rebutted": sum(bool(s["rebutted_by"]) for s in statuses),
+        # Their numbers, to name them like the findings born in the rounds.
+        "confirmed_numbers": [f.number for f, s in numbered if s["confirmed_by"]],
+        "rebutted_numbers": [f.number for f, s in numbered if s["rebutted_by"]],
         "position_changes": position_changes(state),
         "amendments_incorporated": [a.number for a in state.amendments if a.status == "incorporated"],
         "objections_standing": sum(len(unanswered_objections(state, i.id)) for i in state.items),

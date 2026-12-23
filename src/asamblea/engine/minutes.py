@@ -461,10 +461,13 @@ def _contribution(payload: dict) -> list[str]:
     if added.get("findings_in_rounds"):
         numbers = ", ".join(str(n) for n in added["findings_in_rounds"])
         lines.append(text("minutes.contribution_new_findings", numbers=numbers))
-    if added.get("findings_confirmed"):
-        lines.append(text("minutes.contribution_confirmed", count=added["findings_confirmed"]))
-    if added.get("findings_rebutted"):
-        lines.append(text("minutes.contribution_rebutted", count=added["findings_rebutted"]))
+    # Minutes written before the numbers were kept only have how many.
+    for kind in ("confirmed", "rebutted"):
+        if added.get(f"{kind}_numbers"):
+            numbers = ", ".join(str(n) for n in added[f"{kind}_numbers"])
+            lines.append(text(f"minutes.contribution_{kind}_numbers", numbers=numbers))
+        elif added.get(f"findings_{kind}"):
+            lines.append(text(f"minutes.contribution_{kind}", count=added[f"findings_{kind}"]))
     for change in added["position_changes"]:
         line = text(
             "minutes.position_change",
