@@ -204,7 +204,7 @@ def test_new_project_from_the_menu(app_page, tmp_path):
     dialog = app_page.get_by_role("dialog")
     dialog.get_by_label("Nombre").fill("Mi app")
     dialog.get_by_label("Carpetas que se leen, una por línea").fill(str(folder))
-    dialog.get_by_role("button", name="Guardar").click()
+    dialog.get_by_role("button", name="Guardar", exact=True).click()
     expect(app_page.get_by_role("link", name="Mi app")).to_be_visible()
     expect(app_page.get_by_text("main.py")).to_be_visible()
 
@@ -496,7 +496,7 @@ def test_editing_the_project_keeps_the_files_ticked(app_page):
     box = page.get_by_role("checkbox", name="notifications.py")
     box.uncheck()
     page.get_by_role("button", name="Editar proyecto").click()
-    page.get_by_role("button", name="Guardar").click()
+    page.get_by_role("button", name="Guardar", exact=True).click()
     expect(page.locator("dialog")).to_have_count(0)
     expect(page.get_by_role("checkbox", name="DECISIONS.md")).to_be_checked()
     expect(box).not_to_be_checked()
@@ -511,7 +511,7 @@ def test_a_folder_added_to_the_project_comes_ticked(app_page, tmp_path):
     page.get_by_role("button", name="Editar proyecto").click()
     folders = page.get_by_label("Carpetas que se leen, una por línea")
     folders.fill(folders.input_value() + "\n" + str(extra))
-    page.get_by_role("button", name="Guardar").click()
+    page.get_by_role("button", name="Guardar", exact=True).click()
     expect(page.locator("dialog")).to_have_count(0)
     # The new file comes ticked (it fits); the one the person unticked stays unticked.
     expect(page.get_by_role("checkbox", name="IDEAS.md")).to_be_checked()
@@ -573,7 +573,7 @@ def test_the_minutes_book_follows_tasks_and_decisions(app_page, server):
     entry.get_by_role("button", name="Revisar la decisión más adelante").click()
     entry.get_by_label("¿Salió bien?").select_option("worked")
     entry.get_by_label("Qué pasó").fill("Nadie se quejó")
-    entry.get_by_role("button", name="Guardar").click()
+    entry.get_by_role("button", name="Guardar", exact=True).click()
     expect(entry).to_contain_text("Salió bien Nadie se quejó")
 
     page.get_by_label("Buscar en las actas").fill("palabraquenoesta")
@@ -600,7 +600,7 @@ def test_profiles_are_duplicated_changed_written_freely_and_deleted(app_page, se
     panel.get_by_role("button", name="Cambiar la ficha").click()
     panel.get_by_label("Rol corto").fill("QA prudente")
     panel.get_by_label("Modelo de Claude").select_option("haiku")
-    panel.get_by_role("button", name="Guardar").click()
+    panel.get_by_role("button", name="Guardar", exact=True).click()
     expect(panel).to_contain_text("Ficha guardada.")
     expect(panel).to_contain_text("QA prudente")
     expect(panel).to_contain_text("Haiku")
@@ -608,7 +608,7 @@ def test_profiles_are_duplicated_changed_written_freely_and_deleted(app_page, se
     page.get_by_role("button", name="Escribir en texto libre").click()
     panel.get_by_label("Nombre").fill("Maddi")
     panel.get_by_label("Cómo es este participante").fill("Mira siempre cuánto cuesta mantenerlo.")
-    panel.get_by_role("button", name="Guardar").click()
+    panel.get_by_role("button", name="Guardar", exact=True).click()
     expect(panel).to_contain_text("Ficha creada.")
     expect(page.locator(".catalogue-card", has_text="Maddi")).to_be_visible()
 
@@ -678,6 +678,23 @@ def test_a_library_links_a_folder_and_lists_its_documents(app_page, tmp_path):
     app_page.get_by_role("link", name="Proyecto", exact=True).click()
     app_page.get_by_role("button", name="Editar proyecto").click()
     app_page.locator("dialog[open]").get_by_label("Normas").check()
-    app_page.locator("dialog[open]").get_by_role("button", name="Guardar").click()
+    app_page.locator("dialog[open]").get_by_role("button", name="Guardar", exact=True).click()
     # Obsolete documents are not offered.
     expect(app_page.locator(".library-docs")).to_have_count(0)
+
+
+def test_the_chosen_speakers_are_saved_as_a_team_and_convened_with_one_click(app_page):
+    app_page.once("dialog", lambda d: d.accept("Revisión técnica"))
+    app_page.get_by_role("button", name="+ Guardar estos ponentes como equipo").click()
+    team = app_page.get_by_role("button", name="Revisión técnica", exact=True)
+    expect(team).to_have_attribute("aria-pressed", "true")
+    # Another choice of speakers, then the team brings the saved one back.
+    before = app_page.locator(".speakers .people li").count()
+    app_page.get_by_role("button", name="Cambiar").first.click()
+    dialog = app_page.locator("dialog[open]")
+    dialog.locator(".catalogue-card.on").first.click()
+    dialog.get_by_role("button", name="Listo").click()
+    expect(team).to_have_attribute("aria-pressed", "false")
+    team.click()
+    expect(app_page.locator(".speakers .people li")).to_have_count(before)
+    expect(team).to_have_attribute("aria-pressed", "true")

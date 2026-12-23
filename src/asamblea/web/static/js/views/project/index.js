@@ -89,6 +89,33 @@ export function showProject(main, projectId) {
       state.speakersTouched = true;
       changed();
     },
+    /** Convene a team: its members who fit this project (a pack may leave some out). */
+    useTeam(team) {
+      const here = new Set(state.profiles.map((p) => p.id));
+      ctx.chooseSpeakers(team.profile_ids.filter((id) => here.has(id)));
+    },
+    async saveTeam() {
+      const name = prompt(t("ui.teams.name_prompt"));
+      if (!name?.trim()) return;
+      try {
+        await api.post(`/api/workspaces/${app.workspace.id}/teams`, { name, profile_ids: form.speaker_ids });
+        await loadTeams();
+        state.teamError = null;
+      } catch (error) {
+        state.teamError = error;
+      }
+      render();
+    },
+    async removeTeam(team) {
+      if (!confirm(t("ui.teams.remove_confirm", { name: team.name }))) return;
+      try {
+        await api.delete(`/api/teams/${team.id}`);
+        await loadTeams();
+      } catch (error) {
+        state.teamError = error;
+      }
+      render();
+    },
   };
 
   load();
@@ -110,7 +137,7 @@ export function showProject(main, projectId) {
       }
       loadAccount();
       if (!state.speakersTouched) pickDefaultSpeakers();
-      await Promise.all([loadFiles(), loadLibraryDocuments()]);
+      await Promise.all([loadFiles(), loadLibraryDocuments(), loadTeams()]);
       await refreshPreview();
     } catch (error) {
       state.error = error;
@@ -122,6 +149,14 @@ export function showProject(main, projectId) {
     // A built-in profile the person changed is there as its copy.
     const current = (id) => state.profiles.find((p) => p.id === id || p.source_profile_id === id)?.id;
     form.speaker_ids = DEFAULT_SPEAKERS[form.review_type].map(current).filter(Boolean);
+  }
+
+  async function loadTeams() {
+    try {
+      state.teams = await api.get(`/api/workspaces/${app.workspace.id}/teams`);
+    } catch {
+      state.teams = []; // never stops the project screen
+    }
   }
 
   // Documents of the project's libraries; the person can untick some for this review.

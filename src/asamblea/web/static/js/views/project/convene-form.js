@@ -187,7 +187,7 @@ export function looksLikeAQuestion(text) {
   return clean.includes("?") || /\bo no\.?$/i.test(clean);
 }
 
-function speakers({ state, form, choosePeople }) {
+function speakers({ state, form, choosePeople, useTeam, saveTeam, removeTeam }) {
   const chosen = form.speaker_ids.map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
   const [min, max] = state.preview?.recommended_speakers ?? [4, 6];
   const limit = state.preview?.max_speakers ?? 8;
@@ -205,6 +205,34 @@ function speakers({ state, form, choosePeople }) {
         h("ul", { class: "people" }, chosen.map((p) => h("li", {}, person(p, { size: 56 }))))
       : h("p", { class: "muted" }, t("ui.project.no_speakers")),
     h("small", { class: "muted" }, t("ui.project.speakers_hint", { min, max, limit })),
+    teamsRow({ state, form, useTeam, saveTeam, removeTeam }),
+  );
+}
+
+/** Teams: one click convenes them; the speakers chosen now can be saved as one. */
+function teamsRow({ state, form, useTeam, saveTeam, removeTeam }) {
+  const teams = state.teams ?? [];
+  const same = (team) => team.profile_ids.join() === form.speaker_ids.join();
+  return h(
+    "div",
+    { class: "teams-row" },
+    h("span", { class: "small muted" }, t("ui.teams.label")),
+    teams.map((team) =>
+      h(
+        "span",
+        { class: "team-chip" },
+        h(
+          "button",
+          { type: "button", class: same(team) ? "chip on" : "chip", "aria-pressed": String(same(team)), onClick: () => useTeam(team) },
+          team.name,
+        ),
+        h("button", { type: "button", class: "link small", "aria-label": t("ui.teams.remove_named", { name: team.name }), onClick: () => removeTeam(team) }, "×"),
+      ),
+    ),
+    form.speaker_ids.length && !teams.some(same)
+      ? h("button", { type: "button", class: "link small", onClick: saveTeam }, t("ui.teams.save"))
+      : null,
+    state.teamError ? errorBox(state.teamError) : null,
   );
 }
 

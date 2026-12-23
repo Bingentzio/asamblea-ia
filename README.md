@@ -9,7 +9,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 ### Convocar
 
 - **Proyectos:** la primera vez se abre uno de ejemplo inventado. Puedes crear los tuyos con su contexto, sus prioridades, las carpetas de código o documentos que se leen, los ficheros que no se envían y los paquetes de fichas (almacén, juegos).
-- **Cuatro tipos de asamblea**, cada uno con una línea que dice cuándo elegirlo, y cada uno pide al modelo lo que promete:
+- **Cinco tipos de asamblea**, cada uno con una línea que dice cuándo elegirlo, y cada uno pide al modelo lo que promete:
   - **Validar una decisión ya tomada.** La decisión de cada punto es la propuesta que se debate. Se escribe como afirmación, y la app avisa si parece una pregunta.
   - **Revisar el código tal como está.**
   - **Proponer cambios,** comparando lo que cuestan con lo que aportan.
@@ -17,14 +17,15 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - **Explorar opciones** para hacer algo. Cada ponente propone caminos desde su punto de vista, y el acta los compara en una tabla por coste, riesgo, plazo y quién los apoya, con la que el debate prefiere.
 - **Lo que se lleva a la asamblea:**
   - una pregunta y un orden del día de uno a tres puntos;
-  - de 2 a 8 ponentes, elegidos del catálogo;
+  - de 2 a 8 ponentes, elegidos del catálogo o con un clic en un **equipo** guardado (por ejemplo, «Revisión técnica»). Un equipo guarda solo quién va; si cambias una ficha de serie, el equipo convoca tu copia;
+  - los documentos de las bibliotecas del proyecto, que se pueden desmarcar;
   - los ficheros que se van a enviar, en un árbol de carpetas con búsqueda, «Todo» y «Nada». Si las carpetas no caben enteras, se empieza sin nada marcado para que elijas.
 - **Antes de lanzar:**
   - aviso de quórum si falta un punto de vista importante;
   - la cuenta que se va a usar;
   - una estimación de llamadas y tokens;
   - opciones plegadas: rondas, pausa entre rondas, tope de llamadas, cuánto código va entero y modo rápido.
-- **Fichas:** 21 de serie, con un nombre de pila inventado en euskera y su rol en una o dos palabras (por ejemplo, Edurne, Seguridad). Al pasar el ratón por su cara se ve qué le preocupa y qué revisa. Las de serie no se editan: se duplican y la copia es tuya. Una ficha de un paquete solo aparece en los proyectos que lo activan.
+- **Fichas:** 24 de serie, con un nombre de pila inventado en euskera y su rol en pocas palabras (por ejemplo, Edurne, Analista de seguridad). Al pasar el ratón por su cara se ve qué le preocupa y qué revisa. Las de serie no se editan: se duplican y la copia es tuya. Una ficha de un paquete solo aparece en los proyectos que lo activan.
 
 ### El debate
 
@@ -215,7 +216,7 @@ Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de
 - **Conexiones por API** con Claude y OpenAI, con tope en dinero, y varios espacios (por ejemplo, Personal y Trabajo).
 - **Asistentes:** muchos perfiles que escuchan y votan sin debatir, sin disparar el gasto.
 - **Más formas de participar:** preguntas previas, ruegos y preguntas a un participante, a todos o a la secretaria, y continuar una asamblea.
-- **Equipos, listas y plantillas.**
+- **Listas y plantillas.**
 - **Más gráficos:** vista por argumento, evolución de posturas, matriz de riesgos y respaldo de las conclusiones.
 
 ## Conectar la IA

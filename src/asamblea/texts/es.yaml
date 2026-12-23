@@ -101,6 +101,12 @@ errors:
   project_name_mismatch: El nombre no coincide. Escríbelo tal cual para borrar el proyecto.
   minutes_not_ready: El acta todavía no está lista.
   minutes_approved: El acta está aprobada y ya no se puede cambiar.
+  team:
+    name_required: Ponle un nombre al equipo.
+    empty: Elige antes a los ponentes que formarán el equipo.
+    size: "Un equipo tiene como mucho {detail} ponentes, sin repetir."
+    profile_missing: "Hay participantes que ya no existen: {detail}."
+    name_taken: "Ya hay un equipo que se llama {detail}."
   library:
     name_required: Ponle un nombre a la biblioteca.
     name_taken: "Ya hay una biblioteca que se llama {detail}."
@@ -491,6 +497,12 @@ ui:
     review_search: Buscar una asamblea
     no_reviews: Todavía no hay ninguna asamblea en este proyecto.
     write_question: Escribe qué llevas a la asamblea.
+  teams:
+    label: "Equipos:"
+    save: + Guardar estos ponentes como equipo
+    name_prompt: "Nombre del equipo, por ejemplo «Revisión técnica»:"
+    remove_named: "Quitar el equipo {name}"
+    remove_confirm: "¿Quitar el equipo «{name}»? Sus participantes siguen en el catálogo."
   libraries:
     title: Bibliotecas
     intro: Documentos Markdown sobre un tema, que puedes usar en varios proyectos. Se enlazan carpetas; la app las lee y no copia nada.

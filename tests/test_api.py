@@ -676,3 +676,18 @@ def test_a_library_from_a_folder_to_a_review(client, sample, tmp_path):
     client.post(f"{url}/folders/remove", json={"path": str(folder.resolve())}, headers=WRITE)
     assert client.delete(url, headers=WRITE).status_code == 204
     assert (folder / "avisos.md").exists()
+
+
+def test_a_team_is_saved_and_listed(client):
+    teams_url = "/api/workspaces/1/teams"
+    body = {"name": "Técnica", "profile_ids": ["qa", "security"]}
+    created = client.post(teams_url, json=body, headers=WRITE)
+    assert created.status_code == 201
+    assert [t["name"] for t in client.get(teams_url).json()] == ["Técnica"]
+    taken = client.post(teams_url, json={"name": "técnica", "profile_ids": ["qa"]}, headers=WRITE)
+    assert taken.status_code == 422 and "técnica" in taken.json()["detail"]["message"]
+    url = f"/api/teams/{created.json()['id']}"
+    changed = client.put(url, json={"name": "Técnica", "profile_ids": ["qa"]}, headers=WRITE).json()
+    assert changed["profile_ids"] == ["qa"]
+    assert client.delete(url, headers=WRITE).status_code == 204
+    assert client.delete(url, headers=WRITE).status_code == 404

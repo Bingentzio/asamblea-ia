@@ -19,7 +19,7 @@ from asamblea.engine.db import connect
 from asamblea.engine.reviews import mark_abandoned
 from asamblea.web.events import EventBroker
 from asamblea.web.jobs import ReviewJobs
-from asamblea.web.routes import book, catalog, libraries, projects, reviews
+from asamblea.web.routes import book, catalog, libraries, projects, reviews, teams
 from asamblea.web.security import local_only_middleware
 
 STATIC_DIR = Path(str(resources.files("asamblea.web") / "static"))
@@ -74,7 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.jobs = ReviewJobs(settings.db_path, app.state.broker, settings.demo_delay)
     app.middleware("http")(local_only_middleware(extra_hosts=[settings.host]))
 
-    for module in (book, catalog, libraries, projects, reviews):
+    for module in (book, catalog, libraries, projects, reviews, teams):
         app.include_router(module.router)
     app.mount("/static", RevalidatedStaticFiles(directory=STATIC_DIR), name="static")
 
