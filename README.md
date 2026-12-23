@@ -15,10 +15,9 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 ### Convocar
 
 - **Proyectos:** la primera vez se abre uno de ejemplo inventado. Puedes crear los tuyos con su contexto, sus prioridades, las carpetas de código o documentos que se leen, los ficheros que no se envían y los paquetes de fichas (almacén, juegos).
-- **Cinco tipos de asamblea**, cada uno con una línea que dice cuándo elegirlo, y cada uno pide al modelo lo que promete:
+- **Cuatro tipos de asamblea**, cada uno con una línea que dice cuándo elegirlo, y cada uno pide al modelo lo que promete:
   - **Validar una decisión ya tomada.** La decisión de cada punto es la propuesta que se debate. Se escribe como afirmación, y la app avisa si parece una pregunta.
-  - **Revisar el código tal como está.**
-  - **Proponer cambios,** comparando lo que cuestan con lo que aportan.
+  - **Revisar y proponer cambios** en algo que ya existe, código o documentos: qué falla, qué riesgos tiene y qué cambiar, comparando lo que cuesta con lo que aporta. Eran dos tipos, pero hacían el mismo debate.
   - **Valorar una idea que aún no existe.** No da un sí o un no: lo que se vota es la prueba más barata para comprobar lo más dudoso.
   - **Explorar opciones** para hacer algo. Cada ponente propone caminos desde su punto de vista, y el acta los compara en una tabla por coste, riesgo, plazo y quién los apoya, con la que el debate prefiere.
 - **Lo que se lleva a la asamblea:**
@@ -82,7 +81,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 
 - **Orden:** primero el resultado, con la propuesta final de cada punto. Después, acuerdos, tareas, votación, desacuerdos, enmiendas que quedaron fuera, suposiciones por comprobar, qué aportó el debate y en qué se apoya.
 - **Hallazgos:** en pantalla, los que señaló un único ponente y nadie más contrastó van aparte, porque no son acuerdos. En el Markdown van todos en una tabla (qué dice, quién lo señaló y qué fue de él), con los rebatidos, los matizados y los que nadie contrastó primero.
-- **Acta en dos partes:** el Markdown trae arriba lo que hace falta para decidir (resultado, lo que conviene mirar, acuerdos, tareas, votación y decisión) y debajo un anexo con el detalle. El texto final de cada punto sale una sola vez, en la votación. Un texto largo se muestra frase a frase, no en un solo párrafo, y a la secretaria se le pone un tope de palabras y de líneas en cada apartado.
+- **Acta en dos partes:** la pantalla y el Markdown traen arriba lo que hace falta para decidir (resultado, lo que conviene mirar, acuerdos, tareas, votación y decisión) y debajo un anexo con el detalle, que en la pantalla está plegado. El texto final de cada punto sale una sola vez, en la votación. Un texto largo se muestra frase a frase, no en un solo párrafo, y a la secretaria se le pone un tope de palabras y de líneas en cada apartado.
 - **Qué aportó cada ponente:** contado sin IA: los hallazgos que señaló, las enmiendas que presentó y cuántas entraron, lo que citó y nadie más citó, y las veces que matizó o rebatió. Solo aparece si dice algo: si alguien no aportó nada propio o si dos ponentes miraron y juzgaron casi lo mismo. Vale para una asamblea: lo que cuenta es lo que se repite.
 - **Dibujado, no solo escrito:** en la pantalla del acta, «Conviene que lo mires tú» son casillas con su cifra, y «Qué aportó el debate», tres pasos unidos por flechas (lo que había antes, lo que pasó en las rondas y lo que queda). Una barra por origen (lectura a fondo, informes previos, rondas) enseña qué fue de los hallazgos: comprobados por otro, matizados, rebatidos o sin que nadie más dijera nada. Otra barra pone las horas del plan y de las enmiendas frente a las disponibles. El detalle queda plegado.
 - **Conviene que lo mires tú:** justo después del resultado, un único apartado con lo que la app ha visto, sin IA, que no cuadra: horas que se pasan de las disponibles, hallazgos cuya cita no se encontró, hallazgos que señaló uno solo y nadie contrastó, ponentes que no aportaron nada propio o que miraron lo mismo, y cuántos ficheros no citó nadie. Si no hay nada, el apartado no aparece.

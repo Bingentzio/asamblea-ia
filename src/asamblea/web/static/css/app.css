@@ -585,6 +585,9 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(
 .row-item { padding: 10px 0; border-bottom: 1px solid var(--soft-line); }
 .row-item p { margin: 4px 0 0; white-space: pre-line; }
 .row-item details { margin-top: 6px; }
+details.annex { margin-top: 28px; border-top: 2px solid var(--soft-line); padding-top: 14px; }
+details.annex > summary { cursor: pointer; font-size: 1.15rem; padding: 6px 0; }
+details.annex[open] > summary { margin-bottom: 8px; }
 .minutes-section details > summary { cursor: pointer; color: var(--muted); }
 .minutes-section details[open] > summary { margin-bottom: 6px; }
 .alternatives { display: grid; gap: 12px; padding-left: 0; list-style: none; }

@@ -2,7 +2,6 @@
 # Si ninguno de los ponentes tiene una de estas etiquetas, se avisa. No bloquea.
 
 validate_decision: [critique, cost, maintainability]
-code_review: [security, testing, maintainability]
-propose_changes: [end_user, operations, maintainability]
+code_review: [security, testing, maintainability, end_user]
 assess_idea: [end_user, critique, cost]
 explore_options: [end_user, cost, architecture]

@@ -39,7 +39,9 @@ from asamblea.engine.profiles import Profile, ProfileNotFound, get_profile
 from asamblea.engine.prompts import FRAGMENTS_BUDGET
 from asamblea.engine.workspaces import get_project
 
-ReviewType = Literal["validate_decision", "code_review", "propose_changes", "assess_idea", "explore_options"]
+# code_review is "review and propose changes": what is there, code or documents, and what
+# to change in it. It was two kinds of review until they turned out to run the same debate.
+ReviewType = Literal["validate_decision", "code_review", "assess_idea", "explore_options"]
 REVIEW_TYPES: tuple[str, ...] = get_args(ReviewType)
 
 MAX_AGENDA_ITEMS = 3

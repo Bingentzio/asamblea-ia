@@ -95,10 +95,9 @@ No se copian el voto vinculante, la delegación de voto, los plazos legales ni u
 ## Tipos de revisión
 
 1. **Validar una decisión** ya tomada.
-2. **Revisar código.**
-3. **Proponer cambios** o actualizaciones.
-4. **Valorar una idea.** No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo.
-5. **Explorar opciones.** Para saber de qué formas se puede hacer algo: cada ponente propone caminos desde su punto de vista y el acta los compara en una tabla por coste, riesgo, plazo y quién los apoya, con la que el debate prefiere. Lo que se pregunta es un punto de partida, no un límite: una opción puede ser hacer otra cosa, o no hacerlo. Aquí no se vota a favor ni en contra: en la última ronda cada ponente dice cuál elegiría, y no tienen por qué coincidir.
+2. **Revisar y proponer cambios** en algo que ya existe, código o documentos: qué falla, qué riesgos tiene y qué cambiar, comparando lo que cuesta con lo que aporta. En el código, `code_review`. (Fueron dos tipos, «Revisar código» y «Proponer cambios», hasta ver que hacían el mismo debate.)
+3. **Valorar una idea.** No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo.
+4. **Explorar opciones.** Para saber de qué formas se puede hacer algo: cada ponente propone caminos desde su punto de vista y el acta los compara en una tabla por coste, riesgo, plazo y quién los apoya, con la que el debate prefiere. Lo que se pregunta es un punto de partida, no un límite: una opción puede ser hacer otra cosa, o no hacerlo. Aquí no se vota a favor ni en contra: en la última ronda cada ponente dice cuál elegiría, y no tienen por qué coincidir.
 
 ## Fichas
 

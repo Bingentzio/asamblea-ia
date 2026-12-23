@@ -18,17 +18,9 @@ const BASIS_ORDER = ["code", "document", "person", "web", "general_knowledge", "
 
 export function minutesSummary(view, minutes) {
   const { secretary, items, reading, read_only: readOnly } = minutes.payload;
-  return [
-    resultCard(view, minutes.payload),
-    attentionBlock(minutes.attention),
-    readingBlock(reading, readOnly),
-    secretary.idea ? ideaBlock(secretary.idea) : null,
-    secretary.options?.length ? optionsBlock(secretary.options, secretary.recommended) : null,
-    agreements(view, items),
-    tasks(view, secretary.tasks),
-    readOnly ? null : ballot(view, items), // With the reading alone, no speaker voted.
-    disagreements(view, minutes.payload),
-    effortBlock(view, minutes.payload.effort),
+  // What it takes to decide first; what it rests on is folded below, as in the Markdown.
+  const detail = [
+    readOnly ? null : readingBlock(reading, readOnly),
     findings(view, minutes.payload.findings, readOnly),
     assumptions(secretary.assumptions_to_check),
     alternatives(view, items),
@@ -36,8 +28,32 @@ export function minutesSummary(view, minutes) {
     speakersBlock(view, minutes.payload.speakers_contribution),
     backing(minutes.payload.evidence_basis),
     uncited(minutes.payload.uncited_files),
+  ].filter(Boolean);
+  return [
+    resultCard(view, minutes.payload),
+    attentionBlock(minutes.attention),
+    readOnly ? readingBlock(reading, readOnly) : null, // Alone, its order of work is the plan.
+    secretary.idea ? ideaBlock(secretary.idea) : null,
+    secretary.options?.length ? optionsBlock(secretary.options, secretary.recommended) : null,
+    agreements(view, items),
+    tasks(view, secretary.tasks),
+    // With the reading alone, no speaker voted.
+    readOnly ? null : ballot(view, items),
+    disagreements(view, minutes.payload),
+    effortBlock(view, minutes.payload.effort),
+    detail.length
+      ? h(
+          "details",
+          { class: "annex", open: annexOpen, onToggle: (event) => (annexOpen = event.target.open) },
+          h("summary", {}, h("strong", {}, t("minutes.annex")), h("span", { class: "small muted" }, " ", t("minutes.annex_note"))),
+          detail,
+        )
+      : null,
   ];
 }
+
+// Whether the person opened the annex: kept while the screen redraws (a vote, a correction).
+let annexOpen = false;
 
 /** The first sentence, as a headline, and the rest. A dot inside a word (notifications.py) does not end it. */
 function splitHeadline(text) {
@@ -58,7 +74,7 @@ function resultCard(view, payload) {
     rest ? h("p", { class: "lead" }, rest) : null,
     answers(items),
     items.map(decisionAsTaken),
-    finalProposals(items, payload.read_only),
+    secretary.options?.length ? null : finalProposals(items, payload.read_only),
     h(
       "div",
       { class: `confidence tone-${colour}` },
@@ -511,7 +527,6 @@ function ballot(view, items) {
         const mine = voteOf("person", null, item.id);
         return [
           several ? h("div", { class: "label" }, t("minutes.item_heading", { position: item.position, title: item.title })) : null,
-          votedText(item, exploring),
           exploring ? null : voteBar(t("ui.minutes.group_speakers"), item.speaker_votes),
           exploring ? null : voteBar(t("ui.minutes.group_you"), mine ? { [mine.vote]: 1 } : {}),
         ];

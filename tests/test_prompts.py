@@ -78,7 +78,7 @@ def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
     from asamblea.engine import reviews
 
     seen = {}
-    every_type = ("validate_decision", "code_review", "propose_changes", "assess_idea", "explore_options")
+    every_type = ("validate_decision", "code_review", "assess_idea", "explore_options")
     for review_type in every_type:
         provider = scripted(None)
         agenda = [reviews.AgendaItemInput(title="Reintentos", description="Reintentamos tres veces.")]
@@ -93,7 +93,7 @@ def test_each_review_type_asks_for_what_it_promises(db, convene, scripted):
 
     # Validating a decision: the decision itself is the proposal; the call only lists findings.
     assert "proposal" not in seen["validate_decision"] and "findings" in seen["validate_decision"]
-    for review_type in ("code_review", "propose_changes", "assess_idea", "explore_options"):
+    for review_type in ("code_review", "assess_idea", "explore_options"):
         assert prompts.PROPOSAL_FOCUS[review_type] in seen[review_type]["proposal"].prompt
     # An idea is never put to a plain yes or no: what is voted is the cheapest test.
     assert "not a yes or no to the idea" in seen["assess_idea"]["proposal"].prompt

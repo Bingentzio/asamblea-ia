@@ -42,8 +42,10 @@ REVIEW_GOALS = {
         "Validate a decision that has already been taken. The proposal on each item is "
         "the decision itself: say whether it holds up and what could make it fail."
     ),
-    "code_review": "Review the code that was sent: bugs, risks and what should change.",
-    "propose_changes": "Propose changes or updates, and weigh their cost against their benefit.",
+    "code_review": (
+        "Review what was sent, code or documents, as it is: what is wrong, the risks, and what "
+        "should change. Weigh what each change costs against what it brings."
+    ),
     "assess_idea": (
         "Assess an idea. Do not give a plain yes or no: say what would have to be true, "
         "what is most doubtful, and the cheapest test that would check it."
@@ -62,11 +64,9 @@ REVIEW_GOALS = {
 STANCE_MEANING = {
     "validate_decision": "Your stance is on the decision of each item: support if it holds up, rebut if it "
     "should not stand, qualify if it holds only with changes.",
-    "code_review": "Your stance is on the code as it is for each item: support if it is fine, rebut if it "
-    "should change, qualify if it needs some changes. Point to the lines.",
-    "propose_changes": "Your stance is on whether to change what each item is about: support a change, "
-    "rebut if it is not worth its cost, qualify if only part of it is. "
-    "Say what each change costs and brings.",
+    "code_review": "Your stance is on what was sent, as it is, for each item: support if it is fine, "
+    "rebut if it should change, qualify if only part of it should. Point to the lines, and say what "
+    "each change costs and brings.",
     "assess_idea": "Your stance is on whether the idea is worth testing, not whether it will work: support, "
     "rebut or qualify. In your reason say what would have to be true and what you doubt most.",
     "explore_options": "In your reason propose one or two concrete options from your viewpoint: what to do, "
@@ -78,8 +78,8 @@ STANCE_MEANING = {
 # What the secretary's first proposal is in each kind of review. To validate a
 # decision there is no such call: the decision itself is the proposal.
 PROPOSAL_FOCUS = {
-    "code_review": "what to do with the code: the changes to make, or that it stays as it is",
-    "propose_changes": "the change to make, with its scope",
+    "code_review": "what to do: the changes to make, with their scope and what they cost, or that it "
+    "stays as it is",
     "assess_idea": "the next step, not a yes or no to the idea: the cheapest test that would check what is "
     "most doubtful",
     "explore_options": "the options found, side by side (two to four, the most different ones), each in one "

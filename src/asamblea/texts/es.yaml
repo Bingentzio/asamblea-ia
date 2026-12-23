@@ -164,16 +164,14 @@ errors:
 
 review_types:
   validate_decision: Validar una decisión
-  code_review: Revisar código
-  propose_changes: Proponer cambios
+  code_review: Revisar y proponer cambios
   assess_idea: Valorar una idea
   explore_options: Explorar opciones
 
 # When to choose each kind of review: shown under the choice when convening.
 review_type_hints:
   validate_decision: "Para una decisión que ya has tomado. Escribes la decisión en cada punto y los ponentes dicen si se sostiene, qué podría hacerla fallar y cómo la enmendarían."
-  code_review: "Para revisar el código de las carpetas del proyecto tal como está. Buscan fallos, riesgos y qué cambiarían, citando el código."
-  propose_changes: "Para buscar mejoras o actualizaciones de algo que ya existe. Proponen cambios y comparan lo que cuestan con lo que aportan."
+  code_review: "Para revisar algo que ya existe, código o documentos, tal como está. Buscan fallos y riesgos citando el material, y proponen qué cambiar, comparando lo que cuesta con lo que aporta."
   assess_idea: "Para algo que aún no existe. No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo."
   explore_options: "Para saber de qué formas se puede hacer algo. Cada ponente propone caminos desde su punto de vista, y el acta los compara por coste, riesgo y plazo."
 
@@ -550,7 +548,6 @@ ui:
     question_label: Cuéntalo como a un compañero
     question_placeholder_validate_decision: Por ejemplo, decidimos reintentar el envío tres veces y avisar al socio después. ¿Aguanta?
     question_placeholder_code_review: Por ejemplo, ¿está bien resuelto el envío de recordatorios? ¿Qué cambiarías?
-    question_placeholder_propose_changes: Por ejemplo, ¿qué cambiarías en los recordatorios para que lleguen a más socios?
     question_placeholder_assess_idea: Por ejemplo, ¿y si los socios pudieran reservar libros desde el móvil?
     question_placeholder_explore_options: Por ejemplo, ¿de qué formas podríamos avisar a los socios que no leen el correo?
     agenda: Orden del día

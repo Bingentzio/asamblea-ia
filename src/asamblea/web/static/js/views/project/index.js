@@ -19,7 +19,6 @@ import { recentReviews } from "./side.js";
 const DEFAULT_SPEAKERS = {
   validate_decision: ["tech-lead", "architect", "costs", "future-maintainer", "devils-advocate"],
   code_review: ["senior-developer", "security", "qa", "future-maintainer", "devils-advocate"],
-  propose_changes: ["product-manager", "senior-developer", "operations", "end-user", "devils-advocate"],
   assess_idea: ["product-manager", "end-user", "costs", "devils-advocate"],
   explore_options: ["alternatives", "architect", "senior-developer", "end-user", "costs"],
 };
