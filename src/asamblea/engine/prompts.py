@@ -868,6 +868,11 @@ more. No lists of conditions.
 - confidence_reason: two or three sentences.
 - agreement, per item: what was agreed, in at most three sentences. Do not copy the proposal \
 text and do not list the tasks again.
+- answer, per item: one sentence of at most 25 words that replies to what the person raised, in \
+the question and in the title of the item. Start with a plain yes, no, not yet, or yes with \
+conditions, and then say what is proposed. It must match the final text and the outcome: people \
+voted on that text, which may say the opposite of what the person raised. If there was no \
+agreement, say so instead.
 - what_would_change_minds, per item: one short line per participant who said it.
 - disagreements: only those still open at the end, each once. dissents: whoever disagrees with \
 the outcome.
@@ -883,6 +888,7 @@ by their number; to amendments and findings by their number."""
 
 VERDICT_WORDS = {
     "holds": "the decision holds as it was taken",
+    "holds_with_conditions": "the decision holds, word for word, with the conditions the amendments add",
     "holds_amended": "the decision does not hold as it was taken; it holds only with the amendments",
     "does_not_hold": "the decision does not hold",
     "undecided": "no verdict: there was no agreement",
@@ -931,7 +937,7 @@ def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
         "summary": "...",
         "confidence": "low | medium | high",
         "confidence_reason": "...",
-        "items": [{"item": 1, "agreement": "...", "what_would_change_minds": ["..."]}],
+        "items": [{"item": 1, "agreement": "...", "answer": "...", "what_would_change_minds": ["..."]}],
         "disagreements": ["..."],
         "dissents": [{"profile_id": "...", "text": "..."}],
         "tasks": [{"description": "...", "owner": "...", "due_date": None, "item": None}],

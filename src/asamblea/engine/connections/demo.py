@@ -284,6 +284,7 @@ class DemoProvider:
                 {
                     "item": item.position,
                     "agreement": texts["agreement"][moderator.item_outcome(review, item.id)],
+                    "answer": texts["answer"][0],
                     "what_would_change_minds": rng.sample(texts["what_would_change_minds"], k=1),
                     "fails_if_unchanged": (
                         texts["fails_if_unchanged"] if review.review_type == "validate_decision" else []
