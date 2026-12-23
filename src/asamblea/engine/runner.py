@@ -75,12 +75,13 @@ class ReviewRunner:
         self._provider = provider
         self._wrap_provider = wrap_provider or (lambda provider: provider)
         self._on_event = on_event or (lambda event: None)
+        self._files: dict[int, dict[str, str]] = {}  # review id -> the text of its files
 
     # --- public --------------------------------------------------------------------
 
     def run(self, review_id: int) -> ReviewState:
         """Advance the review as far as it can go. Safe to call again at any time."""
-        state = load_review(self.conn, review_id)
+        state = self._load(review_id)
         if state.status in ("minutes_draft", "approved"):
             return state
         if state.status == "awaiting_person" and not state.adjourned:
@@ -96,12 +97,22 @@ class ReviewRunner:
             # A bug: never leave the review looking as if it were still running.
             self._stop(review_id, f"internal_error: {type(error).__name__}")
             raise
-        return load_review(self.conn, review_id)
+        return self._load(review_id)
+
+    def _load(self, review_id: int) -> ReviewState:
+        """The review as it is now, read before each step because every answer changes it.
+        Its files are stored when it is convened and never change: their text is read once."""
+        files = self._files.get(review_id)
+        if files is None:
+            state = load_review(self.conn, review_id)
+            self._files[review_id] = state.files
+            return state
+        return load_review(self.conn, review_id, with_contents=False).model_copy(update={"files": files})
 
     # --- steps ---------------------------------------------------------------------
 
     def _advance(self, review_id: int) -> None:
-        state = load_review(self.conn, review_id)
+        state = self._load(review_id)
 
         for seat, profile in enumerate(state.speakers, start=1):
             if not state.statement_of(profile.id, 0):
@@ -109,12 +120,12 @@ class ReviewRunner:
                 answer = parse_answer(result.text, InitialReport)
                 self._save_report(state, profile.id, seat, call_id, answer)
 
-        state = load_review(self.conn, review_id)
+        state = self._load(review_id)
         if not state.proposals:
             self._first_proposals(state)
 
-        for round_number in range(1, load_review(self.conn, review_id).rounds_planned + 1):
-            state = load_review(self.conn, review_id)
+        for round_number in range(1, state.rounds_planned + 1):
+            state = self._load(review_id)
             if state.adjourned:
                 break
             if round_number > state.rounds_allowed:
@@ -125,7 +136,7 @@ class ReviewRunner:
                 self._allow_round(review_id, round_number)
             self._run_round(review_id, round_number)
 
-        state = load_review(self.conn, review_id)
+        state = self._load(review_id)
         self._apply_amendments(moderator.undebated_amendments(state))
         self._write_minutes(review_id)
 
@@ -144,21 +155,21 @@ class ReviewRunner:
         self._emit("proposal_ready", state.id)
 
     def _run_round(self, review_id: int, round_number: int) -> None:
-        state = load_review(self.conn, review_id)
+        state = self._load(review_id)
         for turn, profile_id in enumerate(moderator.turn_order(state, round_number), start=1):
-            state = load_review(self.conn, review_id)
+            state = self._load(review_id)
             if state.statement_of(profile_id, round_number):
                 continue
             profile = state.speaker(profile_id)
             call_id, result = self._call(state, prompts.statement(state, profile, round_number))
             answer = parse_answer(result.text, StatementAnswer)
             self._save_statement(state, profile_id, round_number, turn, call_id, answer)
-        state = load_review(self.conn, review_id)
+        state = self._load(review_id)
         self._apply_amendments(moderator.resolve_amendments(state, round_number))
         self._emit("round_finished", review_id, round=round_number)
 
     def _write_minutes(self, review_id: int) -> None:
-        state = load_review(self.conn, review_id)
+        state = self._load(review_id)
         if self.conn.execute("SELECT 1 FROM minutes WHERE review_id = ?", (review_id,)).fetchone():
             return
         outcomes = {item.id: moderator.item_outcome(state, item.id) for item in state.items}
@@ -387,7 +398,7 @@ class ReviewRunner:
                     )
 
     def _check_citations(self, review_id: int) -> None:
-        state = load_review(self.conn, review_id)
+        state = self._load(review_id)
         person_text = state.person_text()
         with transaction(self.conn):
             for statement in state.statements:
