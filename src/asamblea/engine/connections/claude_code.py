@@ -69,7 +69,7 @@ def login_command(config_dir: str | None, windows: bool = os.name == "nt") -> st
     """
     if not config_dir:
         return "claude auth login"
-    folder = str(Path(config_dir).expanduser())
+    folder = os.path.expanduser(config_dir)  # as written: no slashes turned around
     if windows:
         escaped = folder.replace("'", "''")
         return f"$env:CLAUDE_CONFIG_DIR = '{escaped}'; claude auth login"

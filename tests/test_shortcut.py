@@ -19,7 +19,8 @@ def test_linux_gets_a_launcher_in_the_menu_and_on_the_desktop(tmp_path, monkeypa
     text = written[0].read_text(encoding="utf-8")
     # A path with a space is quoted.
     assert "Exec='/opt/asamblea env/bin/asamblea'" in text and "Terminal=false" in text
-    assert written[1].stat().st_mode & stat.S_IXUSR
+    if os.name != "nt":  # Windows files have no "can run" bit
+        assert written[1].stat().st_mode & stat.S_IXUSR
     # Again: the shortcut is replaced, not duplicated.
     assert create_shortcut(tmp_path, "linux", COMMAND) == written
 

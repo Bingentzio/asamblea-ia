@@ -74,7 +74,7 @@ def test_unknown_connection_or_profile(convene, overrides, code):
 def test_only_what_fits_is_sent_and_stored(db, convene, project_folder, monkeypatch):
     from asamblea.engine import context
 
-    (project_folder / "big.py").write_text("x = 1\n" * 30_000)  # 180 000 characters.
+    (project_folder / "big.py").write_text("x = 1\n" * 30_000, newline="\n")  # 180 000 characters.
     preview = reviews.context_preview(db, load_review(db, convene()).project_id)
     assert preview.left_out == ["big.py"]
     assert [f.path for f in preview.included] == ["DECISIONS.md", "app.py"]

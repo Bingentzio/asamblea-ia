@@ -240,7 +240,7 @@ def test_next_speaker_already_sees_checked_quotes(db, convene, scripted):
 
 
 def test_left_out_files_are_named_in_the_prompt(db, convene, scripted, project_folder):
-    (project_folder / "big.py").write_text("x = 1\n" * 30_000)
+    (project_folder / "big.py").write_text("x = 1\n" * 30_000, newline="\n")
     provider = scripted()
     ReviewRunner(db, provider).run(convene())
     assert all("Not sent, they did not fit: big.py" in r.prompt for r in provider.requests

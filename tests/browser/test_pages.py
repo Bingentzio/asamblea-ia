@@ -375,6 +375,7 @@ def test_with_claude_code_what_does_not_fit_is_opened_on_request(app_page, serve
         f"{server.url}/api/workspaces/1/connections", data={"name": "Claude", "model": "haiku"}, headers=WRITE
     )
     page.goto(f"{server.url}/#/proyecto/{created['id']}")
+    expect(page.get_by_role("heading", name="Grande", exact=True)).to_be_visible()
     page.get_by_role("button", name="Todo", exact=True).click()
     expect(page.get_by_text(re.compile(r"No caben y no se envían 1"))).to_be_visible()
 
@@ -432,6 +433,8 @@ def test_archive_and_delete_reviews_and_projects(app_page, server, tmp_path):
         headers=WRITE,
     ).json()
     page.goto(f"{server.url}/#/proyecto/{created['id']}")
+    # The screen before stays until this one is drawn: wait for it, or the dialog is the other's.
+    expect(page.get_by_role("heading", name="Para borrar", exact=True)).to_be_visible()
     page.get_by_role("button", name="Editar proyecto").click()
     page.get_by_text("Archivar o borrar el proyecto").click()
     delete = page.get_by_role("button", name="Borrar el proyecto")

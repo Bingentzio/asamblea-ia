@@ -4,6 +4,7 @@ Nothing here runs the real program or uses an account.
 """
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -50,7 +51,7 @@ def test_a_call_runs_read_only_with_the_prompt_on_standard_input(fake_claude, mo
         "ANTHROPIC_API_KEY": None,
         "ANTHROPIC_AUTH_TOKEN": None,
         "CLAUDE_CODE_OAUTH_TOKEN": None,
-        "CLAUDE_CONFIG_DIR": "/home/ane/.claude-personal",
+        "CLAUDE_CONFIG_DIR": str(Path("/home/ane/.claude-personal")),
     }
     assert result.text == '{"ok": true}'
     assert result.model == "claude-test-1"
@@ -116,6 +117,7 @@ def test_account_comes_from_the_official_status(fake_claude, monkeypatch):
 
 def test_login_command_uses_the_session_folder(monkeypatch):
     monkeypatch.setenv("HOME", "/home/ane")
+    monkeypatch.setenv("USERPROFILE", "/home/ane")  # where Windows looks for ~
     assert login_command(None) == "claude auth login"
     assert login_command("~/.claude-work", windows=False) == (
         "CLAUDE_CONFIG_DIR=/home/ane/.claude-work claude auth login"
