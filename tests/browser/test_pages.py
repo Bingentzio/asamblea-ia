@@ -179,7 +179,11 @@ def test_correcting_the_draft_survives_other_actions(app_page, server):
     draft.fill("# Mi corrección")
     app_page.get_by_role("button", name="En contra").click()  # Redraws the screen.
     expect(draft).to_have_value("# Mi corrección")
+    # Approving now would fix the old text for good and lose the correction.
+    approve = app_page.get_by_role("button", name="Aprobar el acta")
+    expect(approve).to_be_disabled()
     app_page.get_by_role("button", name="Guardar", exact=True).click()
+    expect(approve).to_be_enabled()
     # Corrected by hand, the full text is the valid version and is shown open.
     expect(app_page.get_by_role("heading", name="Mi corrección")).to_be_visible()
 

@@ -51,6 +51,7 @@ class ReviewJobs:
         self.demo_delay = demo_delay
         self._threads: dict[int, threading.Thread] = {}
         self._questions: dict[int, threading.Thread] = {}
+        self._asked_about: dict[int, int] = {}  # question id -> its review
         self._lock = threading.Lock()  # Guards _threads: starting and stopping never overlap.
 
     def is_running(self, review_id: int) -> bool:
@@ -100,27 +101,32 @@ class ReviewJobs:
             self.broker.publish({"type": "stopped", "review_id": review_id, "status": status})
 
     @contextmanager
-    def idle(self, review_ids: int | Callable[[], Iterable[int]]) -> Iterator[None]:
+    def idle(
+        self, review_ids: int | Callable[[], Iterable[int]], no_questions: bool = False
+    ) -> Iterator[None]:
         """Hold reviews still: none is running and none can start until the block ends.
 
         review_ids is one review, or a function that lists them; it is called once
         the lock is held, so a review created just before cannot slip through.
         Raises ReviewBusy if one of them is running now. While held, starting any
-        review waits, so keep the block short.
+        review waits, so keep the block short. ``no_questions``: a question about one
+        of them being answered counts as busy too; it is for deleting them.
         """
         with self._lock:
+            asked = set(self._asked_about.values()) if no_questions else set()
             for review_id in [review_ids] if isinstance(review_ids, int) else review_ids():
-                if self.is_running(review_id):
+                if self.is_running(review_id) or review_id in asked:
                     raise ReviewBusy(review_id)
             yield
 
-    def ask(self, question_id: int) -> None:
+    def ask(self, question_id: int, review_id: int) -> None:
         """Answer a stored question in the background (ruegos y preguntas)."""
         thread = threading.Thread(
             target=self._answer, args=(question_id,), name=f"question-{question_id}", daemon=True
         )
         with self._lock:
             self._questions[question_id] = thread
+            self._asked_about[question_id] = review_id
         thread.start()
 
     def _answer(self, question_id: int) -> None:
@@ -157,6 +163,7 @@ class ReviewJobs:
         finally:
             with self._lock:
                 self._questions.pop(question_id, None)
+                self._asked_about.pop(question_id, None)
             if review_id is not None:
                 self.broker.publish({"type": "question_answered", "review_id": review_id})
 

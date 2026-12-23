@@ -24,6 +24,8 @@ function voteOnItem({ state, vote }, item, approved) {
   const mine = state.view.votes.find((v) => v.voter_kind === "person" && v.agenda_item_id === item.id);
   const inMinutes = state.minutes.payload.items.find((i) => i.id === item.id);
   state.voteReasons[item.id] ??= mine?.reason ?? "";
+  // Approved minutes show what was saved, not what stayed typed in the field.
+  if (approved) state.voteReasons[item.id] = mine?.reason ?? "";
   return h(
     "div",
     { class: "vote-item" },
@@ -55,6 +57,10 @@ function voteOnItem({ state, vote }, item, approved) {
       "aria-label": t("ui.minutes.reason"),
       onInput: (event) => {
         state.voteReasons[item.id] = event.target.value;
+      },
+      // A reason written after voting is saved on leaving the field: it goes with the vote.
+      onChange: () => {
+        if (mine && state.voteReasons[item.id] !== (mine.reason ?? "")) vote(item.id, mine.vote);
       },
     }),
   );
@@ -109,8 +115,9 @@ export function decisionCard({ state, redraw, act, approve }, approved) {
             },
             t("ui.minutes.save_decision"),
           ),
-          h("button", { type: "button", class: "primary big", onClick: approve }, t("ui.minutes.approve")),
-          h("small", { class: "muted" }, t("ui.minutes.approve_hint")),
+          // With a correction open, approving would fix the old text for good and lose it.
+          h("button", { type: "button", class: "primary big", disabled: state.draft !== null, onClick: approve }, t("ui.minutes.approve")),
+          h("small", { class: "muted" }, t(state.draft !== null ? "ui.minutes.approve_after_saving" : "ui.minutes.approve_hint")),
         ),
   );
 }

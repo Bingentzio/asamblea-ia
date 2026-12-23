@@ -24,6 +24,10 @@ export function phases(view) {
   }[view.phase] ?? view.phase;
   const current = steps.findIndex((step) => step.key === currentKey);
   const finished = view.phase === "done";
+  // A round nobody spoke in was not held (the person kept the reading, or the debate
+  // was closed early): it is not shown as done.
+  const held = (step) => !step.key.startsWith("round-") || view.statements.some((s) => `round-${s.round}` === step.key);
+  const past = (index) => index < current || finished;
 
   return h(
     "ol",
@@ -32,10 +36,11 @@ export function phases(view) {
       h(
         "li",
         {
-          class: index < current || finished ? "done" : index === current ? "current" : null,
+          class: past(index) ? (held(step) ? "done" : "skipped") : index === current ? "current" : null,
           "aria-current": index === current ? "step" : null,
         },
         step.label,
+        past(index) && !held(step) ? ` (${t("ui.room.phase_not_held")})` : null,
         index === current && view.is_running ? ` (${t("ui.room.in_progress")})` : null,
       ),
     ),

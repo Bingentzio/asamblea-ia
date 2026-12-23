@@ -404,6 +404,7 @@ textarea { resize: vertical; }
 .phases li { flex: 1; padding: 12px 0 0; position: relative; font-weight: 600; font-size: .9rem; color: var(--muted); }
 .phases li::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; border-radius: 999px; background: var(--soft-line); }
 .phases li.done { color: var(--ink); }
+.phases li.skipped { text-decoration: line-through; text-decoration-color: var(--muted); }
 .phases li.done::before { background: var(--blue); }
 .phases li.current { color: var(--ink); font-weight: 800; }
 /* The phase under way: a light runs along its bar. */

@@ -224,7 +224,7 @@ export function showProject(main, projectId) {
     const asked = ++state.previewAsked;
     const preview = await api.post("/api/reviews/preview", {
       review_type: form.review_type,
-      speaker_ids: form.speaker_ids,
+      speaker_ids: shownSpeakers(),
       rounds: form.rounds,
       deep_reading: form.deep_reading,
       files: fitting(state.files, form.selected, form.budget).sent.map(({ path, size }) => ({ path, size })),
@@ -288,10 +288,19 @@ export function showProject(main, projectId) {
     }
   }
 
+  /** Only who the form shows: someone chosen from a pack the project no longer has is not convened unseen. */
+  function shownSpeakers() {
+    if (!state.profiles) return form.speaker_ids;
+    return form.speaker_ids.filter((id) => state.profiles.some((p) => p.id === id));
+  }
+
   function convocation(question) {
+    // The decision of each item is written, and shown, only when validating: one typed
+    // before changing the type does not travel hidden.
+    const described = form.review_type === "validate_decision";
     // Blank items are dropped; with none left, the question itself is the only item.
     let agenda = form.agenda
-      .map((item) => ({ title: item.title.trim(), description: item.description.trim() }))
+      .map((item) => ({ title: item.title.trim(), description: described ? item.description.trim() : "" }))
       .filter((item) => item.title || item.description);
     if (!agenda.length) agenda = [{ title: "", description: "" }];
     agenda = agenda.map((item) => ({ ...item, title: item.title || question.slice(0, 160) }));
@@ -301,7 +310,7 @@ export function showProject(main, projectId) {
       question,
       review_type: form.review_type,
       agenda,
-      speaker_ids: form.speaker_ids,
+      speaker_ids: shownSpeakers(),
       connection_id: form.connection_id,
       rounds: form.rounds,
       pause_between_rounds: form.pause_between_rounds,

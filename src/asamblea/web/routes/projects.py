@@ -133,7 +133,7 @@ def delete_project(db: Db, jobs: Jobs, project_id: int, data: DeleteInput) -> No
         # A wrong name is said first, whatever else is going on.
         workspaces.check_project_name(db, project_id, data.name)
         # None of its reviews may start while the project goes.
-        with jobs.idle(project_reviews):
+        with jobs.idle(project_reviews, no_questions=True):
             workspaces.delete_project(db, project_id, data.name)
     except ReviewBusy:
         raise conflict("errors.project_has_running_review") from None

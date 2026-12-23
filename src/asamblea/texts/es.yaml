@@ -327,7 +327,7 @@ minutes:
   attention_unchecked: "Estos hallazgos los señaló uno solo y nadie más dijo nada: {numbers}."
   attention_nothing_own: "No aportaron nada propio en esta asamblea: {names}."
   attention_uncited: "Ficheros enviados a los que no apunta ninguna cita: {count}. La lista está al final."
-  speakers: Qué aportó cada ponente
+  speakers_brought: Qué aportó cada ponente
   speakers_note: "Contado sin IA con lo que quedó guardado. Vale para esta asamblea: quien aquí no aporta nada propio puede ser quien vea el problema en la siguiente. Fíjate en lo que se repite de una asamblea a otra."
   speaker_nothing_own: "nada propio: no señaló hallazgos ni presentó enmiendas, no citó nada que no citara otro y no matizó ni rebatió."
   speaker_findings: "hallazgos que señaló: {numbers}"
@@ -472,6 +472,7 @@ ui:
     subtitle: Lo que se ha acordado en sus asambleas y qué queda por hacer.
     convene: Convocar asamblea
     search: Buscar en las actas
+    search_failed: "La búsqueda ha fallado: lo que ves debajo es de la búsqueda anterior."
     search_placeholder: "Por ejemplo: animación"
     entries: Actas
     empty: Aún no hay actas. Aparecen aquí en cuanto termina una asamblea.
@@ -849,6 +850,7 @@ ui:
     phase_round: "Ronda {n}"
     phase_minutes: Acta
     in_progress: en curso
+    phase_not_held: no se celebró
     agenda: Orden del día
     item_number: "Punto {n}"
     proposal: Propuesta sobre la mesa
@@ -966,6 +968,8 @@ ui:
     count_abstain_many: "{n} abstenciones"
     backing: En qué se apoya
     all_findings: "Ver la lista de hallazgos ({n})"
+    did_not_vote: No votó
+    approve_after_saving: Guarda o cancela la corrección del acta antes de aprobarla.
     attention_hours: sobre las horas disponibles
     attention_citations: hallazgos con la cita no encontrada
     attention_citations_one: hallazgo con la cita no encontrada

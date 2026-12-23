@@ -41,6 +41,7 @@ export function showMinutesBook(main, projectId) {
   };
   const run = actions(state, () => render());
   let searchTimer = null;
+  let asked = 0; // Searches answer out of order; only the latest counts.
 
   load();
   return () => {
@@ -49,16 +50,21 @@ export function showMinutesBook(main, projectId) {
   };
 
   async function load() {
+    const mine = ++asked;
     try {
       const [project, book] = await Promise.all([
         state.project ?? api.get(`/api/projects/${projectId}`),
         api.get(`/api/projects/${projectId}/book?q=${encodeURIComponent(state.query)}`),
       ]);
-      Object.assign(state, { project, book, error: null });
+      if (mine !== asked) return; // A newer search is on its way: this answer is old.
+      Object.assign(state, { project, book, error: null, searchError: null });
       // A search may leave the chosen filter with nothing: back to all, so a chip stays pressed.
       if (!book.entries.some((e) => filterOf(e) === state.filter)) state.filter = "all";
     } catch (error) {
-      state.error = error;
+      if (mine !== asked) return;
+      // With the book on the screen, what is shown belongs to an earlier search: say so.
+      if (state.book) state.searchError = error;
+      else state.error = error;
     }
     render();
   }
@@ -126,6 +132,9 @@ export function showMinutesBook(main, projectId) {
         }),
       ),
       state.actionError ? errorBox(state.actionError) : null,
+      state.searchError
+        ? h("div", { class: "notice error", role: "alert" }, t("ui.book.search_failed"), errorBox(state.searchError))
+        : null,
       h(
         "div",
         { class: "book-layout" },
