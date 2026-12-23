@@ -773,7 +773,7 @@ ui:
     you: Tú
     your_seat: Tu asiento
     adjourn: Levantar la sesión
-    adjourn_confirm: ¿Levantar la sesión? La secretaria redactará el acta con lo hablado hasta ahora.
+    adjourn_confirm: ¿Levantar la sesión? Habrá una última ronda para que los ponentes voten y después la secretaria redactará el acta.
     statements: Intervenciones
     statement_count: "· {n} intervenciones"
     statement_count_one: "· 1 intervención"

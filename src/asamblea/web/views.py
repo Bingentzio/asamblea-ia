@@ -92,7 +92,7 @@ def phase_of(state: ReviewState) -> tuple[Phase, int | None]:
     if not state.proposals:
         return "proposal", None
     done = state.last_completed_round
-    if state.adjourned or done >= state.rounds_planned:
+    if done >= state.rounds_planned:
         return "minutes", None
     return "rounds", done + 1
 

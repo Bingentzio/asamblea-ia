@@ -391,15 +391,25 @@ def continue_review(conn: sqlite3.Connection, review_id: int) -> None:
 
 
 def adjourn(conn: sqlite3.Connection, review_id: int) -> None:
-    """End the debate now. The runner goes straight to the minutes."""
-    row = _status(conn, review_id)
-    if row["status"] in ("minutes_draft", "approved"):
-        raise ReviewStateError("The debate is already over")
+    """End the debate early: one closing round, in which the speakers vote, then the minutes.
+
+    Speakers vote in their last statement, so the round after the last one started
+    becomes the final one. A round cut off halfway is finished first: those who
+    already spoke in it were not asked to vote.
+    """
     with transaction(conn):
+        row = _status(conn, review_id)
+        if row["status"] in ("minutes_draft", "approved"):
+            raise ReviewStateError("The debate is already over")
+        started = conn.execute(
+            "SELECT COALESCE(MAX(round), 0) FROM statement WHERE review_id = ?", (review_id,)
+        ).fetchone()[0]
+        closing = min(row["rounds_planned"], started + 1)
         conn.execute(
-            "UPDATE review SET adjourned = 1, status = CASE WHEN status = 'awaiting_person'"
-            " THEN 'running' ELSE status END, updated_at = ? WHERE id = ?",
-            (utc_now(), review_id),
+            "UPDATE review SET adjourned = 1, rounds_planned = ?, rounds_allowed = ?,"
+            " status = CASE WHEN status = 'awaiting_person' THEN 'running' ELSE status END,"
+            " updated_at = ? WHERE id = ?",
+            (closing, closing, utc_now(), review_id),
         )
 
 

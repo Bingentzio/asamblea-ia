@@ -5,7 +5,8 @@
    next already sees which quotes were verified.
 3. First proposal per item: one secretary call, or the decision itself.
 4. Rounds. Between rounds the review pauses so the person can ask for the
-   floor, continue or adjourn. Speakers vote in the last round.
+   floor, continue or adjourn. Speakers vote in the last round; adjourning makes
+   the next round the last one.
 5. Minutes, written by the secretary, as a draft.
 
 Every call is logged as soon as it returns, and counts towards the cap even if
@@ -126,8 +127,8 @@ class ReviewRunner:
 
         for round_number in range(1, state.rounds_planned + 1):
             state = self._load(review_id)
-            if state.adjourned:
-                break
+            if round_number > state.rounds_planned:
+                break  # Adjourned meanwhile: the closing round was the last one.
             if round_number > state.rounds_allowed:
                 if state.pause_between_rounds:
                     self._set_status(review_id, "awaiting_person")

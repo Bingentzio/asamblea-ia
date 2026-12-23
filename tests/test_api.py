@@ -189,14 +189,15 @@ def test_the_person_takes_the_floor_between_rounds(client, sample):
     assert client.post(f"{url}/continue", headers=WRITE).status_code == 409
 
 
-def test_adjourn_goes_straight_to_the_minutes(client, sample):
+def test_adjourn_votes_in_a_closing_round_and_goes_to_the_minutes(client, sample):
     _, project = sample
     review_id = convene(client, project, rounds=3, pause_between_rounds=True).json()["id"]
     run_to_stop(client, review_id)
     client.post(f"/api/reviews/{review_id}/adjourn", headers=WRITE)
     view = run_to_stop(client, review_id)
     assert view["status"] == "minutes_draft" and view["adjourned"] is True
-    assert {s["round"] for s in view["statements"]} == {0, 1}
+    assert {s["round"] for s in view["statements"]} == {0, 1, 2}
+    assert view["rounds_planned"] == 2
 
 
 def test_call_limit_stops_and_can_be_lifted(client, sample):

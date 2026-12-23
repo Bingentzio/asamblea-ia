@@ -68,15 +68,19 @@ def test_pause_between_rounds_and_ask_for_the_floor(db, convene, scripted):
     assert round_two and all("Tenemos 300 socios" in r.prompt for r in round_two)
 
 
-def test_adjourn_goes_straight_to_minutes(db, convene, scripted):
-    review_id = convene(pause_between_rounds=True)
+def test_adjourn_runs_one_closing_round_with_the_vote(db, convene, scripted):
+    review_id = convene(rounds=4, pause_between_rounds=True)
     runner = ReviewRunner(db, scripted())
     runner.run(review_id)
     reviews.adjourn(db, review_id)
     state = runner.run(review_id)
-    assert state.status == "minutes_draft"
-    assert state.last_completed_round == 1
-    assert moderator.item_outcome(state, state.items[0].id) == "no_vote"
+    assert state.status == "minutes_draft" and state.adjourned
+    # Round 2 became the last one: everyone spoke and voted in it, and rounds 3 and 4 never ran.
+    assert state.last_completed_round == state.final_round == 2
+    assert {s.round for s in state.statements} == {0, 1, 2}
+    speaker_votes = [v for v in state.votes if v.voter_kind == "speaker"]
+    assert len(speaker_votes) == len(state.speakers) * len(state.items)
+    assert moderator.item_outcome(state, state.items[0].id) != "no_vote"
 
 
 def test_call_limit_stops_and_resumes(db, convene, scripted):

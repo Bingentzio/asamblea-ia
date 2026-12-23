@@ -48,7 +48,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - asientos en semicírculo y atril, con una flecha hacia quien recibe el apoyo, el matiz o la réplica;
   - la secretaria se ilumina al redactar, y al votar cada ponente levanta la mano;
   - las intervenciones, plegadas por ronda, con su postura y sus citas.
-- **Tienes la palabra entre rondas:** añadir un dato o una corrección, seguir o levantar la sesión.
+- **Tienes la palabra entre rondas:** añadir un dato o una corrección, seguir o levantar la sesión. Al levantarla se hace una última ronda, en la que los ponentes votan, y después el acta.
 - **Gasto y tope:** tope de llamadas por asamblea. Con Claude Code, si no pones tope, se para un poco por encima de lo previsto. El gasto (llamadas, tokens, tiempo y modelo) se ve en la sala y en el acta.
 - **Reanudar:** si una asamblea se corta, se reanuda con un botón sin repetir lo hecho.
 
