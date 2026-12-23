@@ -2,10 +2,16 @@
 # the AI connections are a demo and a fake Claude Code.
 name: Pruebas
 
+# Only on pull requests: main takes changes through pull requests alone, so running
+# again after the merge would test the same code twice. It can also be run by hand.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# A new push to a pull request stops the run of the previous one.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
