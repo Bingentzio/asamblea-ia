@@ -454,3 +454,37 @@ def test_a_rebuttal_that_defends_the_proposal_is_not_an_objection():
 
     # A answered B's objection; A's own rebuttal was aimed at B, not at the proposal.
     assert moderator.unanswered_objections(State, 1) == []
+
+
+def test_the_minutes_say_what_each_speaker_brought(db, convene, scripted):
+    amendment = {"old_text": "con espera", "new_text": "con espera exponencial"}
+    provider = scripted({
+        ("statement", "qa", 1): {"amendment": amendment, "stance": "qualify", "evidence": VERIFIED},
+    })
+    review_id = convene()
+    state = ReviewRunner(db, provider).run(review_id)
+    brought = {e["profile_id"]: e for e in moderator.speaker_contributions(state)["speakers"]}
+    assert brought["qa"]["amendments"] == [1] and brought["qa"]["amendments_incorporated"] == [1]
+    assert brought["qa"]["own_places"] == 1 and not brought["qa"]["nothing_own"]
+    # Security only agreed, and cited nothing of its own.
+    assert brought["security"]["nothing_own"]
+    markdown = db.execute("SELECT markdown FROM minutes").fetchone()[0]
+    assert "## Qué aportó cada ponente" in markdown
+    assert "enmiendas que presentó: 1 (entraron 1)" in markdown
+    assert "**Edurne (Analista de seguridad)**: nada propio" in markdown
+
+
+def test_two_speakers_who_look_at_the_same_and_judge_alike_are_pointed_out(db, convene, scripted):
+    quotes = ["MAX_RETRIES = 5", "def send_reminder", "time.sleep", "return False"]
+    same = {"evidence": [{"basis": "code", "path": "app.py", "line": n, "quote": q}
+                         for n, q in enumerate(quotes, start=1)]}
+    provider = scripted({
+        ("statement", "qa", 1): same,
+        ("statement", "security", 1): same,
+        ("statement", "senior-developer", 1): {"evidence": VERIFIED},
+    })
+    state = ReviewRunner(db, provider).run(convene())
+    [overlap] = moderator.speaker_contributions(state)["overlaps"]
+    assert overlap["speakers"] == ["security", "qa"] and overlap["percent"] == 100
+    markdown = db.execute("SELECT markdown FROM minutes").fetchone()[0]
+    assert "Edurne (Analista de seguridad) y Amaia (Ingeniera de QA): coinciden en 4 de 4" in markdown

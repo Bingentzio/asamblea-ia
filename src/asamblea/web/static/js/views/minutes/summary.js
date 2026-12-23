@@ -32,6 +32,7 @@ export function minutesSummary(view, minutes) {
     assumptions(secretary.assumptions_to_check),
     alternatives(view, items),
     readOnly ? null : contribution(view, minutes.payload.contribution, Boolean(reading)),
+    speakersBlock(view, minutes.payload.speakers_contribution),
     backing(minutes.payload.evidence_basis),
     uncited(minutes.payload.uncited_files),
   ];
@@ -404,6 +405,53 @@ function effortBlock(view, work) {
     t("minutes.effort"),
     h("p", { class: "small muted" }, t("minutes.effort_note")),
     h("ul", { class: work.over_by ? "effort over" : "effort" }, view.effort_lines.map((line) => h("li", {}, line))),
+  );
+}
+
+/** What one speaker brought of their own, as the Markdown minutes say it. */
+function speakerLine(entry) {
+  if (entry.nothing_own) return t("minutes.speaker_nothing_own");
+  const parts = [];
+  if (entry.findings_raised.length) parts.push(t("minutes.speaker_findings", { numbers: entry.findings_raised.join(", ") }));
+  if (entry.amendments.length) {
+    parts.push(t("minutes.speaker_amendments", {
+      numbers: entry.amendments.join(", "),
+      incorporated: entry.amendments_incorporated.length,
+    }));
+  }
+  if (entry.only_checker_of.length) parts.push(t("minutes.speaker_only_checker", { numbers: entry.only_checker_of.join(", ") }));
+  if (entry.own_places) parts.push(t("minutes.speaker_own_places", { count: entry.own_places }));
+  if (entry.dissents) parts.push(t("minutes.speaker_dissents", { count: entry.dissents }));
+  return `${parts.join("; ")}.`;
+}
+
+/** What each speaker brought, and who looked at the same things. Counted without AI. */
+function speakersBlock(view, brought) {
+  if (!brought?.spoke) return null;
+  const name = (id) => speakerOf(view, id).name;
+  return section(
+    "speakers",
+    t("minutes.speakers"),
+    h("p", { class: "small muted" }, t("minutes.speakers_note")),
+    h(
+      "ul",
+      {},
+      brought.speakers.map((entry) =>
+        h("li", { class: entry.nothing_own ? "nothing-own" : null }, h("strong", {}, name(entry.profile_id)), ": ", speakerLine(entry)),
+      ),
+    ),
+    brought.overlaps.length
+      ? [
+          h("p", { class: "notice warning" }, t("minutes.speakers_overlap_title")),
+          list(
+            brought.overlaps.map((o) =>
+              t("minutes.speakers_overlap", {
+                first: name(o.speakers[0]), second: name(o.speakers[1]), same: o.same, of: o.of, percent: o.percent,
+              }),
+            ),
+          ),
+        ]
+      : null,
   );
 }
 

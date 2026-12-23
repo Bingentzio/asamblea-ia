@@ -91,6 +91,8 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
         "read_only": bool(state.reading) and not state.statements,
         # The hours of the plan and the amendments, added up, against those available.
         "effort": effort.summary(state),
+        # What each speaker brought of their own, and who looked at the same things.
+        "speakers_contribution": moderator.speaker_contributions(state),
         # Files sent that nothing cites: where the review leaves no trace.
         "uncited_files": moderator.uncited_files(state),
         "speakers": {p.id: p.label for p in state.speakers},
@@ -255,6 +257,7 @@ def render_markdown(
     alternatives = [amendment_line(a, names) for item in payload["items"] for a in item["alternatives"]]
     out += _section("alternatives", alternatives)
     out += _contribution(payload)
+    out += _speakers(payload)
     out += _evidence(payload)
     out += _uncited(payload)
     out += _context(state, payload)
@@ -381,6 +384,55 @@ def _effort(payload: dict) -> list[str]:
         return []
     return ["", f"## {text('minutes.effort')}", "", text("minutes.effort_note"), "",
             *[f"- {line}" for line in effort_lines(work)]]
+
+
+def _numbers(numbers: list[int]) -> str:
+    return ", ".join(str(n) for n in numbers)
+
+
+def speaker_line(entry: dict) -> str:
+    """What one speaker brought of their own, as a sentence; the name goes before it."""
+    if entry["nothing_own"]:
+        return text("minutes.speaker_nothing_own")
+    parts = []
+    if entry["findings_raised"]:
+        parts.append(text("minutes.speaker_findings", numbers=_numbers(entry["findings_raised"])))
+    if entry["amendments"]:
+        parts.append(text(
+            "minutes.speaker_amendments", numbers=_numbers(entry["amendments"]),
+            incorporated=len(entry["amendments_incorporated"]),
+        ))
+    if entry["only_checker_of"]:
+        parts.append(text("minutes.speaker_only_checker", numbers=_numbers(entry["only_checker_of"])))
+    if entry["own_places"]:
+        parts.append(text("minutes.speaker_own_places", count=entry["own_places"]))
+    if entry["dissents"]:
+        parts.append(text("minutes.speaker_dissents", count=entry["dissents"]))
+    return "; ".join(parts) + "."
+
+
+def overlap_line(overlap: dict, names: dict[str, str]) -> str:
+    first, second = (names.get(i, i) for i in overlap["speakers"])
+    return text("minutes.speakers_overlap", first=first, second=second, **{
+        k: overlap[k] for k in ("same", "of", "percent")
+    })
+
+
+def _speakers(payload: dict) -> list[str]:
+    """What each speaker brought, and who overlapped. Only when the assembly met."""
+    brought = payload.get("speakers_contribution")
+    if not brought or not brought.get("spoke"):
+        return []
+    names = payload["speakers"]
+    out = ["", f"## {text('minutes.speakers')}", "", text("minutes.speakers_note"), ""]
+    out += [
+        f"- **{names.get(e['profile_id'], e['profile_id'])}**: {speaker_line(e)}"
+        for e in brought["speakers"]
+    ]
+    if brought["overlaps"]:
+        out += ["", text("minutes.speakers_overlap_title"), ""]
+        out += [f"- {overlap_line(o, names)}" for o in brought["overlaps"]]
+    return out
 
 
 MAX_UNCITED_LISTED = 25

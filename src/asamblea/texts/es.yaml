@@ -310,6 +310,16 @@ minutes:
   effort_within: "Cabe en las {available} h disponibles."
   effort_over: "Se pasa {over} h de las {available} h disponibles: hay que decidir qué se deja fuera."
   effort_without_figure: "Pasos o enmiendas sin cifra en horas, que no se cuentan: {count}."
+  speakers: Qué aportó cada ponente
+  speakers_note: "Contado sin IA con lo que quedó guardado. Vale para esta asamblea: quien aquí no aporta nada propio puede ser quien vea el problema en la siguiente. Fíjate en lo que se repite de una asamblea a otra."
+  speaker_nothing_own: "nada propio: no señaló hallazgos ni presentó enmiendas, no citó nada que no citara otro y no matizó ni rebatió."
+  speaker_findings: "hallazgos que señaló: {numbers}"
+  speaker_amendments: "enmiendas que presentó: {numbers} (entraron {incorporated})"
+  speaker_only_checker: "única voz sobre los hallazgos: {numbers}"
+  speaker_own_places: "lugares que citó y nadie más: {count}"
+  speaker_dissents: "veces que matizó o rebatió: {count}"
+  speakers_overlap_title: "Ponentes que miraron y juzgaron casi lo mismo. Si se repite, quizá baste con uno:"
+  speakers_overlap: "{first} y {second}: coinciden en {same} de {of} citas y juicios sobre hallazgos ({percent} %)."
   uncited: Ficheros que nadie citó
   uncited_note: "Se enviaron, pero ninguna cita de la lectura ni del debate apunta a ellos. No prueba que nadie los leyera: dice dónde la revisión no deja rastro."
   uncited_more: "y {count} más"
