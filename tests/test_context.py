@@ -63,9 +63,28 @@ def test_git_commit_is_read_without_running_git(tmp_path):
     git = tmp_path / ".git"
     (git / "refs" / "heads").mkdir(parents=True)
     (git / "HEAD").write_text("ref: refs/heads/main\n")
-    (git / "refs" / "heads" / "main").write_text("abc123\n")
-    assert git_commit(tmp_path) == "abc123"
+    commit = "a" * 40
+    (git / "refs" / "heads" / "main").write_text(commit + "\n")
+    assert git_commit(tmp_path) == commit
     assert git_commit(tmp_path / "nothing") is None
+
+
+def test_git_commit_never_reads_outside_git_or_returns_a_file(tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("b" * 40 + "\n")
+    git = tmp_path / "repo" / ".git"
+    git.mkdir(parents=True)
+    # HEAD pointing outside .git is not followed, even at something shaped like a commit.
+    (git / "HEAD").write_text("ref: ../../secret.txt\n")
+    assert git_commit(tmp_path / "repo") is None
+    # A ref that is a link out of .git is not followed either.
+    (git / "refs" / "heads").mkdir(parents=True)
+    (git / "refs" / "heads" / "main").symlink_to(secret)
+    (git / "HEAD").write_text("ref: refs/heads/main\n")
+    assert git_commit(tmp_path / "repo") is None
+    # And what is not a commit id never comes out.
+    (git / "HEAD").write_text("not a commit\n")
+    assert git_commit(tmp_path / "repo") is None
 
 
 def test_folders_with_the_same_name_do_not_collide(tmp_path):

@@ -24,6 +24,9 @@ CheckStatus = Literal["verified", "found_elsewhere", "not_found", "assumption", 
 LINE_TOLERANCE = 2
 # Shorter quotes are found almost anywhere, so they prove nothing.
 MIN_QUOTE_CHARS = 4
+# A quote this short ("self", "return x") is in many places: it counts only where the
+# citation says it is, by line or by section, never for being somewhere in the material.
+SHORT_QUOTE_CHARS = 12
 _SPACES = re.compile(r"\s+")
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
 
@@ -89,12 +92,17 @@ def check_evidence(evidence: Evidence, files: dict[str, str], person_text: str =
 
     path = (evidence.path or "").strip().removeprefix("./")
     cited = files.get(path)
+    short = len(normalise(evidence.quote)) < SHORT_QUOTE_CHARS
     if cited is not None:
         lines = cited.splitlines()
         start, end = _cited_place(evidence, lines)
+        placed = (start, end) != (0, len(lines))
         line = _find_line(lines[start:end], evidence.quote)
-        if line is not None:
+        if line is not None and (placed or not short):
             return CheckResult("verified", path, start + line)
+    if short:
+        return CheckResult("not_found")
+    if cited is not None:
         line = _find_line(lines, evidence.quote)
         if line is not None:
             return CheckResult("found_elsewhere", path, line)

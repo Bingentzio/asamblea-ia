@@ -71,3 +71,12 @@ def test_quote_repeated_in_code_is_verified_at_the_cited_line():
     code = "\n".join(["retry()"] + ["pass"] * 20 + ["retry()"])
     result = check_evidence(Evidence(basis="code", path="a.py", line=22, quote="retry()"), {"a.py": code})
     assert (result.status, result.found_line) == ("verified", 22)
+
+
+def test_a_short_quote_counts_only_where_the_citation_says():
+    # At its line, a short quote is a citation like any other.
+    assert check(basis="code", path="app.py", line=3, quote="RETRIES = 5").status == "verified"
+    # Without a place, or in another one, it is found in too many places to prove anything.
+    assert check(basis="code", path="app.py", quote="RETRIES = 5").status == "not_found"
+    assert check(basis="code", path="app.py", line=9, quote="RETRIES = 5").status == "not_found"
+    assert check(basis="code", path="DECISIONS.md", quote="RETRIES = 5").status == "not_found"

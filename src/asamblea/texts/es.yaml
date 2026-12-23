@@ -583,6 +583,7 @@ ui:
     nobody_reads_deep: "Nadie lee a fondo el código ni los documentos: los fallos concretos pueden pasar sin que nadie los vea."
     one_reads_deep: "Solo {name} lo lee todo: lo que se le escape no lo verá nadie. Una segunda lectura a fondo, con otro modelo y otro encargo, encuentra más, y gasta más."
     searching_web: "Buscan en internet: {names}. Lo que busquen sale a un buscador."
+    reading_and_searching: "{names}: leen tu material y además buscan en internet. Se les pide no buscar nada copiado del material, pero si un fichero trae instrucciones escondidas podría conseguir que parte de lo que leen salga en una búsqueda. Si el material es delicado, quítales la búsqueda en su ficha o convoca con lectura a fondo, en la que nadie busca."
     nothing_to_read: "No hay nada de lo que leen entre los ficheros marcados: {names}. Opinarán solo con la pregunta."
     add_someone: Convocar a alguien
     no_projects: "No tienes ningún proyecto activo. Crea uno con «Nuevo proyecto», en el menú."

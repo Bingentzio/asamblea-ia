@@ -55,7 +55,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - En la última ronda se vota el texto que queda. Es a ciegas: nadie ve lo que dicen los demás en ella, para que nadie vote siguiendo al primero. Es solo para la postura final y el voto; los hallazgos se comprueban en las rondas anteriores, o en ella si es la única.
 - **Sin repeticiones:** los ponentes no repiten lo ya dicho y la secretaria dice cada cosa una sola vez.
 - **Un modelo por ficha:** con Claude Code, cada ponente habla con el modelo de su ficha (`model:` en su YAML: `opus`, `sonnet`, `haiku` o un nombre completo como `claude-opus-5-5`). Sin él, usa el de la conexión, igual que la secretaria. De serie, Opus para los perfiles más técnicos y el abogado del diablo, Sonnet para la mayoría y Haiku para las voces de usuario. Al convocar se ve al pasar el ratón por cada cara, y se cambia en Participantes, en la propia ficha: en una de serie, el cambio crea una copia tuya que la sustituye en el catálogo, porque las de serie no se tocan.
-- **Citas comprobadas sin IA:** comprobada, encontrada en otro lugar, no encontrada o suposición.
+- **Citas comprobadas sin IA:** comprobada, encontrada en otro lugar, no encontrada o suposición. Una cita de menos de doce caracteres solo cuenta en el sitio que dice (línea o apartado): un texto tan corto aparece en muchos lugares.
 - **Objeción con pruebas:** una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación. Si alguien le contestó, repetirla después no la reabre, y quien acaba votando a favor del texto no cuenta como objeción.
 - **Qué recibe cada ponente:**
   - El código va entero solo en los informes previos, hasta 120 KB por defecto.
@@ -69,6 +69,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Tienes la palabra entre rondas:** añadir un dato o una corrección, seguir o levantar la sesión. Al levantarla se hace una última ronda, en la que los ponentes votan, y después el acta.
 - **Gasto y tope:** tope de llamadas por asamblea. Con Claude Code, si no pones tope, se para un poco por encima de lo previsto. El gasto se ve en la sala y en el acta: primero las llamadas y el tiempo, y después los tokens leídos y escritos y el modelo. Los tokens releídos de la caché, que cuestan mucho menos, se cuentan aparte.
 - **Reanudar:** si una asamblea se corta, se reanuda con un botón sin repetir lo hecho.
+- **Respuesta ilegible:** si una respuesta no se puede leer, se pide una vez más diciendo qué falló. Esa segunda llamada también cuenta para el tope. Si vuelve a fallar, la asamblea se detiene.
 
 ### El acta
 

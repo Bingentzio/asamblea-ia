@@ -67,6 +67,9 @@ class Preview(BaseModel):
     missing_viewpoints: list[MissingViewpoint]
     # Speakers who search the internet: what they look up goes to a search engine.
     searching_web: list[str] = []
+    # Of those, who also reads material: a file with hidden instructions could try to
+    # make them search for what they read.
+    reading_and_searching: list[str] = []
     # Nobody reads everything, with code or documents ticked.
     nobody_reads_deep: bool = False
     # The only speaker who reads everything, when there is exactly one: what it misses, nobody sees.
@@ -109,7 +112,11 @@ def preview(db: Db, data: PreviewInput) -> Preview:
             MissingViewpoint(slug=s, label=labels.get(s, s))
             for s in reviews.quorum_warnings(data.review_type, found)
         ],
-        searching_web=[p.name for p in found if p.web],
+        # Speakers search only in their initial report: after a deep reading there is none.
+        searching_web=[p.name for p in found if p.web and not data.deep_reading],
+        reading_and_searching=[
+            p.name for p in found if p.web and reading[p.id] and not data.deep_reading
+        ],
         nobody_reads_deep=bool(found and sent) and not deep,
         one_reads_deep=deep[0] if sent and len(deep) == 1 else None,
         nothing_to_read=[

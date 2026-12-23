@@ -475,9 +475,9 @@ def test_the_minutes_say_what_each_speaker_brought(db, convene, scripted):
 
 
 def test_two_speakers_who_look_at_the_same_and_judge_alike_are_pointed_out(db, convene, scripted):
-    quotes = ["MAX_RETRIES = 5", "def send_reminder", "time.sleep", "return False"]
+    quotes = {3: "MAX_RETRIES = 5", 6: "def send(message):", 8: "time.sleep(2 ** attempt)", 9: "return False"}
     same = {"evidence": [{"basis": "code", "path": "app.py", "line": n, "quote": q}
-                         for n, q in enumerate(quotes, start=1)]}
+                         for n, q in quotes.items()]}
     provider = scripted({
         ("statement", "qa", 1): same,
         ("statement", "security", 1): same,
@@ -505,3 +505,41 @@ def test_the_minutes_only_point_at_what_does_not_add_up():
     lines = minutes.attention_lines(loud)
     assert len(lines) == 3
     assert "Se pasa 1,5 h de las 15 h" in lines[0] and "3" in lines[1] and "2" in lines[2]
+
+
+def test_an_unreadable_answer_is_asked_for_once_more(db, convene, scripted):
+    class Garbled(scripted):
+        """The first statement of QA comes back cut; the second time it is whole."""
+        garbled = 0
+
+        def complete(self, request):
+            result = super().complete(request)
+            key = (request.task, request.speaker_id, request.round)
+            if key == ("statement", "qa", 1) and not self.garbled:
+                self.garbled += 1
+                return result.model_copy(update={"text": result.text[:20]})
+            return result
+
+    provider = Garbled({})
+    review_id = convene()
+    state = ReviewRunner(db, provider).run(review_id)
+    assert state.status == "minutes_draft" and state.statement_of("qa", 1)
+    asked = [r for r in provider.requests if (r.task, r.speaker_id, r.round) == ("statement", "qa", 1)]
+    assert len(asked) == 2 and "could not be read" in asked[1].prompt
+    # The second call was made and counts.
+    calls = db.execute("SELECT calls_made FROM review WHERE id = ?", (review_id,)).fetchone()[0]
+    assert calls == len(provider.requests)
+
+
+def test_an_answer_unreadable_twice_stops_the_assembly(db, convene, scripted):
+    class Broken(scripted):
+        def complete(self, request):
+            result = super().complete(request)
+            if (request.task, request.speaker_id) == ("statement", "qa"):
+                return result.model_copy(update={"text": "no json here"})
+            return result
+
+    provider = Broken({})
+    state = ReviewRunner(db, provider).run(convene())
+    assert state.status == "interrupted" and "ModelOutputError" in state.stop_reason
+    assert len([r for r in provider.requests if r.speaker_id == "qa" and r.task == "statement"]) == 2

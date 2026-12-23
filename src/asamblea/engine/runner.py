@@ -127,8 +127,9 @@ class ReviewRunner:
         else:
             for seat, profile in enumerate(state.speakers, start=1):
                 if not state.statement_of(profile.id, 0):
-                    call_id, result = self._call(state, prompts.initial_report(state, profile))
-                    answer = parse_answer(result.text, InitialReport)
+                    call_id, answer = self._ask(
+                        state, prompts.initial_report(state, profile), InitialReport
+                    )
                     self._save_report(state, profile.id, seat, call_id, answer)
 
             state = self._load(review_id)
@@ -158,8 +159,7 @@ class ReviewRunner:
         """One call that reads everything: its findings, the proposal for each item and
         the order of work. When validating, the decision as taken stays as the first text
         and the reading's proposal comes after it."""
-        _, result = self._call(state, prompts.deep_reading(state))
-        answer = parse_answer(result.text, DeepReading)
+        _, answer = self._ask(state, prompts.deep_reading(state), DeepReading)
         known = dict(_known_items(state, answer.items))
         missing = {i.position for i in state.items if i.id not in known}
         if missing:
@@ -195,8 +195,7 @@ class ReviewRunner:
     def _first_proposals(self, state: ReviewState) -> None:
         """One secretary call: the findings of the reports and the first proposals. When
         validating, the decision itself is the proposal and the call only lists findings."""
-        _, result = self._call(state, prompts.proposal(state))
-        answer = parse_answer(result.text, ProposalDraft)
+        _, answer = self._ask(state, prompts.proposal(state), ProposalDraft)
         if not needs_proposal_call(state.review_type):
             texts = {item.id: item.description for item in state.items}
             source = "decision"
@@ -272,8 +271,9 @@ class ReviewRunner:
             seen = state
             if round_number == state.final_round:
                 seen = self._load(review_id, before_round=round_number)
-            call_id, result = self._call(state, prompts.statement(seen, profile, round_number))
-            answer = parse_answer(result.text, StatementAnswer)
+            call_id, answer = self._ask(
+                state, prompts.statement(seen, profile, round_number), StatementAnswer
+            )
             self._save_statement(state, profile_id, round_number, turn, call_id, answer)
         state = self._load(review_id)
         self._apply_amendments(moderator.resolve_amendments(state, round_number))
@@ -284,8 +284,7 @@ class ReviewRunner:
         if self.conn.execute("SELECT 1 FROM minutes WHERE review_id = ?", (review_id,)).fetchone():
             return
         outcomes = {item.id: moderator.item_outcome(state, item.id) for item in state.items}
-        _, result = self._call(state, prompts.minutes(state, outcomes))
-        draft = parse_answer(result.text, MinutesDraft)
+        _, draft = self._ask(state, prompts.minutes(state, outcomes), MinutesDraft)
         with transaction(self.conn):
             save_draft(self.conn, state, draft, outcomes)
             self.conn.execute(
@@ -303,6 +302,20 @@ class ReviewRunner:
             found = provider_for(get_connection(self.conn, state.connection_id))
             self._provider = self._wrap_provider(found)
         return self._provider
+
+    def _ask(self, state: ReviewState, request: CompletionRequest, shape: type):
+        """One call and its answer, read. An answer that cannot be read is asked for once
+        more, saying what was wrong with it: stopping the assembly would cost the same
+        call on resuming, and the person's time besides. The second call counts too."""
+        call_id, result = self._call(state, request)
+        try:
+            return call_id, parse_answer(result.text, shape)
+        except ModelOutputError as error:
+            again = request.model_copy(
+                update={"prompt": request.prompt + prompts.unreadable_answer(str(error))}
+            )
+            call_id, result = self._call(state, again)
+            return call_id, parse_answer(result.text, shape)
 
     def _call(
         self, state: ReviewState, request: CompletionRequest

@@ -156,11 +156,16 @@ CODE_AND_DOCS = [
 
 def test_preview_says_who_searches_the_internet_and_if_nobody_reads_in_depth(client):
     def preview(*speakers, files=CODE_AND_DOCS):
-        body = {"review_type": "assess_idea", "speaker_ids": list(speakers), "rounds": 1, "files": files}
+        body = {"review_type": "assess_idea", "speaker_ids": list(speakers), "rounds": 1, "files": files,
+                "deep_reading": deep_reading}
         return client.post("/api/reviews/preview", json=body, headers=WRITE).json()
 
+    deep_reading = False
     outside = preview("end-user", "architect", "alternatives")
     assert outside["nobody_reads_deep"] and outside["searching_web"] == ["Nahia"]
+    # Nahia reads nothing; security reads code and searches too, and that is said apart.
+    assert outside["reading_and_searching"] == []
+    assert len(preview("security", "senior-developer")["reading_and_searching"]) == 1
     deep = preview("end-user", "architect", "senior-developer")
     assert not deep["nobody_reads_deep"] and deep["searching_web"] == []
     # A single deep reader is pointed out: what she misses, nobody sees. Two are not.
@@ -172,6 +177,9 @@ def test_preview_says_who_searches_the_internet_and_if_nobody_reads_in_depth(cli
     # The UX designer reads only the interface and the documents: less than the senior.
     ux = preview("end-user", "architect", "ux-designer")
     assert ux["estimated_tokens"] < deep["estimated_tokens"]
+    # After a deep reading there are no initial reports, so nobody searches.
+    deep_reading = True
+    assert preview("end-user", "architect", "alternatives")["searching_web"] == []
 
 
 def test_preview_says_who_has_nothing_to_read(client):
