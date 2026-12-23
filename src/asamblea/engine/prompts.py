@@ -583,6 +583,43 @@ VERDICT_WORDS = {
 }
 
 
+def _minutes_by_type(state: ReviewState, outcomes: dict[int, str], example: dict) -> str:
+    """What the minutes of this kind of review say besides the common part. Adds its fields
+    to the JSON ``example`` and returns the rule for the secretary ("" if none)."""
+    if state.review_type == "validate_decision":
+        example["items"][0]["fails_if_unchanged"] = ["..."]
+        verdicts = "\n".join(
+            f"- Item {state.position_of(k)}: {VERDICT_WORDS[moderator.decision_verdict(state, k, v)]}"
+            for k, v in outcomes.items()
+        )
+        return (
+            "\nThis validates a decision already taken, and the speakers voted on the final text."
+            " Verdict on each decision as it was taken, computed by fixed rules (do not change it):\n"
+            f"{verdicts}\n"
+            "The first sentence of the summary says that verdict plainly. In fails_if_unchanged, per "
+            "item, list what the debate showed would go wrong if the decision stayed exactly as it "
+            "was taken: one concrete line each, with who showed it. Empty if nothing would."
+        )
+    if state.review_type == "assess_idea":
+        example["idea"] = {"must_be_true": ["..."], "most_doubtful": "...", "cheapest_test": "..."}
+        return (
+            "\nThis is an idea, so do not give a plain yes or no: in \"idea\" say what would have "
+            "to be true, what is most doubtful and the cheapest test that would check it."
+        )
+    if state.review_type == "explore_options":
+        example["options"] = [
+            {"name": "...", "what": "...", "cost": "...", "risk": "...", "time": "...", "backed_by": ["..."]}
+        ]
+        example["recommended"] = "..."
+        return (
+            "\nThis explores options: in \"options\" list every distinct option the debate brought "
+            "(two to five), each with what it is, its rough cost, its main risk, how long it takes and "
+            "the speakers who backed it (by name). In \"recommended\" say which one the debate favours "
+            "and why, or that it did not favour any."
+        )
+    return ""
+
+
 def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
     example = {
         "summary": "...",
@@ -594,38 +631,7 @@ def minutes(state: ReviewState, outcomes: dict[int, str]) -> CompletionRequest:
         "tasks": [{"description": "...", "owner": "...", "due_date": None, "item": None}],
         "assumptions_to_check": ["..."],
     }
-    idea_rule = ""
-    if state.review_type == "validate_decision":
-        example["items"][0]["fails_if_unchanged"] = ["..."]
-        verdicts = "\n".join(
-            f"- Item {state.position_of(k)}: {VERDICT_WORDS[moderator.decision_verdict(state, k, v)]}"
-            for k, v in outcomes.items()
-        )
-        idea_rule = (
-            "\nThis validates a decision already taken, and the speakers voted on the final text."
-            " Verdict on each decision as it was taken, computed by fixed rules (do not change it):\n"
-            f"{verdicts}\n"
-            "The first sentence of the summary says that verdict plainly. In fails_if_unchanged, per "
-            "item, list what the debate showed would go wrong if the decision stayed exactly as it "
-            "was taken: one concrete line each, with who showed it. Empty if nothing would."
-        )
-    if state.review_type == "assess_idea":
-        example["idea"] = {"must_be_true": ["..."], "most_doubtful": "...", "cheapest_test": "..."}
-        idea_rule = (
-            "\nThis is an idea, so do not give a plain yes or no: in \"idea\" say what would have "
-            "to be true, what is most doubtful and the cheapest test that would check it."
-        )
-    if state.review_type == "explore_options":
-        example["options"] = [
-            {"name": "...", "what": "...", "cost": "...", "risk": "...", "time": "...", "backed_by": ["..."]}
-        ]
-        example["recommended"] = "..."
-        idea_rule = (
-            "\nThis explores options: in \"options\" list every distinct option the debate brought "
-            "(two to five), each with what it is, its rough cost, its main risk, how long it takes and "
-            "the speakers who backed it (by name). In \"recommended\" say which one the debate favours "
-            "and why, or that it did not favour any."
-        )
+    type_rule = _minutes_by_type(state, outcomes, example)
     votes = "\n".join(
         f"- Item {state.position_of(v.agenda_item_id)}: {_names(state, [v.voter_id])} votes "
         f"{v.vote}. {v.reason}"
@@ -650,7 +656,7 @@ Votes of the speakers:
 Outcome per item, computed by fixed rules (do not change it):
 {computed}
 
-{MINUTES_RULES}{idea_rule}
+{MINUTES_RULES}{type_rule}
 JSON shape: {json.dumps(example, ensure_ascii=False)}"""
     return CompletionRequest(
         task="minutes",

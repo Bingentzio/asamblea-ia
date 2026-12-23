@@ -220,21 +220,7 @@ def _validate(request: ConveneRequest) -> None:
 
 def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     """Create the review and freeze its context. Returns the review id."""
-    _validate(request)
-    try:
-        project = get_project(conn, request.project_id)
-    except LookupError:
-        raise ProjectNotFound(request.project_id) from None
-    try:
-        connection = get_connection(conn, request.connection_id)
-    except LookupError:
-        raise ConveneError("connection_missing") from None
-    if connection.workspace_id != project.workspace_id:
-        raise ConveneError("connection_missing", "the connection belongs to another workspace")
-    try:
-        speakers = [get_profile(conn, pid) for pid in request.speaker_ids]
-    except ProfileNotFound as error:
-        raise ConveneError("profile_missing", str(error)) from None
+    project, connection, speakers = _who_and_where(conn, request)
     try:
         # Only what is sent is stored: prompts and citation checks use exactly this.
         context = context_preview(
@@ -276,31 +262,61 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
             "UPDATE project SET default_connection_id = ? WHERE id = ?",
             (request.connection_id, project.id),
         )
-        conn.executemany(
-            "INSERT INTO agenda_item (review_id, position, title, description) VALUES (?, ?, ?, ?)",
-            [(review_id, n, i.title, i.description) for n, i in enumerate(request.agenda, start=1)],
-        )
-        conn.executemany(
-            "INSERT INTO review_speaker (review_id, profile_id, position, profile_snapshot)"
-            " VALUES (?, ?, ?, ?)",
-            [(review_id, p.id, n, p.model_dump_json()) for n, p in enumerate(speakers, start=1)],
-        )
-        conn.executemany(
-            "INSERT INTO review_file (review_id, path, content, sha256, sent_whole)"
-            " VALUES (?, ?, ?, ?, ?)",
-            [(review_id, f.path, f.content, f.sha256, 1) for f in context.included]
-            + [(review_id, f.path, f.content, f.sha256, 0) for f in context.on_request],
-        )
-        # Library fragments are kept as they were sent: what the document said that day.
-        conn.executemany(
-            "INSERT INTO review_file (review_id, path, content, sha256, sent_whole, fragments)"
-            " VALUES (?, ?, ?, ?, 1, ?)",
-            [
-                (review_id, path, content, hashlib.sha256(content.encode()).hexdigest(), json.dumps(ranges))
-                for path, content, ranges in library.as_review_files(fragments)
-            ],
-        )
+        _store_agenda_and_speakers(conn, review_id, request, speakers)
+        _store_files(conn, review_id, context, fragments)
     return review_id
+
+
+def _who_and_where(conn: sqlite3.Connection, request: ConveneRequest):
+    """The project, the connection and the speakers of a convocation, checked."""
+    _validate(request)
+    try:
+        project = get_project(conn, request.project_id)
+    except LookupError:
+        raise ProjectNotFound(request.project_id) from None
+    try:
+        connection = get_connection(conn, request.connection_id)
+    except LookupError:
+        raise ConveneError("connection_missing") from None
+    if connection.workspace_id != project.workspace_id:
+        raise ConveneError("connection_missing", "the connection belongs to another workspace")
+    try:
+        speakers = [get_profile(conn, pid) for pid in request.speaker_ids]
+    except ProfileNotFound as error:
+        raise ConveneError("profile_missing", str(error)) from None
+    return project, connection, speakers
+
+
+def _store_agenda_and_speakers(conn, review_id: int, request: ConveneRequest, speakers) -> None:
+    conn.executemany(
+        "INSERT INTO agenda_item (review_id, position, title, description) VALUES (?, ?, ?, ?)",
+        [(review_id, n, i.title, i.description) for n, i in enumerate(request.agenda, start=1)],
+    )
+    # Each speaker as they were that day: later changes to the profile do not touch the minutes.
+    conn.executemany(
+        "INSERT INTO review_speaker (review_id, profile_id, position, profile_snapshot)"
+        " VALUES (?, ?, ?, ?)",
+        [(review_id, p.id, n, p.model_dump_json()) for n, p in enumerate(speakers, start=1)],
+    )
+
+
+def _store_files(conn, review_id: int, context, fragments) -> None:
+    """What is sent: the project's files, whole or on request, and the library fragments."""
+    conn.executemany(
+        "INSERT INTO review_file (review_id, path, content, sha256, sent_whole)"
+        " VALUES (?, ?, ?, ?, ?)",
+        [(review_id, f.path, f.content, f.sha256, 1) for f in context.included]
+        + [(review_id, f.path, f.content, f.sha256, 0) for f in context.on_request],
+    )
+    # Library fragments are kept as they were sent: what the document said that day.
+    conn.executemany(
+        "INSERT INTO review_file (review_id, path, content, sha256, sent_whole, fragments)"
+        " VALUES (?, ?, ?, ?, 1, ?)",
+        [
+            (review_id, path, content, hashlib.sha256(content.encode()).hexdigest(), json.dumps(ranges))
+            for path, content, ranges in library.as_review_files(fragments)
+        ],
+    )
 
 
 LIBRARY_FOLDER = "bibliotecas"

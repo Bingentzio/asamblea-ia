@@ -8,16 +8,8 @@ import { avatar, byName, errorBox, filterCards, modelName, profileCard, profileS
 import { h } from "../dom.js";
 import { actions, createScreen } from "../screen.js";
 import { t } from "../texts.js";
+import { CATEGORIES, formOf, MODELS, payload, profileForm } from "./profile-form.js";
 import { createTeamsTab } from "./teams-tab.js";
-
-const CATEGORIES = ["development", "tech_leadership", "product", "risk", "business", "general", "warehouse", "games"];
-const STUBBORNNESS = ["low", "medium", "high"];
-const MODELS = ["", "opus", "sonnet", "haiku"];
-const FACE_STYLES = ["", "feminine", "masculine"];
-// Kinds of material a profile can read; "all" includes every other.
-const MATERIALS = ["all", "docs", "frontend", "backend", "tests", "config", "structure"];
-
-const lines = (text) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 
 export function showParticipants(main) {
   const screen = createScreen(main);
@@ -65,39 +57,8 @@ export function showParticipants(main) {
     state.mode = mode;
     state.actionError = null;
     state.notice = null;
-    state.form = formOf(profile);
+    state.form = formOf(profile, tagLabel);
     render();
-  }
-
-  function formOf(p) {
-    return {
-      name: p?.name ?? "",
-      title: p?.title ?? "",
-      role: p?.role ?? "",
-      category: p?.category ?? "general",
-      tags: (p?.tags ?? []).map(tagLabel).join(", "),
-      concerns: p?.concerns ?? "",
-      review_focus: (p?.review_focus ?? []).join("\n"),
-      experience: p?.experience ?? "",
-      stubbornness: p?.stubbornness ?? "medium",
-      sources: (p?.sources ?? []).join("\n"),
-      model: p?.model ?? "",
-      reads: [...(p?.reads ?? ["all"])],
-      web: p?.web ?? false,
-      web_focus: p?.web_focus ?? "",
-      face_seed: p?.face_seed ?? `face-${Math.random().toString(36).slice(2, 10)}`,
-      face_style: p?.face_style ?? "",
-      pack: p?.pack ?? null,
-    };
-  }
-
-  function payload(form) {
-    return {
-      ...form,
-      tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean).map(tagSlug),
-      review_focus: lines(form.review_focus),
-      sources: lines(form.sources),
-    };
   }
 
   /** Run a change; show its error in the panel, or select what it returns. */
@@ -111,7 +72,7 @@ export function showParticipants(main) {
   }
 
   function save() {
-    const body = payload(state.form);
+    const body = payload(state.form, tagSlug);
     if (state.mode === "edit") act(() => api.put(`/api/profiles/${state.selected}`, body), t("ui.participants.saved"));
     else act(() => api.post("/api/profiles", body), t("ui.participants.created"));
   }
@@ -256,8 +217,14 @@ export function showParticipants(main) {
       state.notice ? h("p", { class: "notice", role: "status" }, state.notice) : null,
       state.actionError ? errorBox(state.actionError) : null,
     ];
-    if (state.mode === "free") return [...top, freeForm()];
-    if (state.mode === "new" || state.mode === "edit") return [...top, editForm()];
+    if (state.mode !== "view") {
+      const cancel = () => {
+        state.mode = "view";
+        state.actionError = null;
+        render();
+      };
+      return [...top, profileForm({ mode: state.mode, form: state.form, redraw: render, save, cancel })];
+    }
     const p = current();
     return p ? [...top, profileView(p)] : top;
   }
@@ -328,193 +295,4 @@ export function showParticipants(main) {
     );
   }
 
-  function input(key, label, { area = 0, hint = null, required = false } = {}) {
-    const attrs = {
-      value: state.form[key],
-      required,
-      onInput: (event) => (state.form[key] = event.target.value),
-    };
-    return h(
-      "label",
-      { class: "form-field" },
-      h("span", { class: "label" }, label),
-      area ? h("textarea", { ...attrs, rows: area }) : h("input", { ...attrs, type: "text" }),
-      hint ? h("small", { class: "muted" }, hint) : null,
-    );
-  }
-
-  function select(key, label, options, text, hint = null) {
-    return h(
-      "label",
-      { class: "form-field" },
-      h("span", { class: "label" }, label),
-      h(
-        "select",
-        { onChange: (event) => (state.form[key] = event.target.value) },
-        options.map((o) => h("option", { value: o, selected: o === state.form[key] }, text(o))),
-      ),
-      hint ? h("small", { class: "muted" }, hint) : null,
-    );
-  }
-
-  /** What the profile reads: several kinds can be ticked; none means only the question. */
-  function materials() {
-    const toggle = (kind, on) => {
-      const chosen = new Set(state.form.reads);
-      if (on) chosen.add(kind);
-      else chosen.delete(kind);
-      state.form.reads = MATERIALS.filter((m) => chosen.has(m));
-      render();
-    };
-    const all = state.form.reads.includes("all");
-    return h(
-      "fieldset",
-      { class: "form-field materials" },
-      h("legend", { class: "label" }, t("ui.participants.fields.reads")),
-      h(
-        "div",
-        { class: "material-options" },
-        MATERIALS.map((kind) =>
-          h(
-            "label",
-            { class: "form-check" },
-            h("input", {
-              type: "checkbox",
-              checked: state.form.reads.includes(kind),
-              disabled: all && kind !== "all",
-              onChange: (event) => toggle(kind, event.target.checked),
-            }),
-            h("span", {}, t(`reads.${kind}`)),
-          ),
-        ),
-      ),
-      h("small", { class: "muted" }, t("ui.participants.fields.reads_hint")),
-    );
-  }
-
-  /** Whether it searches the internet and, if so, what for. */
-  function webFields() {
-    return [
-      h(
-        "label",
-        { class: "form-check" },
-        h("input", {
-          type: "checkbox",
-          checked: state.form.web,
-          onChange: (event) => {
-            state.form.web = event.target.checked;
-            render();
-          },
-        }),
-        h("span", {}, t("ui.participants.fields.web")),
-      ),
-      state.form.web ? input("web_focus", t("ui.participants.fields.web_focus"), { area: 2, hint: t("ui.participants.fields.web_focus_hint") }) : null,
-    ];
-  }
-
-  function faceRow() {
-    return h(
-      "div",
-      { class: "panel-face" },
-      avatar({ ...state.form, id: "draft" }, { size: 92 }),
-      h(
-        "button",
-        {
-          type: "button",
-          onClick: () => {
-            state.form.face_seed = `face-${Math.random().toString(36).slice(2, 10)}`;
-            render();
-          },
-        },
-        t("ui.participants.other_face"),
-      ),
-      h(
-        "label",
-        { class: "form-field" },
-        h("span", { class: "label" }, t("ui.participants.fields.face_style")),
-        h(
-          "select",
-          {
-            onChange: (event) => {
-              state.form.face_style = event.target.value;
-              render();
-            },
-          },
-          FACE_STYLES.map((s) => h("option", { value: s, selected: s === state.form.face_style }, t(`face_styles.${s || "any"}`))),
-        ),
-      ),
-    );
-  }
-
-  function editForm() {
-    const f = "ui.participants.fields";
-    return h(
-      "form",
-      {
-        class: "profile-form",
-        onSubmit: (event) => {
-          event.preventDefault();
-          save();
-        },
-      },
-      h("h2", {}, state.mode === "new" ? t("ui.participants.new") : t("ui.participants.editing")),
-      faceRow(),
-      input("name", t(`${f}.name`), { required: true }),
-      input("title", t(`${f}.title`), { hint: t(`${f}.title_hint`) }),
-      input("role", t(`${f}.role`), { area: 2 }),
-      select("category", t(`${f}.category`), CATEGORIES, (c) => t(`categories.${c}`)),
-      input("tags", t(`${f}.tags`), { hint: t(`${f}.tags_hint`) }),
-      input("concerns", t(`${f}.concerns`), { area: 2 }),
-      input("review_focus", t(`${f}.review_focus`), { area: 4, hint: t(`${f}.one_per_line`) }),
-      input("experience", t(`${f}.experience`), { area: 2 }),
-      select("stubbornness", t(`${f}.stubbornness`), STUBBORNNESS, (s) => t(`stubbornness.${s}`)),
-      input("sources", t(`${f}.sources`), { area: 2, hint: t(`${f}.one_per_line`) }),
-      // A full model name from a YAML file is kept as one more choice, never shown as another.
-      select("model", t(`${f}.model`), MODELS.includes(state.form.model) ? MODELS : [...MODELS, state.form.model], modelName),
-      materials(),
-      webFields(),
-      formButtons(),
-    );
-  }
-
-  /** Only a name and a free text: what the profile cares about, in the person's words. */
-  function freeForm() {
-    return h(
-      "form",
-      {
-        class: "profile-form",
-        onSubmit: (event) => {
-          event.preventDefault();
-          save();
-        },
-      },
-      h("h2", {}, t("ui.participants.free_text")),
-      h("p", { class: "small muted" }, t("ui.participants.free_text_hint")),
-      faceRow(),
-      input("name", t("ui.participants.fields.name"), { required: true }),
-      input("role", t("ui.participants.free_text_label"), { area: 7 }),
-      formButtons(),
-    );
-  }
-
-  function formButtons() {
-    return h(
-      "div",
-      { class: "panel-actions" },
-      h("button", { type: "submit", class: "primary" }, t("ui.common.save")),
-      h(
-        "button",
-        {
-          type: "button",
-          class: "link",
-          onClick: () => {
-            state.mode = "view";
-            state.actionError = null;
-            render();
-          },
-        },
-        t("ui.common.cancel"),
-      ),
-    );
-  }
 }

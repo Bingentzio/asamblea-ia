@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from asamblea.engine.connections.base import CompletionRequest, Provider, ProviderError
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.errors import NotFound, UserError
+from asamblea.engine.profiles import Profile
 from asamblea.engine.prompts import (
     _debate,
     _proposals,
@@ -149,6 +150,7 @@ def build_request(conn: sqlite3.Connection, question_id: int) -> tuple[ReviewSta
         raise NotFound(question_id)
     state = load_review(conn, row["review_id"])
     target, text = row["target"], row["text"]
+    # What everyone asked knows: the summons, the proposals, the debate and earlier questions.
     shared = "\n\n".join(
         part
         for part in (
@@ -160,7 +162,16 @@ def build_request(conn: sqlite3.Connection, question_id: int) -> tuple[ReviewSta
         if part
     )
     if target == SECRETARY:
-        prompt = f"""{shared}
+        request = _to_secretary(conn, state, shared, text)
+    elif target == ALL:
+        request = _to_everyone(state, shared, text)
+    else:
+        request = _to_speaker(state, state.speaker(target), shared, text)
+    return state, request, target
+
+
+def _to_secretary(conn: sqlite3.Connection, state: ReviewState, shared: str, text: str) -> CompletionRequest:
+    prompt = f"""{shared}
 
 {_minutes_text(conn, state.id)}
 
@@ -169,20 +180,19 @@ what was said, without giving your own opinion; name who said what. If the debat
 say it, answer that it does not.
 Question: {text}
 Answer with {{"answer": "..."}}."""
-        return (
-            state,
-            CompletionRequest(
-                task="question_secretary",
-                system=secretary_system(state),
-                prompt=prompt,
-                read_files=False,
-                review=state,
-            ),
-            target,
-        )
-    if target == ALL:
-        roles = "\n\n".join(f"{p.id}:\n{_role(p)}" for p in state.speakers)
-        prompt = f"""{shared}
+    return CompletionRequest(
+        task="question_secretary",
+        system=secretary_system(state),
+        prompt=prompt,
+        read_files=False,
+        review=state,
+    )
+
+
+def _to_everyone(state: ReviewState, shared: str, text: str) -> CompletionRequest:
+    """One call for every speaker: their answers side by side."""
+    roles = "\n\n".join(f"{p.id}:\n{_role(p)}" for p in state.speakers)
+    prompt = f"""{shared}
 
 The debate is over. The person asks every speaker the same question. Answer once for each \
 speaker below, each in their own role and consistent with what they said in the debate; if \
@@ -193,18 +203,12 @@ The speakers:
 
 Question: {text}
 Answer with {{"answers": [{{"speaker_id": "...", "answer": "..."}}]}}, one entry per speaker."""
-        return (
-            state,
-            CompletionRequest(
-                task="question_all",
-                system=speaker_system(state),
-                prompt=prompt,
-                read_files=False,
-                review=state,
-            ),
-            target,
-        )
-    profile = state.speaker(target)
+    return CompletionRequest(
+        task="question_all", system=speaker_system(state), prompt=prompt, read_files=False, review=state
+    )
+
+
+def _to_speaker(state: ReviewState, profile: Profile, shared: str, text: str) -> CompletionRequest:
     prompt = f"""{shared}
 
 The debate is over. The person asks you a question. Answer in your role, consistent with \
@@ -213,18 +217,14 @@ Question: {text}
 Answer with {{"answer": "..."}}.
 
 {_role(profile)}"""
-    return (
-        state,
-        CompletionRequest(
-            task="question_speaker",
-            system=speaker_system(state),
-            prompt=prompt,
-            speaker_id=profile.id,
-            model=profile.model,
-            read_files=False,
-            review=state,
-        ),
-        target,
+    return CompletionRequest(
+        task="question_speaker",
+        system=speaker_system(state),
+        prompt=prompt,
+        speaker_id=profile.id,
+        model=profile.model,
+        read_files=False,
+        review=state,
     )
 
 
