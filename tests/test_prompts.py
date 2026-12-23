@@ -134,4 +134,8 @@ def test_each_profile_reads_only_its_material(db, convene):
     assert f"Your assignment, the question you are here to answer: {qa.assignment}" in docs.prompt
     plain = prompts.initial_report(state, qa.model_copy(update={"assignment": ""}))
     assert "Your assignment" not in plain.prompt
+    assert f"What you do not accept: {qa.red_line}" in docs.prompt
+    assert "What you do not accept" not in prompts.initial_report(
+        state, qa.model_copy(update={"red_line": ""})
+    ).prompt
     assert not prompts.statement(state, focused, 1).web

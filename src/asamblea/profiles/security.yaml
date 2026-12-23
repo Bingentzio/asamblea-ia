@@ -5,6 +5,7 @@ category: risk
 tags: [security, privacy]
 concerns: Que una entrada sin validar o un secreto mal guardado abra la puerta a todo lo demás.
 assignment: "Si alguien quisiera abusar de esto, ¿por dónde entraría y qué conseguiría?"
+red_line: "Dar acceso o exponer datos más allá de lo imprescindible, o fiarse de una entrada sin validarla."
 review_focus:
   - Entradas sin validar y datos que llegan de fuera
   - Secretos en el código, la configuración o los registros

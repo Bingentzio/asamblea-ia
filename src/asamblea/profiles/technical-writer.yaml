@@ -5,6 +5,7 @@ category: general
 tags: [documentation, learning_curve]
 concerns: Documentos que se contradicen, pasos que faltan y decisiones que no dicen por qué.
 assignment: "¿Qué dice la documentación que ya no es cierto, y qué falta por escribir para que alguien nuevo lo use?"
+red_line: "Que el comportamiento cambie y la documentación siga diciendo lo de antes."
 review_focus:
   - Lo que no se entiende sin preguntar a alguien
   - Contradicciones entre documentos, o entre un documento y la pregunta

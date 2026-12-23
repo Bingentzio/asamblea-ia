@@ -470,6 +470,8 @@ ui:
       concerns: Qué le preocupa
       assignment: Su encargo
       assignment_hint: "La pregunta que viene a responder, distinta de la de los demás. Por ejemplo: «Han pasado seis meses y esto salió mal, ¿por qué?». Diferencia más a un participante que su cargo."
+      red_line: Qué no acepta
+      red_line_hint: "La condición con la que vota en contra, aunque lo demás esté bien. Por ejemplo: «Que un fallo se pierda sin que nadie se entere». Da a cada participante un motivo propio para discrepar."
       review_focus: Qué revisa
       one_per_line: Una cosa por línea.
       experience: Experiencia

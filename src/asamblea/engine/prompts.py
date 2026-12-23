@@ -144,9 +144,19 @@ def _role(profile: Profile, searching: bool = False) -> str:
             "Answer it from what you read, concretely. It is yours alone: the others have "
             "different ones, so do not spend your answer on what anyone would say.\n"
         )
+    red_line = ""
+    if profile.red_line:
+        # A reason of its own to disagree: without one, speakers who share a model agree.
+        red_line = (
+            f"What you do not accept: {profile.red_line}\n"
+            "Judge the text on the table against it. If the text does that, rebut it and, in the "
+            "last round, vote against, however good the rest is, and say which words cross the "
+            "line and what would have to change. Others agreeing is not a reason to give way. If "
+            "the text does not do it, do not make up an objection.\n"
+        )
     return f"""\
 Your role. You are "{profile.label}" (id: {profile.id}). {profile.role}
-{assignment}What worries you: {profile.concerns}
+{assignment}{red_line}What worries you: {profile.concerns}
 What you must review:
 {focus}
 Experience: {profile.experience}

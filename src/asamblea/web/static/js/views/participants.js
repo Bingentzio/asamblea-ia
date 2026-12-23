@@ -256,6 +256,7 @@ export function showParticipants(main) {
         field(t("ui.participants.fields.kind"), kind),
         field(t("ui.participants.fields.concerns"), p.concerns),
         p.assignment ? field(t("ui.participants.fields.assignment"), p.assignment) : null,
+        p.red_line ? field(t("ui.participants.fields.red_line"), p.red_line) : null,
         list(t("ui.participants.fields.review_focus"), p.review_focus),
         field(t("ui.participants.fields.experience"), p.experience),
         field(t("ui.participants.fields.stubbornness"), t(`stubbornness.${p.stubbornness}`)),

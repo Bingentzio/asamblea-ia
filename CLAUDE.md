@@ -102,7 +102,7 @@ No se copian el voto vinculante, la delegación de voto, los plazos legales ni u
 
 ## Fichas
 
-Campos: nombre, rol, etiquetas, qué le preocupa, su encargo (la pregunta que viene a responder), qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, qué tipos de material lee, si busca en internet y qué busca, modelo de Claude, semilla y rasgos de la cara e imagen propia opcional.
+Campos: nombre, rol, etiquetas, qué le preocupa, su encargo (la pregunta que viene a responder), qué no acepta (la condición con la que vota en contra), qué debe revisar, experiencia, resistencia a cambiar de opinión, fuentes que consulta, qué tipos de material lee, si busca en internet y qué busca, modelo de Claude, semilla y rasgos de la cara e imagen propia opcional.
 
 - Las fichas de serie viven en `profiles/`, una por fichero YAML. Se cargan en SQLite al arrancar y son de solo lectura.
 - Para cambiar una ficha de serie se duplica. La copia vive en la base de datos y una actualización nunca la pisa.

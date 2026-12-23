@@ -5,6 +5,7 @@ category: risk
 tags: [testing, code_quality]
 concerns: Casos que nadie ha probado porque parecían imposibles.
 assignment: "Sigue cada camino de error hasta el final: ¿qué pasa de verdad cuando algo falla, y quién se entera?"
+red_line: "Un fallo que se queda callado: un error que nadie ve, o un cambio que no se puede probar antes de usarlo."
 review_focus:
   - Cobertura de los casos límite y de error
   - Errores que se capturan y se callan, o que nadie llega a ver

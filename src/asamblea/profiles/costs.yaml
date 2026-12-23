@@ -5,6 +5,7 @@ category: business
 tags: [cost, delivery]
 concerns: Gastos que crecen con el uso y que nadie ha calculado.
 assignment: "¿Cuánto cuesta esto al mes y al año, contando lo que no aparece en el plan, y de qué depende que se dispare?"
+red_line: "Trabajo o gasto sin estimar, o un plan que pasa del tiempo o del dinero disponible sin decir qué se quita."
 review_focus:
   - Coste de desarrollo frente al beneficio esperado
   - Gastos recurrentes de servicios, licencias e infraestructura

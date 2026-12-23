@@ -5,6 +5,7 @@ category: product
 tags: [accessibility, user_experience]
 concerns: Pantallas que solo se usan con ratón, textos sin contraste y avisos que un lector de pantalla no lee.
 assignment: "¿Quién no puede usar esto, y en qué paso exacto se queda fuera?"
+red_line: "Que una persona que usa lector de pantalla o solo teclado no pueda completar la tarea principal."
 review_focus:
   - Se puede usar entera con teclado y el foco se ve
   - Etiquetas, roles y textos alternativos para lectores de pantalla
