@@ -13,15 +13,13 @@ import sqlite3
 from pydantic import BaseModel
 
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound, UserError
 from asamblea.engine.profiles import copy_in_use
 from asamblea.engine.reviews import MAX_SPEAKERS
 
 
-class TeamError(ValueError):
-    def __init__(self, code: str, detail: str = "") -> None:
-        super().__init__(f"{code}: {detail}" if detail else code)
-        self.code = code
-        self.detail = detail
+class TeamError(UserError):
+    area = "team"
 
 
 class Team(BaseModel):
@@ -71,7 +69,7 @@ def _projects(conn: sqlite3.Connection, team_id: int) -> list[str]:
 def get_team(conn: sqlite3.Connection, team_id: int) -> Team:
     row = conn.execute("SELECT id, workspace_id, name FROM team WHERE id = ?", (team_id,)).fetchone()
     if row is None:
-        raise LookupError(team_id)
+        raise NotFound(team_id)
     return Team(id=row[0], workspace_id=row[1], name=row[2], profile_ids=_members(conn, row[0]))
 
 
@@ -150,7 +148,7 @@ def set_project_teams(
     """Replace the teams a project uses. They must be of its workspace; the usual one, one of them."""
     project = conn.execute("SELECT workspace_id FROM project WHERE id = ?", (project_id,)).fetchone()
     if project is None:
-        raise LookupError(project_id)
+        raise NotFound(project_id)
     team_ids = list(dict.fromkeys(team_ids))
     if usual_team_id is not None and usual_team_id not in team_ids:
         raise TeamError("usual_not_chosen")

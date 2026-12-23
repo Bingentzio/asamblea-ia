@@ -11,6 +11,7 @@ import sqlite3
 
 from pydantic import BaseModel
 
+from asamblea.engine.errors import NotFound
 from asamblea.engine.profiles import Profile
 
 
@@ -191,7 +192,7 @@ def load_review(conn: sqlite3.Connection, review_id: int, with_contents: bool = 
         (review_id,),
     ).fetchone()
     if row is None:
-        raise LookupError(review_id)
+        raise NotFound(review_id)
 
     items = [
         AgendaItem(id=r["id"], position=r["position"], title=r["title"], description=r["description"])

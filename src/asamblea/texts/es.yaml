@@ -96,6 +96,7 @@ sample_project:
 
 errors:
   not_found: No existe.
+  conflict: No se puede hacer ahora.
   folder_not_found: "No existe la carpeta {path}."
   unknown_pack: "No existe el paquete de fichas {packs}."
   review_running: La asamblea está en marcha. Espera a que termine el turno.

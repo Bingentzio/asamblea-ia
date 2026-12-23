@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 from asamblea.engine.context import SKIPPED_DIRS, is_secret_file
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound, UserError
 
 DOCUMENT_SUFFIXES = (".md", ".markdown", ".txt")
 # Folders of tools that keep notes (Obsidian) or deleted files, on top of the usual ones.
@@ -55,13 +56,9 @@ _STOPWORDS = frozenset(
 )
 
 
-class LibraryError(ValueError):
+class LibraryError(UserError):
     """Something the person can fix: a name in use, a folder that does not exist..."""
-
-    def __init__(self, code: str, detail: str = "") -> None:
-        super().__init__(code)
-        self.code = code
-        self.detail = detail
+    area = "library"
 
 
 class Library(BaseModel):
@@ -137,7 +134,7 @@ def list_libraries(conn: sqlite3.Connection, workspace_id: int) -> list[Library]
 def get_library(conn: sqlite3.Connection, library_id: int) -> Library:
     row = conn.execute("SELECT * FROM library WHERE id = ?", (library_id,)).fetchone()
     if row is None:
-        raise LookupError(library_id)
+        raise NotFound(library_id)
     return _library(conn, row)
 
 
@@ -217,7 +214,7 @@ def remove_folder(conn: sqlite3.Connection, library_id: int, folder: str) -> Lib
         "SELECT id FROM library_folder WHERE library_id = ? AND path = ?", (library_id, folder)
     ).fetchone()
     if row is None:
-        raise LookupError(folder)
+        raise NotFound(folder)
     with transaction(conn):
         _forget_fragments(conn, "SELECT id FROM library_document WHERE folder_id = ?", (row["id"],))
         conn.execute("DELETE FROM library_folder WHERE id = ?", (row["id"],))
@@ -259,7 +256,7 @@ def set_obsolete(conn: sqlite3.Connection, document_id: int, obsolete: bool) -> 
             "UPDATE library_document SET obsolete = ? WHERE id = ?", (int(obsolete), document_id)
         ).rowcount
     if not changed:
-        raise LookupError(document_id)
+        raise NotFound(document_id)
     return _document(conn.execute(f"{_DOCUMENTS} WHERE d.id = ?", (document_id,)).fetchone())
 
 
@@ -530,7 +527,7 @@ def set_project_libraries(conn: sqlite3.Connection, project_id: int, choices: li
     """Link libraries to a project: whole (later documents come in by themselves) or some documents."""
     workspace_id = conn.execute("SELECT workspace_id FROM project WHERE id = ?", (project_id,)).fetchone()
     if workspace_id is None:
-        raise LookupError(project_id)
+        raise NotFound(project_id)
     with transaction(conn):
         conn.execute("DELETE FROM project_library WHERE project_id = ?", (project_id,))
         conn.execute("DELETE FROM project_library_document WHERE project_id = ?", (project_id,))

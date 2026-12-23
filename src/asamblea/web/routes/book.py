@@ -16,10 +16,7 @@ router = APIRouter(prefix="/api")
 
 @router.get("/projects/{project_id}/book")
 def get_book(db: Db, project_id: int, q: str = "") -> minutes_book.Book:
-    try:
-        workspaces.get_project(db, project_id)
-    except LookupError:
-        raise not_found() from None
+    workspaces.get_project(db, project_id)
     return minutes_book.book(db, project_id, q)
 
 
@@ -33,10 +30,7 @@ class TaskChange(BaseModel):
 @router.put("/tasks/{task_id}", status_code=204, response_class=Response)
 def update_task(db: Db, task_id: int, change: TaskChange) -> None:
     due = (change.due_date.isoformat() if change.due_date else None) if change.change_date else ""
-    try:
-        minutes_book.update_task(db, task_id, done=change.done, due_date=due)
-    except minutes_book.TaskNotFound:
-        raise not_found() from None
+    minutes_book.update_task(db, task_id, done=change.done, due_date=due)
 
 
 class FollowUpInput(BaseModel):

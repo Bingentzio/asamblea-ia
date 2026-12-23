@@ -32,6 +32,7 @@ from asamblea.engine.context import (
     scan_folders,
 )
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound, UserError
 from asamblea.engine.minutes import refresh_markdown
 from asamblea.engine.profiles import Profile, ProfileNotFound, get_profile
 from asamblea.engine.prompts import FRAGMENTS_BUDGET
@@ -49,15 +50,12 @@ MAX_ROUNDS = 4
 QUICK_MODE = {"speakers": 3, "rounds": 1}
 
 
-class ConveneError(ValueError):
+class ConveneError(UserError):
     """The review cannot be convened. ``code`` names the rule that failed."""
-
-    def __init__(self, code: str, detail: str = "") -> None:
-        super().__init__(f"{code}: {detail}" if detail else code)
-        self.code = code
+    area = "convene"
 
 
-class ProjectNotFound(LookupError):
+class ProjectNotFound(NotFound):
     """Convening in a project that does not exist (it was removed, for example)."""
 
 
@@ -341,7 +339,7 @@ def _status(conn: sqlite3.Connection, review_id: int) -> sqlite3.Row:
         "SELECT status, rounds_allowed, rounds_planned FROM review WHERE id = ?", (review_id,)
     ).fetchone()
     if row is None:
-        raise LookupError(review_id)
+        raise NotFound(review_id)
     return row
 
 
@@ -401,7 +399,7 @@ def cast_person_vote(
         "SELECT review_id FROM agenda_item WHERE id = ?", (agenda_item_id,)
     ).fetchone()
     if owner is None or owner["review_id"] != review_id:
-        raise LookupError(agenda_item_id)
+        raise NotFound(agenda_item_id)
     with transaction(conn):
         # Checked inside the transaction, so an approval at the same moment cannot slip in.
         if _status(conn, review_id)["status"] == "approved":
@@ -431,7 +429,7 @@ def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | 
             (review_id,),
         ).fetchone()
         if row is None:
-            raise LookupError(review_id)
+            raise NotFound(review_id)
         if row["status"] in ("minutes_draft", "approved"):
             raise ReviewStateError("The review is finished: its call cap no longer changes")
         if max_calls is None and row["kind"] != "demo":

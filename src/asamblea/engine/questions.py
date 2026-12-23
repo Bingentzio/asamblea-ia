@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from asamblea.engine.connections.base import CompletionRequest, Provider, ProviderError
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound, UserError
 from asamblea.engine.prompts import (
     _debate,
     _proposals,
@@ -36,11 +37,8 @@ ALL = "all"
 SECRETARY = "secretary"
 
 
-class QuestionError(ValueError):
-    def __init__(self, code: str, detail: str = "") -> None:
-        super().__init__(f"{code}: {detail}" if detail else code)
-        self.code = code
-        self.detail = detail
+class QuestionError(UserError):
+    area = "question"
 
 
 class Answer(BaseModel):
@@ -148,7 +146,7 @@ def build_request(conn: sqlite3.Connection, question_id: int) -> tuple[ReviewSta
     """The call for a stored question, and its target."""
     row = conn.execute("SELECT * FROM review_question WHERE id = ?", (question_id,)).fetchone()
     if row is None:
-        raise LookupError(question_id)
+        raise NotFound(question_id)
     state = load_review(conn, row["review_id"])
     target, text = row["target"], row["text"]
     shared = "\n\n".join(

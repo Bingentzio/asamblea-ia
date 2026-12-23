@@ -59,10 +59,7 @@ def create_project(db: Db, workspace_id: int, data: ProjectInput) -> workspaces.
 
 @router.get("/projects/{project_id}")
 def get_project(db: Db, project_id: int) -> workspaces.Project:
-    try:
-        return workspaces.get_project(db, project_id)
-    except LookupError:
-        raise not_found() from None
+    return workspaces.get_project(db, project_id)
 
 
 @router.put("/projects/{project_id}")

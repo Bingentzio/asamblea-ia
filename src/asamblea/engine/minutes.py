@@ -18,6 +18,7 @@ from typing import Literal
 
 from asamblea.engine import moderator
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound
 from asamblea.engine.schemas import MinutesDraft
 from asamblea.engine.spending import Spending, review_spending
 from asamblea.engine.state import ReviewState, load_review
@@ -481,10 +482,14 @@ def files_line(payload: dict) -> str:
 # --- what the person does with the draft ------------------------------------------------------
 
 
+class MinutesNotReady(NotFound):
+    text_key = "errors.minutes_not_ready"
+
+
 def _row(conn: sqlite3.Connection, review_id: int) -> sqlite3.Row:
     row = conn.execute("SELECT * FROM minutes WHERE review_id = ?", (review_id,)).fetchone()
     if row is None:
-        raise LookupError(review_id)
+        raise MinutesNotReady(review_id)
     return row
 
 

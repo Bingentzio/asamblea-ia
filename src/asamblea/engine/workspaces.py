@@ -14,6 +14,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound
 from asamblea.engine.profiles import PACKS
 
 
@@ -119,7 +120,7 @@ def create_project(
 def get_project(conn: sqlite3.Connection, project_id: int) -> Project:
     row = conn.execute("SELECT * FROM project WHERE id = ?", (project_id,)).fetchone()
     if row is None:
-        raise LookupError(project_id)
+        raise NotFound(project_id)
     packs = [
         r["pack"]
         for r in conn.execute(

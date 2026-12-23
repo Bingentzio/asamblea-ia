@@ -20,6 +20,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import Conflict, NotFound
 from asamblea.engine.materials import Material
 from asamblea.engine.tags import ensure_tag
 
@@ -48,11 +49,15 @@ CATEGORIES: tuple[str, ...] = get_args(Category)
 PACKS: tuple[str, ...] = get_args(Pack)
 
 
-class BuiltinProfileReadOnly(Exception):
+class BuiltinProfileReadOnly(Conflict):
+    text_key = "errors.builtin_profile_read_only"
+
     """Built-in profiles cannot be edited; duplicate them instead."""
 
 
-class ProfileNotFound(LookupError):
+class ProfileNotFound(NotFound):
+    text_key = "errors.profile_not_found"
+
     pass
 
 

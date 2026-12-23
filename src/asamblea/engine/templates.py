@@ -11,14 +11,12 @@ import sqlite3
 from pydantic import BaseModel, Field
 
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound, UserError
 from asamblea.engine.reviews import MAX_AGENDA_ITEMS, ReviewType
 
 
-class TemplateError(ValueError):
-    def __init__(self, code: str, detail: str = "") -> None:
-        super().__init__(f"{code}: {detail}" if detail else code)
-        self.code = code
-        self.detail = detail
+class TemplateError(UserError):
+    area = "template"
 
 
 class TemplateItem(BaseModel):
@@ -60,7 +58,7 @@ def list_templates(conn: sqlite3.Connection, workspace_id: int) -> list[Template
 def get_template(conn: sqlite3.Connection, template_id: int) -> Template:
     row = conn.execute("SELECT * FROM review_template WHERE id = ?", (template_id,)).fetchone()
     if row is None:
-        raise LookupError(template_id)
+        raise NotFound(template_id)
     return _from_row(row)
 
 

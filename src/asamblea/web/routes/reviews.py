@@ -6,7 +6,7 @@ import asyncio
 import json
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -14,7 +14,6 @@ from asamblea.engine import minutes, profiles, questions, reviews, tags
 from asamblea.engine.connections import kind_of
 from asamblea.engine.export import export_call_log
 from asamblea.engine.materials import reads_file
-from asamblea.texts import text
 from asamblea.web.deps import ArchiveInput, Db, Jobs, conflict, not_found
 from asamblea.web.jobs import ReviewBusy
 from asamblea.web.views import ReviewView, load_view
@@ -25,10 +24,7 @@ KEEPALIVE_SECONDS = 15
 
 
 def _view(db, jobs, review_id: int) -> ReviewView:
-    try:
-        return load_view(db, review_id, jobs.is_running(review_id))
-    except LookupError:
-        raise not_found() from None
+    return load_view(db, review_id, jobs.is_running(review_id))
 
 
 def _require(db, review_id: int) -> None:
@@ -118,14 +114,7 @@ def preview(db: Db, data: PreviewInput) -> Preview:
 @router.post("/reviews", status_code=201)
 def convene(db: Db, jobs: Jobs, data: reviews.ConveneRequest) -> ReviewView:
     """Convene and start the review straight away."""
-    try:
-        review_id = jobs.create_and_start(lambda: reviews.convene(db, data))
-    except reviews.ProjectNotFound:
-        raise not_found() from None
-    except reviews.ConveneError as error:
-        raise HTTPException(
-            422, detail={"code": error.code, "message": text(f"errors.convene.{error.code}")}
-        ) from None
+    review_id = jobs.create_and_start(lambda: reviews.convene(db, data))
     return _view(db, jobs, review_id)
 
 
@@ -192,10 +181,6 @@ def _person_action(db, jobs, review_id: int, action) -> ReviewView:
         raise conflict("errors.review_running") from None
     except reviews.ReviewStateError:
         raise conflict("errors.review_wrong_moment") from None
-    except reviews.ConveneError as error:
-        raise HTTPException(
-            422, detail={"code": error.code, "message": text(f"errors.convene.{error.code}")}
-        ) from None
     return _view(db, jobs, review_id)
 
 
@@ -264,10 +249,7 @@ class VoteInput(BaseModel):
 @router.post("/reviews/{review_id}/vote")
 def cast_vote(db: Db, jobs: Jobs, review_id: int, data: VoteInput) -> ReviewView:
     def action():
-        try:
-            reviews.cast_person_vote(db, review_id, data.agenda_item_id, data.vote, data.reason)
-        except LookupError:
-            raise not_found() from None
+        reviews.cast_person_vote(db, review_id, data.agenda_item_id, data.vote, data.reason)
 
     return _person_action(db, jobs, review_id, action)
 
@@ -276,10 +258,7 @@ def cast_vote(db: Db, jobs: Jobs, review_id: int, data: VoteInput) -> ReviewView
 
 
 def _minutes(db, review_id: int) -> dict:
-    try:
-        return minutes.get_minutes(db, review_id)
-    except LookupError:
-        raise not_found("errors.minutes_not_ready") from None
+    return minutes.get_minutes(db, review_id)
 
 
 def _minutes_action(db, review_id: int, action) -> dict:
@@ -360,10 +339,6 @@ def list_questions(db: Db, review_id: int) -> list[questions.Question]:
 def ask_question(db: Db, jobs: Jobs, review_id: int, data: QuestionInput) -> list[questions.Question]:
     """Store the question and answer it in the background: a real model can take a while."""
     _require(db, review_id)
-    try:
-        question_id = questions.add_question(db, review_id, data.target, data.text)
-    except questions.QuestionError as error:
-        message = text(f"errors.question.{error.code}", detail=error.detail)
-        raise HTTPException(422, detail={"code": error.code, "message": message}) from None
+    question_id = questions.add_question(db, review_id, data.target, data.text)
     jobs.ask(question_id)
     return questions.list_questions(db, review_id)

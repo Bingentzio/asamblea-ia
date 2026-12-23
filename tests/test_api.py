@@ -527,7 +527,7 @@ def test_claude_code_connections_are_created_tested_and_removed(client, sample, 
     again = client.post(
         f"/api/workspaces/{workspace['id']}/connections", json={"name": "Claude personal"}, headers=WRITE
     )
-    assert again.status_code == 422 and "Ya hay una conexión" in again.json()["detail"]
+    assert again.status_code == 422 and "Ya hay una conexión" in again.json()["detail"]["message"]
 
     assert client.delete(f"/api/connections/{connection['id']}", headers=WRITE).status_code == 204
     kinds = [c["kind"] for c in client.get(f"/api/workspaces/{workspace['id']}/connections").json()]

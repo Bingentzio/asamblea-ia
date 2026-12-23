@@ -16,6 +16,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.errors import NotFound
 from asamblea.engine.minutes import owner_name
 
 Result = Literal["pending", "worked", "mixed", "failed"]
@@ -156,7 +157,7 @@ def _checks(rows: list[sqlite3.Row], today: date) -> list[CheckEntry]:
     return sorted(due, key=lambda c: c.check_on)
 
 
-class TaskNotFound(LookupError):
+class TaskNotFound(NotFound):
     pass
 
 
