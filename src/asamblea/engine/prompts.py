@@ -834,7 +834,9 @@ FINDING_RULES = (
 
 NEW_FINDING_RULES = (
     "If you see something that matters and no finding says it, add it in \"new_findings\", "
-    "with its evidence; otherwise leave that list empty."
+    "with its evidence; otherwise leave that list empty. One thing per finding, in at "
+    "most 30 words: what is wrong and where, concrete enough to be checked, without the "
+    "remedy or the reasoning."
 )
 
 
