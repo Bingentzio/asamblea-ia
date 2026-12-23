@@ -187,6 +187,7 @@ def _unusable(error: Exception) -> HTTPException:
 
 @router.get("/workspaces/{workspace_id}/connections")
 def list_connections(db: Db, workspace_id: int) -> list[ConnectionView]:
+    require_workspace(db, workspace_id)
     return [_connection_view(c) for c in connections.list_connections(db, workspace_id)]
 
 

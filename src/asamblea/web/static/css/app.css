@@ -51,7 +51,10 @@
   --rebut: #B02E25;
   --rebut-soft: #FBE1DE;
   --neutral-vote: #B8C2CC;
+  --basis-person: #6C4FB8;
+  --basis-web: #0F7C8C;
   --hall-1: #CFE0F5;   /* outer tier of the hall */
+  --hall-edge: rgb(22 24 29 / .07);  /* the step between two tiers */
   --hall-2: #B9D0EE;   /* inner tier */
   --hall-top: #E2ECF8; /* the top of the hall, in the light */
   --hall-floor: #FFFFFF;
@@ -248,6 +251,7 @@ textarea { resize: vertical; }
   border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
 .stance-support, .vote-for, .citation-verified, .outcome-agreement, .text-support { color: var(--support); }
 .stance-qualify, .vote-abstain, .citation-found_elsewhere, .citation-assumption, .outcome-no_majority, .text-qualify { color: var(--qualify); }
+.citation-unchecked, .outcome-no_vote { color: var(--muted); }
 .stance-rebut, .vote-against, .citation-not_found, .outcome-disagreement, .outcome-rejected, .text-rebut { color: var(--rebut); }
 .badge.stance-support, .badge.vote-for, .badge.outcome-agreement { background: var(--support-soft); }
 .badge.stance-qualify, .badge.vote-abstain, .badge.outcome-no_majority { background: var(--qualify-soft); }
@@ -424,9 +428,9 @@ ins.pending { background: rgb(255 255 255 / .55); border-bottom: 3px dashed var(
   /* Each tier with its own light: brighter at the top, the floor lit from the front. */
   background:
     radial-gradient(ellipse 34% 62% at 50% 100%, var(--hall-floor) 0 99%, transparent 100%),
-    radial-gradient(ellipse 35.5% 64% at 50% 100%, rgb(22 24 29 / .08) 0 99%, transparent 100%),
+    radial-gradient(ellipse 35.5% 64% at 50% 100%, var(--hall-edge) 0 99%, transparent 100%),
     radial-gradient(ellipse 52% 82% at 50% 100%, var(--hall-2) 0 99%, transparent 100%),
-    radial-gradient(ellipse 53.5% 84% at 50% 100%, rgb(22 24 29 / .06) 0 99%, transparent 100%),
+    radial-gradient(ellipse 53.5% 84% at 50% 100%, var(--hall-edge) 0 99%, transparent 100%),
     linear-gradient(180deg, var(--hall-top), var(--hall-1)); }
 .seats { list-style: none; margin: 0; padding: 0; }
 .seat { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: grid;
@@ -597,7 +601,8 @@ table.ballot tbody th { font-weight: 700; }
 .backing li { display: grid; grid-template-columns: 220px minmax(80px, 1fr) 30px; gap: 12px; align-items: center; }
 .basis-code { background: var(--support); }
 .basis-document { background: var(--blue); }
-.basis-person { background: #6C4FB8; }
+.basis-person { background: var(--basis-person); }
+.basis-web { background: var(--basis-web); }
 .basis-general_knowledge { background: var(--neutral-vote); }
 .basis-assumption { background: var(--qualify); }
 
@@ -715,7 +720,10 @@ table.ballot tbody th { font-weight: 700; }
   --rebut: #FF8A80;
   --rebut-soft: #3E1D1A;
   --neutral-vote: #59626E;
+  --basis-person: #A58BEA;
+  --basis-web: #4FC3D1;
   --hall-1: #1E2A3C;
+  --hall-edge: rgb(255 255 255 / .08);
   --hall-2: #25344B;
   --wood: #6B3F25;
   --wood-light: #8C5634;
@@ -739,8 +747,6 @@ table.ballot tbody th { font-weight: 700; }
 [data-theme="dark"] .participant-card { box-shadow: 4px 4px 0 #000; }
 [data-theme="dark"] .table { border-color: #000; }
 [data-theme="dark"] .brand-seat { fill: #10131A; }
-/* The marker under the name, dimmer: light text on full yellow does not read. */
-
 /* Medium screens: a narrower menu and side column, so the main card keeps its room. */
 @media (max-width: 1180px) and (min-width: 961px) {
   .layout { grid-template-columns: 220px 1fr; }
@@ -785,7 +791,7 @@ table.ballot tbody th { font-weight: 700; }
   .seat { position: relative; left: auto; top: auto; transform: none; width: 74px; }
   .seat:nth-child(odd) { margin-top: 14px; }
   .seat .avatar { --size: 48px !important; }
-  .seat-mood { display: none; }
+  .seat-mood { font-size: .64rem; padding: 0 5px; white-space: nowrap; }
   .seat .seat-name { font-size: .68rem; padding: 1px 4px; text-wrap: balance; }
   /* Each seat as tall as its own content: a short one (your seat) is not stretched. */
   .seats { align-items: flex-start; }
@@ -901,11 +907,11 @@ table.ballot tbody th { font-weight: 700; }
 .materials { border: 0; padding: 0; margin: 0; }
 .material-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px; }
 /* The kind of each file, in the list of files to send. */
-.file-kind { font-size: .72rem; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); white-space: nowrap; }
+.file-kind { font-size: .72rem; padding: 1px 6px; border: 1px solid var(--soft-line); border-radius: 999px; color: var(--muted); white-space: nowrap; }
 .material-options .form-check { margin: 2px 0; }
 
 /* Options compared, in the minutes. */
 .table-scroll { overflow-x: auto; }
 .options-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
-.options-table th, .options-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.options-table th, .options-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--soft-line); }
 .options-table th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }

@@ -50,6 +50,8 @@ def set_follow_up(db: Db, review_id: int, data: FollowUpInput) -> None:
     follow_up = minutes_book.FollowUp(
         check_on=data.check_on.isoformat() if data.check_on else None, result=data.result, note=data.note
     )
+    if db.execute("SELECT 1 FROM review WHERE id = ?", (review_id,)).fetchone() is None:
+        raise not_found()
     try:
         minutes_book.set_follow_up(db, review_id, follow_up)
     except minutes_book.FollowUpNotAllowed:

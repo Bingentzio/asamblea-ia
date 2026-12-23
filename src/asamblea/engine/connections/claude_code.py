@@ -44,7 +44,7 @@ WEB_TOOLS = "WebSearch,WebFetch"
 _CREDENTIAL_VARIABLES = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")
 
 
-class ClaudeCodeMissing(Exception):
+class ClaudeCodeMissing(ProviderError):
     """The ``claude`` program is not installed, or not where the connection says."""
 
 
@@ -165,6 +165,8 @@ class ClaudeCodeProvider:
                 )
             except subprocess.TimeoutExpired:
                 raise ProviderError(f"Claude Code did not answer in {self.timeout:.0f} s") from None
+            except OSError as error:  # not executable, removed meanwhile...
+                raise ProviderError(f"Claude Code could not be started: {error}") from None
         return self._result(done)
 
     def _result(self, done: subprocess.CompletedProcess) -> CompletionResult:

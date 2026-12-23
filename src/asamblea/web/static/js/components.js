@@ -186,7 +186,7 @@ export function profileCard(p, { on = false, helps = false, onClick }) {
   const classes = ["catalogue-card", on ? "on" : "", helps ? "helps" : ""].filter(Boolean).join(" ");
   return h(
     "li",
-    { "data-search": fold(`${p.name} ${p.title ?? ""}`) },
+    { "data-search": fold(`${p.name} ${p.title ?? ""}`), "data-id": p.id },
     h(
       "button",
       { type: "button", class: classes, "aria-pressed": String(on), title: p.role || null, onClick },

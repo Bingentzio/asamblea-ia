@@ -28,7 +28,11 @@ class EventBroker:
 
     def unsubscribe(self, review_id: int, queue: asyncio.Queue) -> None:
         with self._lock:
-            self._queues.get(review_id, set()).discard(queue)
+            queues = self._queues.get(review_id)
+            if queues is not None:
+                queues.discard(queue)
+                if not queues:
+                    del self._queues[review_id]
 
     def publish(self, event: Event) -> None:
         """Pass an event to every page following its review. Safe from any thread.

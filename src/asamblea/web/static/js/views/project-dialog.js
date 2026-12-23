@@ -68,15 +68,19 @@ export function openProjectDialog(project, onSaved) {
             ignore_patterns: lines(fields.ignore.value),
             packs: packs.filter((box) => box.checked).map((box) => box.value),
           };
+          let saved;
           try {
-            const saved = project
+            saved = project
               ? await api.put(`/api/projects/${project.id}`, body)
               : await api.post(`/api/workspaces/${app.workspace.id}/projects`, body);
+            // Saved: whatever fails afterwards (reloading the lists) shows on the screen, not
+            // in a dialog that is already closed.
             dialog.close();
-            await onSaved(saved);
           } catch (error) {
             errorSlot.replaceChildren(errorBox(error));
+            return;
           }
+          await onSaved(saved);
         },
       },
       h("h2", {}, project ? t("ui.edit_project.title") : t("ui.edit_project.new_title")),

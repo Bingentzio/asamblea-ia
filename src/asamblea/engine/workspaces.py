@@ -66,7 +66,11 @@ def _check_packs(packs: Iterable[str]) -> list[str]:
 def _check_folders(folders: Iterable[str | Path]) -> list[str]:
     checked: list[str] = []
     for folder in folders:
-        path = Path(folder).expanduser().resolve()
+        expanded = Path(str(folder).strip()).expanduser()
+        # A blank or relative path would resolve against wherever the server started.
+        if not str(folder).strip() or not expanded.is_absolute():
+            raise NotADirectoryError(str(folder))
+        path = expanded.resolve()
         if not path.is_dir():
             raise NotADirectoryError(str(folder))
         checked.append(str(path))

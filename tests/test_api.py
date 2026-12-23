@@ -212,6 +212,34 @@ def test_call_limit_stops_and_can_be_lifted(client, sample):
     # Resumed without repeating anything.
     assert view["status"] == "minutes_draft" and view["calls_made"] == 8
 
+    # Once finished, the cap no longer changes; and it is never below one call.
+    assert client.post(f"{url}/call-limit", json={"max_calls": 50}, headers=WRITE).status_code == 409
+
+
+def test_a_call_cap_is_at_least_one_call(client, sample):
+    _, project = sample
+    review_id = convene(client, project, max_calls=1).json()["id"]
+    run_to_stop(client, review_id)
+    url = f"/api/reviews/{review_id}/call-limit"
+    assert client.post(url, json={"max_calls": -5}, headers=WRITE).status_code == 422
+    assert client.post(url, json={"max_calls": 0}, headers=WRITE).status_code == 422
+
+
+def test_unknown_things_answer_404(client):
+    assert client.get("/api/workspaces/999/projects").status_code == 404
+    assert client.get("/api/workspaces/999/connections").status_code == 404
+    assert client.get("/api/projects/999/reviews").status_code == 404
+    assert client.put("/api/reviews/999/follow-up", json={}, headers=WRITE).status_code == 404
+    assert client.get("/api/reviews/999/events").status_code == 404
+
+
+def test_a_project_folder_must_be_a_full_path(client, sample, tmp_path):
+    _, project = sample
+    url = f"/api/projects/{project['id']}"
+    for folder in ["", "relativa", "./code"]:
+        answer = client.put(url, json={"name": project["name"], "folders": [folder]}, headers=WRITE)
+        assert answer.status_code == 422, folder
+
 
 def test_unknown_review(client):
     assert client.get("/api/reviews/999").status_code == 404

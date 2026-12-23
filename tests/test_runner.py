@@ -92,7 +92,8 @@ def test_connection_error_interrupts_and_resumes(db, convene, scripted):
     review_id = convene()
     state = ReviewRunner(db, scripted(fail_at_call=5)).run(review_id)
     assert state.status == "interrupted" and "usage limit" in state.stop_reason
-    assert state.calls_made == 4
+    # The failed call counts too: it may have been spent, and resuming must not go round the cap.
+    assert state.calls_made == 5
     assert ReviewRunner(db, scripted()).run(review_id).status == "minutes_draft"
 
 
@@ -357,3 +358,20 @@ def test_evidence_from_a_web_page_is_kept_unchecked(db, convene, scripted):
     assert state.status == "minutes_draft"
     [evidence] = [e for s in state.statements for st in s.stances for e in st.evidence if e.basis == "web"]
     assert evidence.check_status == "unchecked" and evidence.path == "https://example.org/precios"
+
+
+def test_a_rebuttal_that_defends_the_proposal_is_not_an_objection():
+    from asamblea.engine import moderator
+    from asamblea.engine.state import EvidenceRecord, StanceRecord, StatementRecord
+
+    def statement(profile, turn, target):
+        evidence = [EvidenceRecord(id=turn, basis="code", quote="x", check_status="verified")]
+        stance = StanceRecord(id=turn, agenda_item_id=1, stance="rebut", reason="r", target=target,
+                              evidence=evidence)
+        return StatementRecord(id=turn, profile_id=profile, round=1, turn=turn, stances=[stance])
+
+    class State:
+        statements = [statement("b", 1, None), statement("a", 2, "b")]
+
+    # A answered B's objection; A's own rebuttal was aimed at B, not at the proposal.
+    assert moderator.unanswered_objections(State, 1) == []

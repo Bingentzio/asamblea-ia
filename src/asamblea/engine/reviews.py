@@ -375,8 +375,25 @@ def cast_person_vote(
 
 
 def raise_call_limit(conn: sqlite3.Connection, review_id: int, max_calls: int | None) -> None:
-    """Change the call cap, for example to resume a review stopped by it."""
+    """Change the call cap, for example to resume a review stopped by it.
+
+    Only while the review is unfinished, never below one call, and without a cap only
+    with the demo: a subscription is not paid per call, so its cap is the only brake.
+    """
+    if max_calls is not None and max_calls < 1:
+        raise ConveneError("call_limit", "at least 1 call")
     with transaction(conn):
+        row = conn.execute(
+            "SELECT r.status, c.kind FROM review r LEFT JOIN connection c ON c.id = r.connection_id"
+            " WHERE r.id = ?",
+            (review_id,),
+        ).fetchone()
+        if row is None:
+            raise LookupError(review_id)
+        if row["status"] in ("minutes_draft", "approved"):
+            raise ReviewStateError("The review is finished: its call cap no longer changes")
+        if max_calls is None and row["kind"] != "demo":
+            raise ConveneError("call_limit_needed", "a cap is needed")
         conn.execute(
             "UPDATE review SET max_calls = ?, updated_at = ? WHERE id = ?",
             (max_calls, utc_now(), review_id),

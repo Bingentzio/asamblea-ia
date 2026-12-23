@@ -3,7 +3,7 @@
 // data, not from their text. The full text stays one click away.
 import { speakerOf, voteLabel } from "../../components.js";
 import { h } from "../../dom.js";
-import { t } from "../../texts.js";
+import { t, tn } from "../../texts.js";
 
 const CONFIDENCE_COLOUR = { high: "support", medium: "qualify", low: "rebut" };
 const VERDICT_COLOUR = { holds: "support", holds_amended: "qualify", does_not_hold: "rebut", undecided: "qualify" };
@@ -14,7 +14,7 @@ export function outcomeLabel(item) {
   return t(`outcomes.${item.outcome}`);
 }
 const VOTE_ORDER = ["for", "abstain", "against"];
-const BASIS_ORDER = ["code", "document", "person", "general_knowledge", "assumption"];
+const BASIS_ORDER = ["code", "document", "person", "web", "general_knowledge", "assumption"];
 
 export function minutesSummary(view, minutes) {
   const { secretary, items } = minutes.payload;
@@ -306,7 +306,7 @@ function alternatives(view, items) {
     h(
       "details",
       {},
-      h("summary", {}, t("ui.minutes.alternatives_count", { count: left.length })),
+      h("summary", {}, tn("ui.minutes.alternatives_count", left.length, { count: left.length })),
       h(
         "ol",
         { class: "alternatives" },

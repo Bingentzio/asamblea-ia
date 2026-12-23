@@ -119,9 +119,12 @@ def _timeline(state: ReviewState, agenda_item_id: int) -> list[tuple[int, int, s
 
 
 def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objection]:
-    """Rebuttals with a verified citation that no one has qualified or rebutted since.
+    """Rebuttals of the proposal with a verified citation that no one has qualified or
+    rebutted since.
 
     Only each speaker's latest stance counts: an objection withdrawn later does not.
+    A rebuttal aimed at another speaker is not an objection to the proposal: it is
+    often its defence.
     """
     timeline = _timeline(state, agenda_item_id)
     latest: dict[str, int] = {}
@@ -130,7 +133,7 @@ def unanswered_objections(state: ReviewState, agenda_item_id: int) -> list[Objec
     found: list[Objection] = []
     for profile_id, index in latest.items():
         round_number, _, _, stance = timeline[index]
-        if stance.stance != "rebut":
+        if stance.stance != "rebut" or stance.target is not None:
             continue
         if not any(e.check_status == "verified" for e in stance.evidence):
             continue

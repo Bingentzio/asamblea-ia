@@ -22,7 +22,7 @@ const SEARCH_DELAY = 250;
 export function longDate(iso) {
   if (!iso) return "";
   const day = iso.length > 10 ? new Date(iso) : new Date(`${iso}T00:00:00`);
-  return day.toLocaleDateString(document.documentElement.lang || "es", { day: "numeric", month: "long", year: "numeric" });
+  return day.toLocaleDateString(t("ui.common.locale"), { day: "numeric", month: "long", year: "numeric" });
 }
 
 export function showMinutesBook(main, projectId) {
@@ -258,18 +258,19 @@ export function showMinutesBook(main, projectId) {
 
   function check(c) {
     const entry = state.book.entries.find((e) => e.review_id === c.review_id);
+    // The form opens here, beside its button: the minutes may be hidden by a search.
     return h(
       "li",
       { class: "book-task" },
       h("strong", {}, c.question),
       h("small", { class: "muted" }, t("ui.book.check_due", { number: c.number, date: longDate(c.check_on) })),
-      h(
+      isEditing("check", c.review_id) ? followUpForm({ review_id: c.review_id }) : h(
         "button",
         {
           type: "button",
           class: "small",
           onClick: () =>
-            edit("follow", c.review_id, { check_on: c.check_on, result: "pending", note: entry?.follow_up?.note ?? "" }),
+            edit("check", c.review_id, { check_on: c.check_on, result: "pending", note: entry?.follow_up?.note ?? "" }),
         },
         t("ui.book.note_result"),
       ),

@@ -7,7 +7,7 @@
 import { errorBox, linkButton } from "../../components.js";
 import { h } from "../../dom.js";
 import { icon } from "../../icons.js";
-import { t } from "../../texts.js";
+import { t, tn } from "../../texts.js";
 
 // With this many files or fewer, every folder starts open.
 const OPEN_ALL_UP_TO = 25;
@@ -256,7 +256,7 @@ function results(ctx) {
     h(
       "div",
       { class: "row-between small" },
-      h("span", { class: "muted" }, t("ui.project.files_found", { count: found.length })),
+      h("span", { class: "muted" }, tn("ui.project.files_found", found.length, { count: found.length })),
       h(
         "span",
         { class: "actions" },

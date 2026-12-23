@@ -37,6 +37,7 @@ def _invalid(error: Exception) -> HTTPException:
 
 @router.get("/workspaces/{workspace_id}/projects")
 def list_projects(db: Db, workspace_id: int) -> list[workspaces.Project]:
+    require_workspace(db, workspace_id)
     return workspaces.list_projects(db, workspace_id)
 
 
@@ -104,6 +105,8 @@ def project_files(db: Db, project_id: int) -> ProjectFiles:
 
 @router.get("/projects/{project_id}/reviews")
 def list_reviews(db: Db, project_id: int) -> list[reviews.ReviewSummary]:
+    if db.execute("SELECT 1 FROM project WHERE id = ?", (project_id,)).fetchone() is None:
+        raise not_found()
     return reviews.list_reviews(db, project_id)
 
 

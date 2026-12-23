@@ -438,7 +438,8 @@ export function showParticipants(main) {
       input("experience", t(`${f}.experience`), { area: 2 }),
       select("stubbornness", t(`${f}.stubbornness`), STUBBORNNESS, (s) => t(`stubbornness.${s}`)),
       input("sources", t(`${f}.sources`), { area: 2, hint: t(`${f}.one_per_line`) }),
-      select("model", t(`${f}.model`), MODELS, modelName),
+      // A full model name from a YAML file is kept as one more choice, never shown as another.
+      select("model", t(`${f}.model`), MODELS.includes(state.form.model) ? MODELS : [...MODELS, state.form.model], modelName),
       materials(),
       webFields(),
       formButtons(),

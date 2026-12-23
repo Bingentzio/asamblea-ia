@@ -16,3 +16,9 @@ export function t(key, values = {}) {
   if (typeof node !== "string") return key;
   return node.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
 }
+
+/** Like t(), with "<key>_one" when the count is 1 and that text exists: "1 ronda", "2 rondas". */
+export function tn(key, count, values = {}) {
+  const one = `${key}_one`;
+  return t(count === 1 && t(one) !== one ? one : key, values);
+}

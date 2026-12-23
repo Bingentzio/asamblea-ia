@@ -8,7 +8,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from asamblea.engine import minutes, profiles, reviews, tags
 from asamblea.engine.connections import kind_of
@@ -48,7 +48,7 @@ class SentFile(BaseModel):
 class PreviewInput(BaseModel):
     review_type: reviews.ReviewType
     speaker_ids: list[str]
-    rounds: int = reviews.DEFAULT_ROUNDS
+    rounds: int = Field(reviews.DEFAULT_ROUNDS, ge=1, le=reviews.MAX_ROUNDS)
     # The files that would be sent (ticked and fitting), to estimate tokens and see who reads what.
     files: list[SentFile] = []
     connection_id: int | None = None
@@ -138,8 +138,9 @@ def get_review(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
 
 
 @router.get("/reviews/{review_id}/events")
-async def events(request: Request, review_id: int) -> StreamingResponse:
+async def events(request: Request, db: Db, review_id: int) -> StreamingResponse:
     """Live view (SSE). Each event says what happened; the page then reloads the review."""
+    _require(db, review_id)
     broker = request.app.state.broker
     queue = broker.subscribe(review_id)
 
@@ -191,6 +192,10 @@ def _person_action(db, jobs, review_id: int, action) -> ReviewView:
         raise conflict("errors.review_running") from None
     except reviews.ReviewStateError:
         raise conflict("errors.review_wrong_moment") from None
+    except reviews.ConveneError as error:
+        raise HTTPException(
+            422, detail={"code": error.code, "message": text(f"errors.convene.{error.code}")}
+        ) from None
     return _view(db, jobs, review_id)
 
 

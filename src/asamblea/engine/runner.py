@@ -200,7 +200,15 @@ class ReviewRunner:
             # Each participant speaks with the model of their profile; the secretary with
             # the connection's.
             request = request.model_copy(update={"model": speaker.model})
-        result = self._provider_for(state).complete(request)
+        try:
+            result = self._provider_for(state).complete(request)
+        except ProviderError as error:
+            # A call that failed may still have been spent (a timeout, a usage error):
+            # it counts towards the cap, so resuming again and again cannot go round it.
+            with transaction(self.conn):
+                failed = CompletionResult(text=f"[error] {error}", model=request.model or "")
+                self._log_call(state, request, failed)
+            raise
         with transaction(self.conn):
             call_id = self._log_call(state, request, result)
         return call_id, result

@@ -140,6 +140,13 @@ def delete_connection(conn: sqlite3.Connection, connection_id: int) -> None:
     if connection.kind == "demo":
         raise ConnectionSetupError("demo_stays")
     with transaction(conn):
+        # A review that is not finished could never be resumed without its connection.
+        in_use = conn.execute(
+            "SELECT 1 FROM review WHERE connection_id = ? AND status NOT IN ('minutes_draft', 'approved')",
+            (connection_id,),
+        ).fetchone()
+        if in_use:
+            raise ConnectionSetupError("in_use")
         conn.execute("DELETE FROM connection WHERE id = ?", (connection_id,))
 
 

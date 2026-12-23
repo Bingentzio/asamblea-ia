@@ -51,12 +51,37 @@ def _amendment_numbers(value: object) -> object:
 AmendmentNumbers = Annotated[list[int], BeforeValidator(_amendment_numbers)]
 
 
-class Evidence(_Answer):
-    """What backs an argument. ``path``/``line``/``section``/``quote`` are checked without AI."""
+def _line(value: object) -> object:
+    """A line given as "12-14" or "L12" is read as its first number; anything else, as no line."""
+    if value is None or isinstance(value, int):
+        return value
+    number = re.search(r"\d+", str(value))
+    return int(number.group()) if number else None
 
-    basis: Basis
+
+_BASIS_ALIASES = {"url": "web", "internet": "web", "doc": "document", "documentation": "document",
+                  "file": "code", "knowledge": "general_knowledge", "user": "person"}
+
+
+def _basis(value: object) -> object:
+    """An unknown basis does not throw the statement away: it becomes an assumption."""
+    if isinstance(value, str):
+        value = value.strip().lower().replace(" ", "_")
+        value = _BASIS_ALIASES.get(value, value)
+        if value not in Basis.__args__:
+            return "assumption"
+    return value
+
+
+class Evidence(_Answer):
+    """What backs an argument. ``path``/``line``/``section``/``quote`` are checked without AI.
+
+    Read leniently: one badly formed entry must not throw away a paid answer.
+    """
+
+    basis: Annotated[Basis, BeforeValidator(_basis)]
     path: str | None = None
-    line: int | None = None
+    line: Annotated[int | None, BeforeValidator(_line)] = None
     section: str | None = None
     quote: str | None = None
 

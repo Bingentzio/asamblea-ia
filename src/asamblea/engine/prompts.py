@@ -165,6 +165,11 @@ def _reads(profile: Profile) -> str:
         )
     if "all" in profile.reads:
         return "You read everything sent, in depth: go through it and cite the exact lines."
+    if profile.reads == ["structure"]:
+        return (
+            "You read only the list of files, not their content: judge the design as a whole "
+            "from it, and do not guess what a file says."
+        )
     names = [MATERIAL_NAMES[m] for m in profile.reads]
     listed = ", ".join(names[:-1]) + f" and {names[-1]}" if len(names) > 1 else names[0]
     return (
@@ -268,13 +273,16 @@ def _material_in_rounds(state: ReviewState, profile: Profile) -> str:
     if not state.files or not profile.reads:
         return ""
     paths = visible_files(state, profile)
-    listed = list(state.files) if "structure" in profile.reads else paths
     parts = []
-    if listed:
+    if paths:
         parts.append(
             "Your files. If you can read files, they are in your working folder, read only; "
-            "otherwise rely on the fragments below.\n" + "\n".join(_listing(state, listed))
+            "otherwise rely on the fragments below.\n" + "\n".join(_listing(state, paths))
         )
+    others = [p for p in state.files if p not in set(paths)]
+    if "structure" in profile.reads and others:
+        # Names only: these are not in the working folder.
+        parts.append("The other files of this review, by name only:\n" + "\n".join(_listing(state, others)))
     if paths:
         parts.append(_cited_fragments(state, set(paths)))
     return "\n\n".join(parts)

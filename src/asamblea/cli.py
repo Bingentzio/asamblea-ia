@@ -75,7 +75,8 @@ def serve(settings: Settings, open_browser: bool = True) -> int:
 
     from asamblea.web.app import SHUTDOWN_GRACE_SECONDS, create_app
 
-    url = f"http://{settings.host}:{settings.port}"
+    host = f"[{settings.host}]" if ":" in settings.host else settings.host  # IPv6
+    url = f"http://{host}:{settings.port}"
     print(text("cli.starting", url=url), flush=True)
     print(text("cli.data_dir", path=settings.data_dir), flush=True)
     server = uvicorn.Server(

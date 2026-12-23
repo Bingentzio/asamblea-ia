@@ -3,7 +3,7 @@
 // What the person opens or closes is remembered in `folds` across redraws.
 import { avatar, evidenceLine, speakerOf, stanceBadge, voteLabel } from "../../components.js";
 import { h } from "../../dom.js";
-import { t } from "../../texts.js";
+import { t, tn } from "../../texts.js";
 
 export function statementsList(view, folds) {
   if (!view.statements.length) return null;
@@ -27,7 +27,7 @@ export function statementsList(view, folds) {
           { onClick: (event) => folds.set(round, !event.currentTarget.parentElement.open) },
           h("strong", {}, roundTitle(round)),
           " ",
-          h("span", { class: "muted" }, t("ui.room.statement_count", { n: said.length })),
+          h("span", { class: "muted" }, tn("ui.room.statement_count", said.length, { n: said.length })),
         ),
         said.map((s) => statementCard(view, s)),
       );

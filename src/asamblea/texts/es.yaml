@@ -4,7 +4,6 @@
 app:
   name: Asamblea
   tagline: La app prepara la decisión. Quien decide eres tú.
-  under_construction: En construcción. De momento solo están el catálogo de participantes y la conexión demo.
 
 cli:
   starting: "Asamblea arrancando en {url} (Ctrl+C para pararla)"
@@ -44,9 +43,6 @@ categories:
   warehouse: Almacén
   games: Juegos
 
-packs:
-  warehouse: Paquete almacén
-  games: Paquete juegos
 
 reads:
   all: Todo, a fondo
@@ -61,22 +57,22 @@ reads:
 
 reads_short:
   all: Todo
-  docs: Docs
-  frontend: Front
-  backend: Back
+  docs: Documentos
+  frontend: Interfaz
+  backend: Servidor
   tests: Pruebas
-  config: Infra
+  config: Configuración
   structure: Estructura
   question: Pregunta
   web: Internet
 
 # The kind of each file, in the list of files to send.
 file_kinds:
-  docs: Docs
-  frontend: Front
-  backend: Back
-  tests: Pruebas
-  config: Infra
+  docs: Documento
+  frontend: Interfaz
+  backend: Servidor
+  tests: Prueba
+  config: Configuración
   other: Otros
 
 face_styles:
@@ -89,11 +85,6 @@ stubbornness:
   medium: Cambia de opinión con buenos argumentos
   high: Le cuesta mucho cambiar de opinión
 
-connection_kinds:
-  demo: Demo (respuestas de ejemplo, sin cuenta ni gasto)
-  claude_api: API de Claude
-  openai_api: API de OpenAI
-  claude_code: Claude Code
 
 sample_project:
   name: Proyecto de ejemplo
@@ -117,6 +108,7 @@ errors:
     round_count: Las rondas van de 1 a 4.
     decision_missing: Escribe en cada punto la decisión que quieres validar.
     call_limit: El tope tiene que ser de al menos una llamada.
+    call_limit_needed: Con una suscripción hace falta un tope de llamadas, porque no se paga por uso.
     connection_missing: No existe esa conexión.
     profile_missing: Alguno de los ponentes ya no existe.
     folder_missing: No se encuentra una de las carpetas del proyecto.
@@ -135,6 +127,9 @@ errors:
     name_missing: Ponle un nombre a la conexión.
     name_taken: Ya hay una conexión con ese nombre.
     demo_stays: La conexión demo no se quita. La usa el proyecto de ejemplo.
+    in_use: >-
+      Hay una asamblea sin terminar con esta conexión. Termínala o bórrala antes, porque sin
+      su conexión ya no se podría reanudar.
 
 review_types:
   validate_decision: Validar una decisión
@@ -326,7 +321,6 @@ ui:
     builtin: De serie
     yours: Tuya
     builtin_note: Ficha de serie. No se cambia; duplícala para tener una copia tuya que sí puedes cambiar.
-    yours_note: Copia tuya, editable.
     new: Nueva ficha
     free_text: Escribir en texto libre
     free_text_hint: Escribe con tus palabras qué es, qué le preocupa y qué miraría. Se guarda tal cual, sin IA.
@@ -360,7 +354,7 @@ ui:
       review_focus: Qué revisa
       one_per_line: Una cosa por línea.
       experience: Experiencia
-      stubbornness: Le cuesta cambiar de opinión
+      stubbornness: Resistencia a cambiar de opinión
       sources: Fuentes que consulta
       model: Modelo de Claude
       face_style: Rasgos de la cara
@@ -436,6 +430,7 @@ ui:
     select_all: Todo
     select_none: Nada
     files_found: "{count} encontrados"
+    files_found_one: "1 encontrado"
     select_found: Marcarlos
     unselect_found: Desmarcarlos
     no_files_found: Ningún fichero tiene ese nombre.
@@ -449,8 +444,10 @@ ui:
     budget_hint: "Por defecto, {kb}. Más texto cuesta más y el modelo atiende peor a cada parte."
     options: Opciones
     options_summary: "Opciones: {rounds} rondas, {limit}"
+    options_summary_one: "Opciones: 1 ronda, {limit}"
     no_limit_summary: sin tope de llamadas
     limit_summary: "tope de {count} llamadas"
+    limit_summary_one: "tope de 1 llamada"
     rounds: Rondas
     pause: Parar entre rondas para que puedas pedir la palabra
     max_calls: Tope de llamadas
@@ -529,10 +526,11 @@ ui:
     title: Elige quién debate
     all: Todas
     selected: "{count} elegidos"
+    selected_one: "1 elegido"
     limit_reached: "Como mucho, {max} ponentes."
     done: Listo
-    search: Buscar por nombre o puesto
-    nobody_found: Nadie con ese nombre o puesto.
+    search: Buscar por nombre o rol
+    nobody_found: Nadie con ese nombre o rol.
   map:
     open: Mapa del debate
     title: Mapa del debate
@@ -545,7 +543,7 @@ ui:
     zoom_in: "+ Acercar"
     zoom_out: "− Alejar"
     fit: Encajar
-    how_to_move: Arrastra las caras para moverlas y el fondo para desplazar el mapa. La rueda del ratón acerca y aleja.
+    how_to_move: Arrastra las caras para moverlas y el fondo para desplazar el mapa. Ctrl y la rueda del ratón acercan y alejan; también los botones.
     empty: "Todavía no hay nada que dibujar: el mapa empieza con la primera ronda. Los informes previos no salen porque se escriben a ciegas."
     pick_title: Elige una flecha o una cara
     pick_hint: Verás aquí lo que se dijo. Las flechas que se repiten son más gruesas y llevan un número.
@@ -633,7 +631,6 @@ ui:
     preparing: "{name} prepara su intervención"
     preparing_turn: prepara su turno
     writing: redactando…
-    secretary_writing: La secretaria está redactando
     your_turn: Tienes la palabra
     your_turn_hint: "La asamblea te espera: añade un dato, corrige algo o sigue con la siguiente ronda."
     results: Resultado de la votación
@@ -648,11 +645,11 @@ ui:
     adjourn_confirm: ¿Levantar la sesión? La secretaria redactará el acta con lo hablado hasta ahora.
     statements: Intervenciones
     statement_count: "· {n} intervenciones"
+    statement_count_one: "· 1 intervención"
     nobody_yet: Todavía no ha hablado nadie.
     report: Informe previo
     round: "Ronda {n}"
     answers: "a {name}"
-    about_proposal: sobre la propuesta
     evidence: Respaldo
     risks: Riesgos
     changed_position: "Cambia de postura. Le convenció: {by}"
@@ -699,6 +696,7 @@ ui:
     unchanged: "(sin cambios: ninguna enmienda prosperó)"
     preferred: "prefería la {numbers}"
     alternatives_count: "Ver las {count} enmiendas, con quién las apoyaba y quién se opuso"
+    alternatives_count_one: "Ver la enmienda, con quién la apoyaba y quién se opuso"
     alternative_head: "Enmienda {number} · punto {item} · de {name} · {why}"
     incorporated_head: "Enmienda {number} · de {name} · entró en el texto final"
     spending_title: Gasto

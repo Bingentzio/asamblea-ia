@@ -87,7 +87,7 @@ function connectionNote({ state, form }) {
   return h("span", { class: "strong" }, t("ui.project.account", { who: accountName(account.data) }));
 }
 
-/** The four kinds of review, and under them when to choose the one chosen. */
+/** The kinds of review, and under them when to choose the one chosen. */
 function typeChooser({ form, setReviewType }) {
   return h(
     "div",

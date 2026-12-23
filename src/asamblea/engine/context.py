@@ -40,8 +40,10 @@ SKIPPED_DIRS = frozenset({
 SECRET_FILE_PATTERNS = (
     ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore",
     "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*.crt", "*.cer",
-    ".netrc", ".npmrc", ".pypirc", "credentials*", "*secret*", "*.kdbx",
+    ".netrc", ".npmrc", ".pypirc", "credentials*", "*credentials*", "*secret*", "*.kdbx",
     "*.sqlite", "*.sqlite3", "*.db",
+    ".envrc", "*.tfvars", "*.tfvars.json", "*.tfstate", "*.tfstate.*", ".pgpass", ".htpasswd",
+    ".dockercfg", "kubeconfig*", "*.ovpn", "*.gpg", "*.asc",
 )
 
 
@@ -80,7 +82,8 @@ def is_document_path(path: str) -> bool:
 
 def _read_text(path: Path) -> str | None:
     try:
-        if path.stat().st_size > MAX_FILE_BYTES:
+        # Only regular files: reading a named pipe or a device would never end.
+        if not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
             return None
         data = path.read_bytes()
     except OSError:

@@ -37,3 +37,12 @@ def test_objections_keep_the_amendment_number_when_the_model_copies_the_whole_li
     objections = ["Amendment 11 on item 3 by devils-advocate", "12", 13, "ninguna", True]
     text = json.dumps({"items": [{**item, "objects_to_amendments": objections}]})
     assert parse_answer(text, StatementAnswer).items[0].objects_to_amendments == [11, 12, 13]
+
+
+def test_one_badly_formed_citation_does_not_throw_the_answer_away():
+    from asamblea.engine.schemas import Evidence
+
+    assert Evidence.model_validate({"basis": "code", "line": "12-14"}).line == 12
+    assert Evidence.model_validate({"basis": "code", "line": "cerca del final"}).line is None
+    assert Evidence.model_validate({"basis": "url"}).basis == "web"
+    assert Evidence.model_validate({"basis": "intuición"}).basis == "assumption"

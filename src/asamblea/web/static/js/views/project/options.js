@@ -1,6 +1,6 @@
 // Folded advanced options of the convene form, with sensible values by default.
 import { h } from "../../dom.js";
-import { t } from "../../texts.js";
+import { t, tn } from "../../texts.js";
 
 const ROUND_CHOICES = [1, 2, 3, 4];
 const QUICK_MODE = { speakers: 3, rounds: 1 };
@@ -11,9 +11,9 @@ export function options({ state, form, redraw, changed }) {
   const fallback = state.preview?.default_max_calls ?? null;
   const typed = Number.parseInt(form.max_calls, 10);
   const limit = typed > 0 ? typed : fallback;
-  const summary = t("ui.project.options_summary", {
+  const summary = tn("ui.project.options_summary", form.rounds, {
     rounds: form.rounds,
-    limit: limit ? t("ui.project.limit_summary", { count: limit }) : t("ui.project.no_limit_summary"),
+    limit: limit ? tn("ui.project.limit_summary", limit, { count: limit }) : t("ui.project.no_limit_summary"),
   });
 
   const rounds = h(

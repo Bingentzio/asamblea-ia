@@ -2,7 +2,7 @@
 // category and searched by name or role.
 import { byName, filterCards, profileCard, profileSearch } from "../components.js";
 import { h, mount } from "../dom.js";
-import { t } from "../texts.js";
+import { t, tn } from "../texts.js";
 
 /**
  * profiles: profiles available in the project. selected: ids already chosen.
@@ -31,6 +31,8 @@ export function openPicker({ profiles, selected, max, highlightTags = [], onDone
     }
     warning.hidden = true;
     render();
+    // The cards are drawn again: keep the keyboard on the one just chosen.
+    body.querySelector(`li[data-id="${CSS.escape(id)}"] button`)?.focus();
   }
 
   function search(value) {
@@ -39,7 +41,7 @@ export function openPicker({ profiles, selected, max, highlightTags = [], onDone
   }
 
   function render() {
-    counter.textContent = t("ui.picker.selected", { count: chosen.length });
+    counter.textContent = tn("ui.picker.selected", chosen.length, { count: chosen.length });
     list = h(
       "ul",
       { class: "catalogue" },
@@ -69,9 +71,11 @@ export function openPicker({ profiles, selected, max, highlightTags = [], onDone
                 type: "button",
                 class: "chip",
                 "aria-pressed": String(category === key),
+                "data-category": key,
                 onClick: () => {
                   category = key;
                   render();
+                  body.querySelector(`[data-category="${CSS.escape(key)}"]`)?.focus();
                 },
               },
               key === "all" ? t("ui.picker.all") : t(`categories.${key}`),
