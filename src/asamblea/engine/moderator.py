@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import Literal
 
@@ -253,10 +254,28 @@ def findings_summary(state: ReviewState) -> list[dict]:
                 "text": finding.text,
                 "round": finding.round,
                 "raised_by": finding.raised_by,
+                # Of a deep reading: how its citations fared, by status.
+                "citations": dict(Counter(e.check_status for e in finding.evidence if e.check_status)),
                 **{k: status[k] for k in ("confirmed_by", "qualified_by", "rebutted_by", "seen_by_one")},
             }
         )
     return found
+
+
+def uncited_files(state: ReviewState) -> list[str]:
+    """Files that were sent and that nothing cites: neither the reading nor any speaker
+    pointed at them, so nothing said in the review can be traced to them. It does not
+    prove nobody read them; it says where the review leaves no trace."""
+    cited: set[str] = set()
+    evidence = [e for s in state.statements for st in s.all_stances for e in st.evidence]
+    evidence += [e for f in state.findings for e in f.evidence]
+    for record in evidence:
+        for path in (record.path, record.found_path):
+            if path:
+                cited.add(path.strip().removeprefix("./"))
+    if not cited:
+        return []  # Nothing was cited at all: the list would be every file and say nothing.
+    return sorted(path for path in state.files if path not in cited)
 
 
 def nothing_to_debate(state: ReviewState, after_round: int) -> str | None:

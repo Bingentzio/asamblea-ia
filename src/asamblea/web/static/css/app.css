@@ -1011,6 +1011,11 @@ a.book-task-text:hover { text-decoration: underline; }
 /* The deep reading: a card of its own between the person's panel and the proposal. */
 .card.reading { margin-bottom: 20px; }
 .card.reading ul, .card.reading ol { margin: 6px 0 14px; }
+/* The hours added up by the app; in the tone of a rebuttal when they go over what is available. */
+ul.effort { list-style: none; padding: 10px 14px; border-radius: 10px; background: var(--support-soft); }
+ul.effort.over { background: var(--rebut-soft); font-weight: 600; }
+.badge.citation-found { background: var(--support-soft); border-color: var(--support); color: var(--support); }
+.badge.citation-missing { background: var(--rebut-soft); border-color: var(--rebut); color: var(--rebut); }
 .findings > details > summary { cursor: pointer; padding: 12px 16px; background: var(--surface);
   border: 2px solid var(--ink); border-radius: 12px; }
 .finding-list { margin: 12px 0 0; padding-left: 28px; display: grid; gap: 10px; }

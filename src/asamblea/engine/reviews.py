@@ -90,6 +90,8 @@ class ConveneRequest(BaseModel):
     included_paths: list[str] | None = None
     # Characters sent whole in each initial report (an advanced option).
     context_budget: int = Field(MAX_CONTEXT_CHARS, ge=MIN_CONTEXT_BUDGET, le=MAX_CONTEXT_BUDGET)
+    # Hours of work available for what is decided: the app says when the plan goes over.
+    hours_available: float | None = Field(None, gt=0, le=100_000)
     language: str = "es"
     # Library documents the person unticked before launching.
     excluded_documents: list[int] = []
@@ -256,8 +258,9 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
         review_id = conn.execute(
             "INSERT INTO review (project_id, question, review_type, connection_id, language,"
             " rounds_planned, pause_between_rounds, close_early, max_calls, code_commits,"
-            " context_left_out, created_at, updated_at, deep_reading, rounds_allowed)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " context_left_out, created_at, updated_at, deep_reading, rounds_allowed,"
+            " hours_available)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 project.id,
                 request.question,
@@ -275,6 +278,7 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
                 int(request.deep_reading),
                 # After the reading the person decides: no round is allowed until then.
                 0 if request.deep_reading and not request.assembly_after_reading else 1,
+                request.hours_available,
             ),
         ).lastrowid
         # The project remembers the connection it last convened with.

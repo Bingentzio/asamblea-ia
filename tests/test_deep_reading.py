@@ -130,3 +130,87 @@ def test_whoever_votes_for_the_text_does_not_object_to_it(db, convene, scripted)
     item_id = state.items[0].id
     assert moderator.unanswered_objections(state, item_id) == []
     assert moderator.item_outcome(state, item_id) == "agreement"
+
+
+# --- what the app works out without AI -------------------------------------------------
+
+
+def test_hours_are_read_from_what_people_write():
+    from asamblea.engine.effort import hours
+
+    assert hours("2 horas") == 2
+    assert hours("1,5 horas") == 1.5
+    assert hours("0.5 h") == 0.5
+    assert hours("45 min") == 0.75
+    assert hours("1 hora y 30 minutos") == 1.5
+    assert hours("media hora") == 0.5
+    assert hours("2-3 horas") == 3  # A range counts by its higher figure.
+    assert hours("") is None and hours("poco") is None  # No figure: never guessed.
+
+
+def test_the_app_adds_up_the_hours_and_says_when_they_go_over(db, convene, scripted):
+    reading = {"_top": {"plan": [{"step": "Uno", "effort": "2 h"}, {"step": "Dos", "effort": "1,5 horas"},
+                                 {"step": "Tres", "effort": "ya veremos"}]}}
+    amendment = {"new_text": "Avisar si fallan los cinco.", "effort": "1 hora"}
+    provider = scripted({("deep_reading", None, None): reading,
+                         ("statement", "qa", 1): {"amendment": amendment}})
+    review_id = convene(deep_reading=True, assembly_after_reading=True, pause_between_rounds=False,
+                        hours_available=4)
+    state = ReviewRunner(db, provider).run(review_id)
+    from asamblea.engine import effort
+
+    work = effort.summary(state)
+    assert (work["plan_hours"], work["amendment_hours"], work["total_hours"]) == (3.5, 1, 4.5)
+    assert (work["available"], work["over_by"], work["without_figure"]) == (4, 0.5, 1)
+    markdown = minutes.get_minutes(db, review_id)["markdown"]
+    assert "4,5 h en total: 3,5 h del plan y 1 h de las enmiendas que entraron." in markdown
+    assert "Se pasa 0,5 h de las 4 h disponibles" in markdown
+    assert "Pasos o enmiendas sin cifra en horas, que no se cuentan: 1." in markdown
+    # The reader is told the limit; the speakers, the sum so far.
+    assert "the person has 4 hours in all" in provider.requests[0].prompt
+    voting = [r for r in provider.requests if r.task == "statement" and r.round == 2]
+    # While they vote the amendment is still pending: it counts towards the limit all the same.
+    assert "3.5 h in all" in voting[0].prompt and "would add 1 h" in voting[0].prompt
+    assert "0.5 h over" in voting[0].prompt
+
+
+def test_the_citations_of_the_reading_are_checked(db, convene, scripted):
+    findings = [
+        {"item": 1, "text": "Reintenta cinco veces", "evidence": VERIFIED},
+        {"item": 1, "text": "Reintenta sin fin",
+         "evidence": [{"basis": "code", "path": "app.py", "line": 3, "quote": "retry_forever()"}]},
+    ]
+    provider = scripted({("deep_reading", None, None): {"_top": {"findings": findings}}})
+    review_id = convene(deep_reading=True, assembly_after_reading=True, pause_between_rounds=False)
+    state = ReviewRunner(db, provider).run(review_id)
+    found, missing = state.findings[:2]
+    assert [e.check_status for e in found.evidence] == ["verified"]
+    assert [e.check_status for e in missing.evidence] == ["not_found"]
+    # The speakers are told which citation the app could not find.
+    first = next(r for r in provider.requests if r.task == "statement")
+    assert "did NOT find its citation" in first.prompt and "found its citation" in first.prompt
+    result = minutes.get_minutes(db, review_id)
+    assert "Su cita no se ha encontrado en los ficheros" in result["markdown"]
+    assert result["payload"]["citation_status"]["verified"] >= 1
+
+
+def test_the_minutes_list_the_files_nothing_cites(db, convene, scripted, project_folder):
+    (project_folder / "forgotten.py").write_text("LIMIT = 3\n", encoding="utf-8")
+    findings = [{"item": 1, "text": "Reintenta cinco veces", "evidence": VERIFIED}]
+    provider = scripted({("deep_reading", None, None): {"_top": {"findings": findings}}})
+    review_id = convene(deep_reading=True)
+    ReviewRunner(db, provider).run(review_id)
+    minutes.keep_reading(db, review_id)
+    result = minutes.get_minutes(db, review_id)
+    assert "forgotten.py" in result["payload"]["uncited_files"]
+    assert "app.py" not in result["payload"]["uncited_files"]
+    assert "## Ficheros que nadie citó" in result["markdown"]
+
+
+def test_without_any_citation_no_file_is_listed_as_uncited(db, convene, scripted):
+    review_id = convene(deep_reading=True)
+    ReviewRunner(db, scripted()).run(review_id)
+    minutes.keep_reading(db, review_id)
+    result = minutes.get_minutes(db, review_id)
+    assert result["payload"]["uncited_files"] == []
+    assert "Ficheros que nadie citó" not in result["markdown"]

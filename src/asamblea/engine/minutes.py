@@ -16,7 +16,7 @@ from collections import Counter
 from datetime import date
 from typing import Literal
 
-from asamblea.engine import moderator
+from asamblea.engine import effort, moderator
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.errors import NotFound
 from asamblea.engine.schemas import MinutesDraft, MinutesItem, TaskInput
@@ -78,6 +78,7 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
             }
         )
     evidence = [e for s in state.statements for st in s.all_stances for e in st.evidence]
+    evidence += [e for f in state.findings for e in f.evidence]  # The deep reading's citations.
     return {
         "secretary": draft.model_dump(),
         "items": items,
@@ -88,6 +89,10 @@ def build_payload(state: ReviewState, draft: MinutesDraft, outcomes: dict[int, s
         # The deep reading the review started with, and whether nobody debated it.
         "reading": state.reading,
         "read_only": bool(state.reading) and not state.statements,
+        # The hours of the plan and the amendments, added up, against those available.
+        "effort": effort.summary(state),
+        # Files sent that nothing cites: where the review leaves no trace.
+        "uncited_files": moderator.uncited_files(state),
         "speakers": {p.id: p.label for p in state.speakers},
         "files_sent": len(state.files),
         "files_on_request": len(state.files_on_request),
@@ -242,6 +247,7 @@ def render_markdown(
     out += _tasks(payload)
     out += _ballot(state, payload)
     out += _disagreements(payload)
+    out += _effort(payload)
     out += _findings(payload)
     out += _section("change_minds", [w for item in payload["items"] for w in item["what_would_change_minds"]])
     out += _section("assumptions", payload["secretary"]["assumptions_to_check"])
@@ -250,6 +256,7 @@ def render_markdown(
     out += _section("alternatives", alternatives)
     out += _contribution(payload)
     out += _evidence(payload)
+    out += _uncited(payload)
     out += _context(state, payload)
     out += [
         "",
@@ -346,6 +353,48 @@ def _reading(payload: dict) -> list[str]:
             effort = f" ({step['effort']})" if step.get("effort") else ""
             out.append(f"{number}. {step['step']}{effort}")
     return out
+
+
+def _hours(value: float) -> str:
+    return f"{value:g}".replace(".", text("numbers.decimal_separator"))
+
+
+def effort_lines(work: dict) -> list[str]:
+    """The sum of the work, as sentences: the screens and the Markdown say the same."""
+    lines = [text(
+        "minutes.effort_total",
+        total=_hours(work["total_hours"]), plan=_hours(work["plan_hours"]),
+        amendments=_hours(work["amendment_hours"]),
+    )]
+    if work["available"] is not None:
+        key = "minutes.effort_over" if work["over_by"] else "minutes.effort_within"
+        lines.append(text(key, available=_hours(work["available"]), over=_hours(work["over_by"])))
+    if work["without_figure"]:
+        lines.append(text("minutes.effort_without_figure", count=work["without_figure"]))
+    return lines
+
+
+def _effort(payload: dict) -> list[str]:
+    """How much work the plan and the amendments add up to. Older minutes lack it."""
+    work = payload.get("effort")
+    if not work:
+        return []
+    return ["", f"## {text('minutes.effort')}", "", text("minutes.effort_note"), "",
+            *[f"- {line}" for line in effort_lines(work)]]
+
+
+MAX_UNCITED_LISTED = 25
+
+
+def _uncited(payload: dict) -> list[str]:
+    files = payload.get("uncited_files")
+    if not files:
+        return []
+    listed = [f"`{path}`" for path in files[:MAX_UNCITED_LISTED]]
+    if len(files) > MAX_UNCITED_LISTED:
+        listed.append(text("minutes.uncited_more", count=len(files) - MAX_UNCITED_LISTED))
+    return ["", f"## {text('minutes.uncited')}", "", text("minutes.uncited_note"), "",
+            *[f"- {line}" for line in listed]]
 
 
 def _decision_as_taken(item: dict) -> list[str]:
@@ -504,6 +553,11 @@ def finding_line(finding: dict, names: dict[str, str]) -> str:
     for key in ("confirmed_by", "qualified_by", "rebutted_by"):
         if finding[key]:
             line += " " + text(f"minutes.finding_{key}", names=_who(finding[key], names))
+    checks = finding.get("citations") or {}
+    if checks.get("not_found"):
+        line += " " + text("minutes.finding_citation_not_found")
+    elif checks.get("verified") or checks.get("found_elsewhere"):
+        line += " " + text("minutes.finding_citation_found")
     return line
 
 

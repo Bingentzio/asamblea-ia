@@ -28,6 +28,15 @@ export function findingsList(view, folds) {
   );
 }
 
+/** Of a deep reading: whether the app found what the finding cites. */
+function citationBadge(checks) {
+  if (checks?.not_found) return h("span", { class: "badge citation-missing" }, t("ui.room.citation_not_found"));
+  if (checks?.verified || checks?.found_elsewhere) {
+    return h("span", { class: "badge citation-found" }, t("ui.room.citation_found"));
+  }
+  return null;
+}
+
 function findingRow(view, finding) {
   const said = (stance, ids) =>
     ids.length ? h("span", { class: "finding-said" }, stanceBadge(stance), " ", names(view, ids)) : null;
@@ -51,6 +60,7 @@ function findingRow(view, finding) {
         ? h("span", { class: "badge alone" },
             t(finding.raised_by.length ? "ui.room.finding_seen_by_one" : "ui.room.finding_unchecked"))
         : null,
+      citationBadge(finding.citations),
       said("support", finding.confirmed_by),
       said("qualify", finding.qualified_by),
       said("rebut", finding.rebutted_by),

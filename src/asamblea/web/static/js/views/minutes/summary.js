@@ -27,11 +27,13 @@ export function minutesSummary(view, minutes) {
     tasks(view, secretary.tasks),
     readOnly ? null : ballot(view, items), // With the reading alone, no speaker voted.
     disagreements(view, minutes.payload),
+    effortBlock(view, minutes.payload.effort),
     findings(view, minutes.payload.findings, readOnly),
     assumptions(secretary.assumptions_to_check),
     alternatives(view, items),
     readOnly ? null : contribution(view, minutes.payload.contribution, Boolean(reading)),
     backing(minutes.payload.evidence_basis),
+    uncited(minutes.payload.uncited_files),
   ];
 }
 
@@ -139,6 +141,8 @@ function findingLine(view, finding) {
   for (const key of ["confirmed_by", "qualified_by", "rebutted_by"]) {
     if (finding[key].length) parts.push(t(`minutes.finding_${key}`, { names: who(finding[key]) }));
   }
+  if (finding.citations?.not_found) parts.push(t("minutes.finding_citation_not_found"));
+  else if (finding.citations?.verified || finding.citations?.found_elsewhere) parts.push(t("minutes.finding_citation_found"));
   return parts.join(" ");
 }
 
@@ -390,6 +394,36 @@ function disagreements(view, payload) {
   ];
   if (!lines.length) return null;
   return section("disagreements", t("minutes.disagreements"), list(lines));
+}
+
+/** The hours of the plan and the amendments, added up without AI. */
+function effortBlock(view, work) {
+  if (!work || !view.effort_lines?.length) return null;
+  return section(
+    "effort",
+    t("minutes.effort"),
+    h("p", { class: "small muted" }, t("minutes.effort_note")),
+    h("ul", { class: work.over_by ? "effort over" : "effort" }, view.effort_lines.map((line) => h("li", {}, line))),
+  );
+}
+
+const MAX_UNCITED_LISTED = 25;
+
+/** Files sent that nothing cites: where the review leaves no trace. */
+function uncited(files) {
+  if (!files?.length) return null;
+  const rest = files.length - MAX_UNCITED_LISTED;
+  return section(
+    "uncited",
+    t("minutes.uncited"),
+    h("p", { class: "small muted" }, t("minutes.uncited_note")),
+    h(
+      "ul",
+      { class: "small" },
+      files.slice(0, MAX_UNCITED_LISTED).map((path) => h("li", {}, h("code", {}, path))),
+      rest > 0 ? h("li", {}, t("minutes.uncited_more", { count: rest })) : null,
+    ),
+  );
 }
 
 function assumptions(lines) {

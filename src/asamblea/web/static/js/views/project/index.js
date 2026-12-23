@@ -60,6 +60,7 @@ export function showProject(main, projectId) {
     deep_reading: true, // One reader reads everything first; the person then decides.
     close_early: true, // Go to the vote as soon as nothing is left to debate.
     max_calls: "",
+    hours_available: "", // Hours of work the person has; the app says when the plan goes over.
     connection_id: null,
     selected: new Set(), // Paths of the files ticked.
     budget: 0, // Characters sent whole in each initial report (advanced option).
@@ -306,6 +307,7 @@ export function showProject(main, projectId) {
       deep_reading: form.deep_reading,
       close_early: form.close_early,
       max_calls: maxCalls > 0 ? maxCalls : null,
+      hours_available: Number.parseFloat(form.hours_available) > 0 ? Number.parseFloat(form.hours_available) : null,
       context_budget: form.budget,
       // In the order they are listed, which is the order they are sent in.
       included_paths: state.files.filter((f) => form.selected.has(f.path)).map((f) => f.path),

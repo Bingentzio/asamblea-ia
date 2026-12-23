@@ -173,7 +173,8 @@ class DemoProvider:
                 for item in review.items
             ],
             "findings": [
-                {"item": review.items[i % len(review.items)].position, "text": risk}
+                {"item": review.items[i % len(review.items)].position, "text": risk,
+                 "evidence": self._evidence(rng, review)}
                 for i, risk in enumerate(risks)
             ],
             "plan": read["plan"],

@@ -302,6 +302,17 @@ minutes:
   read_only_outcome: Sin asamblea
   item_short: "Punto {position}"
   finding_from_reading: "Lo señaló la lectura a fondo."
+  finding_citation_found: "Su cita existe en los ficheros."
+  finding_citation_not_found: "Su cita no se ha encontrado en los ficheros: compruébalo."
+  effort: Trabajo que suma
+  effort_note: "Sumado por la app, sin IA, con las horas que dan el plan de la lectura y las enmiendas incorporadas."
+  effort_total: "{total} h en total: {plan} h del plan y {amendments} h de las enmiendas que entraron."
+  effort_within: "Cabe en las {available} h disponibles."
+  effort_over: "Se pasa {over} h de las {available} h disponibles: hay que decidir qué se deja fuera."
+  effort_without_figure: "Pasos o enmiendas sin cifra en horas, que no se cuentan: {count}."
+  uncited: Ficheros que nadie citó
+  uncited_note: "Se enviaron, pero ninguna cita de la lectura ni del debate apunta a ellos. No prueba que nadie los leyera: dice dónde la revisión no deja rastro."
+  uncited_more: "y {count} más"
   supported_by: "La apoyaban: {names}."
   objected_by: "Se opusieron: {names}."
   preferred: "Prefería la enmienda {numbers}, que quedó fuera."
@@ -541,6 +552,8 @@ ui:
     estimate_reading: "1 llamada para la lectura; unas {calls} en total si después va a la asamblea"
     max_calls: Tope de llamadas
     max_calls_hint: Vacío para no poner tope.
+    hours_available: Horas de trabajo disponibles
+    hours_available_hint: "Opcional. La app suma las horas del plan y de las enmiendas, y avisa si se pasan."
     max_calls_default_hint: "Vacío: se para en {count} llamadas, un poco más de lo previsto. Después puedes seguir."
     quick_mode: "Modo rápido: 3 ponentes y 1 ronda"
     estimate: "Unas {calls} llamadas (unos {tokens} tokens)"
@@ -801,6 +814,8 @@ ui:
     amendment_effort: "Trabajo que añade: {effort}."
     findings_note_reading: "Lo que afirma la lectura a fondo y lo que añade el debate, cada cosa una vez. Las rondas tratan de esta lista."
     finding_unchecked: Nadie lo ha comprobado
+    citation_found: Su cita existe
+    citation_not_found: Cita no encontrada
     phase_proposal: Propuesta
     phase_round: "Ronda {n}"
     phase_minutes: Acta
