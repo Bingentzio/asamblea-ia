@@ -1,7 +1,7 @@
 // The minutes as the person reads them: the result first, then agreements,
 // tasks, votes, disagreements and what they rest on. Built from the minutes'
 // data, not from their text. The full text stays one click away.
-import { speakerOf, voteLabel } from "../../components.js";
+import { speakerOf, voteLabel, isExploring } from "../../components.js";
 import { h } from "../../dom.js";
 import { t, tn } from "../../texts.js";
 
@@ -18,17 +18,9 @@ const BASIS_ORDER = ["code", "document", "person", "web", "general_knowledge", "
 
 export function minutesSummary(view, minutes) {
   const { secretary, items, reading, read_only: readOnly } = minutes.payload;
-  return [
-    resultCard(view, minutes.payload),
-    attentionBlock(minutes.attention),
-    readingBlock(reading, readOnly),
-    secretary.idea ? ideaBlock(secretary.idea) : null,
-    secretary.options?.length ? optionsBlock(secretary.options, secretary.recommended) : null,
-    agreements(view, items),
-    tasks(view, secretary.tasks),
-    readOnly ? null : ballot(view, items), // With the reading alone, no speaker voted.
-    disagreements(view, minutes.payload),
-    effortBlock(view, minutes.payload.effort),
+  // What it takes to decide first; what it rests on is folded below, as in the Markdown.
+  const detail = [
+    readOnly ? null : readingBlock(reading, readOnly),
     findings(view, minutes.payload.findings, readOnly),
     assumptions(secretary.assumptions_to_check),
     alternatives(view, items),
@@ -36,8 +28,32 @@ export function minutesSummary(view, minutes) {
     speakersBlock(view, minutes.payload.speakers_contribution),
     backing(minutes.payload.evidence_basis),
     uncited(minutes.payload.uncited_files),
+  ].filter(Boolean);
+  return [
+    resultCard(view, minutes.payload),
+    attentionBlock(minutes.attention),
+    readOnly ? readingBlock(reading, readOnly) : null, // Alone, its order of work is the plan.
+    secretary.idea ? ideaBlock(secretary.idea) : null,
+    secretary.options?.length ? optionsBlock(secretary.options, secretary.recommended) : null,
+    agreements(view, items),
+    tasks(view, secretary.tasks),
+    // With the reading alone, no speaker voted.
+    readOnly ? null : ballot(view, items),
+    disagreements(view, minutes.payload),
+    effortBlock(view, minutes.payload.effort),
+    detail.length
+      ? h(
+          "details",
+          { class: "annex", open: annexOpen, onToggle: (event) => (annexOpen = event.target.open) },
+          h("summary", {}, h("strong", {}, t("minutes.annex")), h("span", { class: "small muted" }, " ", t("minutes.annex_note"))),
+          detail,
+        )
+      : null,
   ];
 }
+
+// Whether the person opened the annex: kept while the screen redraws (a vote, a correction).
+let annexOpen = false;
 
 /** The first sentence, as a headline, and the rest. A dot inside a word (notifications.py) does not end it. */
 function splitHeadline(text) {
@@ -58,7 +74,7 @@ function resultCard(view, payload) {
     rest ? h("p", { class: "lead" }, rest) : null,
     answers(items),
     items.map(decisionAsTaken),
-    finalProposals(items, payload.read_only),
+    secretary.options?.length ? null : finalProposals(items, payload.read_only),
     h(
       "div",
       { class: `confidence tone-${colour}` },
@@ -107,13 +123,23 @@ function answers(items) {
 }
 
 /** The text a vote is about, always beside the vote: it may not be what the person raised. */
-export function votedText(item) {
+/** A proposal with its amendments is one long paragraph: shown a sentence per line when long. */
+function asSentences(value) {
+  const parts = value
+    .split("\n")
+    .flatMap((line) => line.split(/(?<=[.!?…»])\s+(?=[A-ZÁÉÍÓÚÑ¿¡«"])/))
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length < 3 ? value : h("ul", { class: "sentences" }, parts.map((part) => h("li", {}, part)));
+}
+
+export function votedText(item, exploring = false) {
   if (!item?.final_proposal) return null;
   return h(
     "div",
     { class: "voted-text" },
-    h("div", { class: "label" }, t("minutes.text_voted")),
-    h("blockquote", { tabindex: "0" }, item.final_proposal),
+    h("div", { class: "label" }, t(exploring ? "minutes.options_on_table" : "minutes.text_voted")),
+    h("blockquote", { tabindex: "0" }, asSentences(item.final_proposal)),
   );
 }
 
@@ -128,10 +154,10 @@ function finalProposals(items, readOnly) {
     h("div", { class: "label" }, t(changed ? "ui.minutes.voted_text" : "ui.minutes.final_proposal")),
     items.map((item) =>
       h(
-        "p",
-        {},
+        "div",
+        { class: "proposal-text" },
         several ? h("strong", {}, t("ui.room.item_number", { n: item.position }), " ") : null,
-        item.final_proposal,
+        asSentences(item.final_proposal),
         item.incorporated.length
           ? h("span", { class: "small muted" }, " ", t("ui.minutes.amended", { count: item.incorporated.length }))
           : readOnly ? null : h("span", { class: "small muted" }, " ", t("ui.minutes.unchanged")),
@@ -381,8 +407,11 @@ function optionsBlock(options, recommended) {
               "tr",
               {},
               h("td", {}, h("strong", {}, o.name), o.what ? h("div", { class: "small muted" }, o.what) : null),
-              cells.map((k) => h("td", {}, o[k] || "")),
-              backed ? h("td", {}, (o.backed_by ?? []).join(", ")) : null,
+              // The label is what a narrow screen shows instead of the column heading.
+              cells.map((k) => h("td", { "data-label": t(`minutes.option_${k}`) }, o[k] || "")),
+              backed
+                ? h("td", { "data-label": t("minutes.option_backed_by") }, (o.backed_by ?? []).join(", "))
+                : null,
             ),
           ),
         ),
@@ -455,10 +484,12 @@ function ballot(view, items) {
   const voteOf = (kind, voterId, itemId) =>
     view.votes.find((v) => v.voter_kind === kind && v.agenda_item_id === itemId && (!voterId || v.voter_id === voterId));
   const several = items.length > 1;
-  const itemName = (item) => (several ? t("ui.room.item_number", { n: item.position }) : t("ui.minutes.vote"));
+  const exploring = isExploring(view);
+  const itemName = (item) =>
+    several ? t("ui.room.item_number", { n: item.position }) : t(exploring ? "ui.minutes.would_choose" : "ui.minutes.vote");
   return section("ballot",
-    t("minutes.ballot"),
-    h("p", { class: "small muted" }, t("ui.minutes.ballot_note")),
+    t(exploring ? "minutes.preferences" : "minutes.ballot"),
+    h("p", { class: "small muted" }, t(exploring ? "minutes.preferences_note" : "ui.minutes.ballot_note")),
     h(
       "table",
       { class: "ballot" },
@@ -474,6 +505,10 @@ function ballot(view, items) {
             items.map((item) => {
               const vote = voteOf("speaker", speaker.id, item.id);
               const wanted = item.votes.find((v) => v.voter_id === speaker.id)?.preferred ?? [];
+              if (exploring) {
+                return h("td", {}, vote ? h("strong", {}, vote.prefers || t("minutes.prefers_none")) : "—",
+                  vote?.reason ? h("span", { class: "small muted preferred" }, vote.reason) : null);
+              }
               return h(
                 "td",
                 {},
@@ -495,9 +530,8 @@ function ballot(view, items) {
         const mine = voteOf("person", null, item.id);
         return [
           several ? h("div", { class: "label" }, t("minutes.item_heading", { position: item.position, title: item.title })) : null,
-          votedText(item),
-          voteBar(t("ui.minutes.group_speakers"), item.speaker_votes),
-          voteBar(t("ui.minutes.group_you"), mine ? { [mine.vote]: 1 } : {}),
+          exploring ? null : voteBar(t("ui.minutes.group_speakers"), item.speaker_votes),
+          exploring ? null : voteBar(t("ui.minutes.group_you"), mine ? { [mine.vote]: 1 } : {}),
         ];
       }),
     ),

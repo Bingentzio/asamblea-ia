@@ -42,8 +42,10 @@ REVIEW_GOALS = {
         "Validate a decision that has already been taken. The proposal on each item is "
         "the decision itself: say whether it holds up and what could make it fail."
     ),
-    "code_review": "Review the code that was sent: bugs, risks and what should change.",
-    "propose_changes": "Propose changes or updates, and weigh their cost against their benefit.",
+    "code_review": (
+        "Review what was sent, code or documents, as it is: what is wrong, the risks, and what "
+        "should change. Weigh what each change costs against what it brings."
+    ),
     "assess_idea": (
         "Assess an idea. Do not give a plain yes or no: say what would have to be true, "
         "what is most doubtful, and the cheapest test that would check it."
@@ -51,7 +53,10 @@ REVIEW_GOALS = {
     "explore_options": (
         "Explore ways to do something. Bring concrete options, each from your own viewpoint, and "
         "compare them by what they cost, their risk and how long they take. Do not settle on one "
-        "unless the debate shows it is clearly better."
+        "unless the debate shows it is clearly better. What the person asks about is a starting "
+        "point, not a limit: an option may be to do something else, or not to do it at all, when "
+        "from your viewpoint that serves what the person is after better. Nobody votes here: at "
+        "the end each speaker says which option they would choose."
     ),
 }
 
@@ -59,11 +64,9 @@ REVIEW_GOALS = {
 STANCE_MEANING = {
     "validate_decision": "Your stance is on the decision of each item: support if it holds up, rebut if it "
     "should not stand, qualify if it holds only with changes.",
-    "code_review": "Your stance is on the code as it is for each item: support if it is fine, rebut if it "
-    "should change, qualify if it needs some changes. Point to the lines.",
-    "propose_changes": "Your stance is on whether to change what each item is about: support a change, "
-    "rebut if it is not worth its cost, qualify if only part of it is. "
-    "Say what each change costs and brings.",
+    "code_review": "Your stance is on what was sent, as it is, for each item: support if it is fine, "
+    "rebut if it should change, qualify if only part of it should. Point to the lines, and say what "
+    "each change costs and brings.",
     "assess_idea": "Your stance is on whether the idea is worth testing, not whether it will work: support, "
     "rebut or qualify. In your reason say what would have to be true and what you doubt most.",
     "explore_options": "In your reason propose one or two concrete options from your viewpoint: what to do, "
@@ -75,14 +78,44 @@ STANCE_MEANING = {
 # What the secretary's first proposal is in each kind of review. To validate a
 # decision there is no such call: the decision itself is the proposal.
 PROPOSAL_FOCUS = {
-    "code_review": "what to do with the code: the changes to make, or that it stays as it is",
-    "propose_changes": "the change to make, with its scope",
+    "code_review": "what to do: the changes to make, with their scope and what they cost, or that it "
+    "stays as it is",
     "assess_idea": "the next step, not a yes or no to the idea: the cheapest test that would check what is "
     "most doubtful",
     "explore_options": "the options found, side by side (two to four, the most different ones), each in one "
-    "line with what it is, its rough cost, its main risk and how long it takes, ending with the one that "
-    "looks best for now and why",
+    "line with what it is, its rough cost, its main risk and how long it takes. Do not say in this text "
+    "which one looks best: the text is amended in the debate and each speaker says at the end which "
+    "one they would choose, so a favourite written here would go stale. "
+    "If what the person asks about does not look like the best way to get "
+    "what they are after, one of the options is the different thing you would do instead",
 }
+
+# What the rounds are for in the kinds of review that do not debate a decision. Without it,
+# after a deep reading every kind of review would run the same rounds.
+ROUND_FOCUS = {
+    "assess_idea": (
+        "This assesses an idea, so do not argue a yes or a no. From your role say what would "
+        "have to be true for it to work, what you doubt most, and a cheaper or quicker test than "
+        "the one on the table if you see one."
+    ),
+    "explore_options": (
+        "This explores options: the text on the table is a list of options, not a decision. "
+        "From your role, bring an option nobody has brought (as an amendment that adds one "
+        "sentence at the end: what it is, rough effort, main risk), or say which option would "
+        "fail and why. You may question the premise: if doing something else, or nothing, would "
+        "serve the person better than what they ask about, say so plainly and name it as an option."
+    ),
+}
+
+# Exploring options there is no text to be for or against.
+PREFERENCE_RULES = (
+    "This is the last round, and it is blind: everyone answers at the same time, so you do not "
+    "see what the others say in it and they do not see you. Do not present new amendments. "
+    "Nobody votes for or against here. In \"vote\", say in \"prefers\" which option you would "
+    "choose, by its name in a few words: one from the table, a mix of two, something else, or "
+    "none; and in \"reason\" why, in one sentence of at most 20 words. Answer for every item. "
+    "You do not have to agree with anyone: several preferences are a useful result."
+)
 
 STUBBORNNESS = {
     "low": "You change your mind easily when given a reasonable argument.",
@@ -144,9 +177,22 @@ def _role(profile: Profile, searching: bool = False) -> str:
             "Answer it from what you read, concretely. It is yours alone: the others have "
             "different ones, so do not spend your answer on what anyone would say.\n"
         )
+    red_line = ""
+    if profile.red_line:
+        # A reason of its own to disagree: without one, speakers who share a model agree.
+        red_line = (
+            f"What you do not accept: {profile.red_line}\n"
+            "Judge the text on the table against it. If the text does that, rebut it, say which "
+            "words cross the line and propose the smallest change that would fix it. In the last "
+            "round vote against only if the text that remains still does it in what matters; if "
+            "it is fixed in the main, vote for and say in your reason what is left, and do not ask "
+            "for more than the time and money there is. Others agreeing is not a reason to give "
+            "way, and a text that is merely imperfect is not a reason to vote against. If the "
+            "text does not do it, do not make up an objection.\n"
+        )
     return f"""\
 Your role. You are "{profile.label}" (id: {profile.id}). {profile.role}
-{assignment}What worries you: {profile.concerns}
+{assignment}{red_line}What worries you: {profile.concerns}
 What you must review:
 {focus}
 Experience: {profile.experience}
@@ -645,11 +691,13 @@ def deep_reading(state: ReviewState) -> CompletionRequest:
         "plan": [{"step": "...", "effort": "2 h"}],
         "assumptions": ["..."],
     }
-    about = (
-        "whether the decision holds as it was taken and what would make it fail"
-        if validating
-        else f"your answer to the item. {STANCE_MEANING[state.review_type]}"
-    )
+    if validating:
+        about = "whether the decision holds as it was taken and what would make it fail"
+    elif state.review_type == "explore_options":
+        # The favourite goes here and not in the proposal, which the debate rewrites.
+        about = "which option looks best for now and why"
+    else:
+        about = f"your answer to the item. {STANCE_MEANING[state.review_type]}"
     # When validating, a decision that holds is repeated word for word: a rewording
     # would read in the minutes as a decision that had to be amended.
     same_text = (
@@ -790,7 +838,9 @@ FINDING_RULES = (
 
 NEW_FINDING_RULES = (
     "If you see something that matters and no finding says it, add it in \"new_findings\", "
-    "with its evidence; otherwise leave that list empty."
+    "with its evidence; otherwise leave that list empty. One thing per finding, in at "
+    "most 30 words: what is wrong and where, concrete enough to be checked, without the "
+    "remedy or the reasoning."
 )
 
 
@@ -810,11 +860,17 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
         "changed_position": False,
         "convinced_by": None,
     }
-    if is_final:
+    exploring = state.review_type == "explore_options"
+    if is_final and exploring:
+        example["vote"] = {"prefers": "the option you would choose", "reason": "one sentence"}
+    elif is_final:
         example["vote"] = {"vote": "for | against | abstain", "reason": "one sentence"}
-    rules = (
-        FINAL_ROUND_RULES if is_final else AMENDMENT_RULES + " Do not vote yet."
-    )
+    if is_final:
+        rules = PREFERENCE_RULES if exploring else FINAL_ROUND_RULES
+    else:
+        rules = AMENDMENT_RULES + (" Do not choose yet." if exploring else " Do not vote yet.")
+    focus = ROUND_FOCUS.get(state.review_type, "")
+    focus = f"\n{focus}" if focus and not is_final else ""
     answer: dict = {"items": [example]}
     on_findings = ""
     if not is_final:
@@ -847,7 +903,7 @@ Round {round_number} of {state.rounds_planned}. Treat every agenda item in this 
 number in "item".
 For each item: support, qualify or rebut, always with a reason, and say whose argument you \
 answer in "target". Your stance is about the text on the table as it stands now, with the \
-amendments already in it, not about how it was before. {NO_REPETITION}{tested}
+amendments already in it, not about how it was before. {NO_REPETITION}{focus}{tested}
 If you changed your position, set "changed_position" and say what convinced you.
 {on_findings}{rules}
 JSON shape: {json.dumps(answer, ensure_ascii=False)}"""
@@ -867,9 +923,9 @@ JSON shape: {json.dumps(answer, ensure_ascii=False)}"""
 MINUTES_RULES = """\
 Write the minutes. Do not give your own opinion. Say each thing once, in the section where it \
 belongs, and be brief:
-- summary: a first sentence of at most 15 words that works as a headline, then two or three \
-more. No lists of conditions.
-- confidence_reason: two or three sentences.
+- summary: a first sentence of at most 15 words that works as a headline, then at most two \
+more: 50 words in all. No lists of conditions.
+- confidence_reason: at most 35 words: what it rests on and what nobody checked.
 - agreement, per item: what was agreed, in at most 50 words. Do not copy the proposal \
 text and do not list the tasks again.
 - answer, per item: one sentence of at most 25 words that replies to what the person raised, in \
@@ -877,11 +933,16 @@ the question and in the title of the item. Start with a plain yes, no, not yet, 
 conditions, and then say what is proposed. It must match the final text and the outcome: people \
 voted on that text, which may say the opposite of what the person raised. If there was no \
 agreement, say so instead.
-- what_would_change_minds, per item: one short line per participant who said it.
-- disagreements: only those still open at the end, each once. dissents: whoever disagrees with \
-the outcome.
-- tasks: concrete actions, each in at most 20 words. "owner" is the name of a participant, or empty.
-- assumptions_to_check: what nobody verified.
+- what_would_change_minds, per item: at most three lines, the ones that would change the \
+outcome, each in at most 15 words with who said it.
+- disagreements: only those still open at the end, each once, in at most 25 words. dissents: \
+whoever disagrees with the outcome, in at most 25 words.
+- tasks: at most ten concrete actions, the ones the outcome needs, each in at most 20 words. \
+"owner" is the name of a participant, or empty.
+- assumptions_to_check: what nobody verified and would change the outcome if false: at most \
+five, each in at most 20 words.
+Whoever reads the minutes decides with them: every line you add is one more to read, so leave \
+out what would not change the decision.
 Agreement between participants is not proof: they may share a model. Give weight to what was \
 checked against the material (a finding confirmed by someone else, a verified citation) and to \
 objections that still stand, not to how many agree. A finding that only one participant saw and \
@@ -914,7 +975,8 @@ def _minutes_by_type(state: ReviewState, outcomes: dict[int, str], example: dict
             f"{verdicts}\n"
             "The first sentence of the summary says that verdict plainly. In fails_if_unchanged, per "
             "item, list what the debate showed would go wrong if the decision stayed exactly as it "
-            "was taken: one concrete line each, with who showed it. Empty if nothing would."
+            "was taken: at most four lines, the gravest first, each in at most 20 words with who "
+            "showed it. Empty if nothing would."
         )
     if state.review_type == "assess_idea":
         example["idea"] = {"must_be_true": ["..."], "most_doubtful": "...", "cheapest_test": "..."}
@@ -930,8 +992,10 @@ def _minutes_by_type(state: ReviewState, outcomes: dict[int, str], example: dict
         return (
             "\nThis explores options: in \"options\" list every distinct option the debate brought "
             "(two to five), each with what it is, its rough cost, its main risk, how long it takes and "
-            "the speakers who backed it (by name). In \"recommended\" say which one the debate favours "
-            "and why, or that it did not favour any."
+            "the speakers who backed it (by name): those who said in the last round that they "
+            "would choose it. Include the options that question what the person asked about. Nobody "
+            "voted: in \"recommended\" say which one the debate favours and why, or that the "
+            "preferences are split and between which, without forcing an agreement."
         )
     return ""
 

@@ -1,7 +1,7 @@
 // Below the room: every statement, grouped by round. Each round is folded so the
 // room fits on the screen; while the debate goes on, the round in progress is open.
 // What the person opens or closes is remembered in `folds` across redraws.
-import { avatar, evidenceLine, speakerOf, stanceBadge, voteLabel } from "../../components.js";
+import { avatar, evidenceLine, speakerOf, stanceBadge, voteLabel, isExploring, preferenceLabel } from "../../components.js";
 import { h } from "../../dom.js";
 import { t, tn } from "../../texts.js";
 
@@ -124,5 +124,6 @@ function voteIn(view, statement, stance) {
     (v) =>
       v.voter_kind === "speaker" && v.voter_id === statement.profile_id && v.agenda_item_id === stance.agenda_item_id,
   );
-  return vote ? voteLabel(vote.vote) : null;
+  if (!vote) return null;
+  return isExploring(view) ? preferenceLabel(vote) : voteLabel(vote.vote);
 }

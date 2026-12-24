@@ -110,6 +110,8 @@ class VoteRecord(BaseModel):
     voter_id: str
     vote: str
     reason: str = ""
+    # Exploring options: the option this voter would choose.
+    prefers: str = ""
 
 
 class PersonNote(BaseModel):
@@ -290,6 +292,7 @@ def load_review(
             voter_id=r["voter_id"],
             vote=r["vote"],
             reason=r["reason"],
+            prefers=r["prefers"],
         )
         for r in conn.execute(
             "SELECT v.* FROM vote v JOIN agenda_item a ON a.id = v.agenda_item_id"

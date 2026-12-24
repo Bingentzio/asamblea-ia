@@ -1,7 +1,7 @@
 // The hall: seats in a semicircle, the lectern in the middle and the chairing
 // table at the front. Whoever speaks leaves an empty seat behind; an arrow goes
 // from the lectern to the one they answer. Speakers raise their hand to vote.
-import { person } from "../../components.js";
+import { person, isExploring } from "../../components.js";
 import { h, svg } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { t } from "../../texts.js";
@@ -129,7 +129,7 @@ function votesOf(view, votes) {
     view.items.map((item) => {
       const vote = votes.find((v) => v.agenda_item_id === item.id);
       if (!vote) return null;
-      const label = t(`votes.${vote.vote}`);
+      const label = isExploring(view) ? t("ui.room.has_chosen") : t(`votes.${vote.vote}`);
       const title = several ? `${t("ui.room.item_number", { n: item.position })}: ${label}` : label;
       return h(
         "span",

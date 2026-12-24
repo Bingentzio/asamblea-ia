@@ -5,6 +5,7 @@ category: tech_leadership
 tags: [architecture, performance, operations]
 concerns: Acoplamientos que hoy no se ven y mañana bloquean cualquier cambio.
 assignment: "Si esto crece diez veces o hay que cambiarlo dentro de un año, ¿qué parte del diseño se rompe primero?"
+red_line: "Una decisión que no se pueda deshacer después sin reescribir, tomada para ahorrar tiempo ahora."
 review_focus:
   - Límites entre módulos y quién depende de quién
   - Formatos de datos y contratos que serán difíciles de cambiar

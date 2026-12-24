@@ -80,6 +80,7 @@ minutes:
     no_majority: "[Demo] No hay mayoría a favor ni en contra."
     disagreement: "[Demo] Queda como desacuerdo: hay una objeción con pruebas sin responder."
     no_vote: "[Demo] La sesión se levantó antes de votar."
+    preferences: "[Demo] Cada ponente dijo qué opción elegiría; no se votó."
   answer:
     - "[Demo] Respuesta de ejemplo a lo que se planteó en este punto."
   what_would_change_minds:

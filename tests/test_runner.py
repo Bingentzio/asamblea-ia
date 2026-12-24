@@ -338,9 +338,8 @@ def test_one_objection_does_not_beat_an_amendment_others_back(db, convene, scrip
     assert record.status == "incorporated"
     assert state.proposals[state.items[0].id] == "Reintentar cinco veces sin espera"
     minutes = db.execute("SELECT payload, markdown FROM minutes").fetchone()
-    # The minutes still say who backed it and who did not.
-    assert "La apoyaban: Edurne (Analista de seguridad)." in minutes["markdown"]
-    assert "Se opusieron: Miren (Desarrolladora sénior)." in minutes["markdown"]
+    # The minutes still say who did not want it.
+    assert "Se opusieron: Miren." in minutes["markdown"]
 
 
 def test_one_objection_beats_an_amendment_nobody_else_backs(db, convene, scripted):
@@ -426,8 +425,7 @@ def test_validating_says_whether_the_decision_holds_as_it_was_taken(db, convene,
     assert "Con espera fija, los reintentos saturan el servidor." in markdown
     assert "no votaron esta frase, sino el texto final" in markdown
     # The amendment that went in is named, not only counted.
-    assert "Enmienda 1, de Amaia (Ingeniera de QA): cambiar «con espera» por «con espera exponencial». " \
-        "Entró en el texto final." in markdown
+    assert "Enmienda 1 (Amaia): «con espera» pasa a «con espera exponencial»." in markdown
 
 
 def test_the_vote_shows_its_text_and_the_minutes_answer_the_person(db, convene, scripted):
@@ -702,3 +700,27 @@ def test_the_time_of_the_first_call_counts(db, convene, scripted):
     db.execute("UPDATE call_log SET started_at = '2026-12-23T10:00:00+00:00',"
                " created_at = '2026-12-23T10:03:00+00:00'")
     assert review_spending(db, review_id).minutes == 3
+
+
+def test_exploring_options_ends_in_preferences_not_in_a_vote(db, convene, scripted):
+    chosen = {"prefers": "Empezar por un monolito", "reason": "Cuesta menos de cambiar."}
+    provider = scripted({
+        ("statement", "qa", 1): {"vote": chosen},
+        ("statement", "security", 1): {
+            "vote": {"prefers": "No hacerlo todavía", "reason": "Falta saber quién lo usa."}
+        },
+    })
+    review_id = convene(review_type="explore_options", rounds=1)
+    state = ReviewRunner(db, provider).run(review_id)
+    last = next(r for r in provider.requests if r.task == "statement")
+    # The premise is open to question, and the last round asks for a choice, not a vote.
+    assert "Nobody votes for or against here" in last.prompt
+    assert "an option may be to do something else, or not to do it at all" in last.prompt
+    assert '"prefers"' in last.prompt and "for | against | abstain" not in last.prompt
+    prefers = {v.voter_id: v.prefers for v in state.votes}
+    assert prefers["qa"] == "Empezar por un monolito" and prefers["security"] == "No hacerlo todavía"
+    assert moderator.item_outcome(state, state.items[0].id) == "preferences"
+    markdown = db.execute("SELECT markdown FROM minutes").fetchone()[0]
+    assert "## Qué elegiría cada uno" in markdown and "## Votación" not in markdown
+    assert "Elegiría: Empezar por un monolito. Cuesta menos de cambiar." in markdown
+    assert "Sin votación: cada ponente dice qué opción elegiría" in markdown

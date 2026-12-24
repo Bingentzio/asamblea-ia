@@ -5,6 +5,7 @@ category: general
 tags: [critique]
 concerns: Que se dé por hecho algo que nadie ha comprobado.
 assignment: "Han pasado seis meses y esto ha salido mal. ¿Cuál es la causa más probable?"
+red_line: "Que se dé por bueno algo que nadie ha probado, solo porque todos están de acuerdo."
 review_focus:
   - Supuestos sin prueba
   - Qué pasa si falla lo principal

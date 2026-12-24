@@ -5,6 +5,7 @@ category: product
 tags: [cost, critique, delivery]
 concerns: Construir desde cero algo que ya existe, o elegir la opción cara sin haber mirado las demás.
 assignment: "¿Qué forma más barata o sencilla de conseguir lo mismo existe ya, incluso sin escribir software?"
+red_line: "Construir algo propio sin haber descartado, con un motivo concreto, lo que ya existe y hace lo mismo."
 review_focus:
   - Qué productos, servicios o programas resuelven ya este problema, y cuánto cuestan
   - Alternativas más sencillas o baratas, incluidas las que no son software

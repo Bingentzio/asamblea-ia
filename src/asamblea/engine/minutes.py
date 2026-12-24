@@ -11,6 +11,7 @@ text by hand. Approved minutes never change; the database enforces it too.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections import Counter
 from datetime import date
@@ -193,6 +194,24 @@ def keep_reading(conn: sqlite3.Connection, review_id: int) -> None:
 # --- Markdown -------------------------------------------------------------------------------
 
 
+# A sentence ends at a full stop followed by a capital: "0.25 h" and "p. ej." stay whole.
+_SENTENCE_END = re.compile(r"(?<=[.!?…»])\s+(?=[A-ZÁÉÍÓÚÑ¿¡«\"])")
+
+
+def sentences(value: str) -> list[str]:
+    """A text sentence by sentence: a proposal with its amendments is one long paragraph,
+    and nobody reads that."""
+    return [s.strip() for line in value.splitlines() for s in _SENTENCE_END.split(line) if s.strip()]
+
+
+def _as_text(value: str) -> list[str]:
+    """A text to be read: quoted whole if short, one sentence per line if long."""
+    parts = sentences(value)
+    if len(parts) < 3:
+        return [f"> {line}".rstrip() for line in value.splitlines()]
+    return [f"- {part}" for part in parts]
+
+
 def _bullets(lines: list[str]) -> list[str]:
     return [f"- {line}" for line in lines] if lines else [text("minutes.none")]
 
@@ -245,7 +264,9 @@ def render_markdown(
     out = _heading(state, payload, decision, number)
     out += _result(payload)
     out += _attention(payload)
-    out += _reading(payload)
+    read_only = bool(payload.get("read_only"))
+    if read_only:  # With the reading alone, its order of work is the plan to decide on.
+        out += _reading(payload)
     if state.review_type == "assess_idea" and payload["secretary"].get("idea"):
         out += _idea(payload["secretary"]["idea"])
     if state.review_type == "explore_options" and payload["secretary"].get("options"):
@@ -255,6 +276,16 @@ def render_markdown(
     out += _ballot(state, payload)
     out += _disagreements(payload)
     out += _effort(payload)
+    out += [
+        "",
+        f"## {text('minutes.decision')}",
+        "",
+        text("minutes.decision_line", decision=text(f"decisions.{decision}"), reason=decision_reason).strip(),
+    ]
+    # Up to here, what it takes to decide. The rest is what it rests on.
+    out += ["", f"# {text('minutes.annex')}", "", text("minutes.annex_note")]
+    if not read_only:
+        out += _reading(payload)
     out += _findings(payload)
     out += _section("change_minds", [w for item in payload["items"] for w in item["what_would_change_minds"]])
     out += _section("assumptions", payload["secretary"]["assumptions_to_check"])
@@ -266,14 +297,7 @@ def render_markdown(
     out += _evidence(payload)
     out += _uncited(payload)
     out += _context(state, payload)
-    out += [
-        "",
-        f"## {text('minutes.decision')}",
-        "",
-        text("minutes.decision_line", decision=text(f"decisions.{decision}"), reason=decision_reason).strip(),
-        "",
-    ]
-    return "\n".join(out)
+    return "\n".join([*out, ""])
 
 
 # --- the sections of the minutes, each a list of lines --------------------------------------
@@ -327,7 +351,11 @@ def outcome_label(item: dict) -> str:
 
 def _result(payload: dict) -> list[str]:
     secretary = payload["secretary"]
-    out = ["", f"## {text('minutes.result')}", "", secretary["summary"], ""]
+    headline, *rest = sentences(secretary["summary"]) or [""]
+    out = ["", f"## {text('minutes.result')}", "", f"**{headline}**"]
+    if rest:
+        out += ["", " ".join(rest)]
+    out.append("")
     for item in payload["items"]:
         line = f"- **{_item_heading(item)}**: "
         if payload.get("read_only"):
@@ -360,12 +388,6 @@ def _reading(payload: dict) -> list[str]:
         return []
     note = "reading_alone" if payload.get("read_only") else "reading_debated"
     out = ["", f"## {text('minutes.reading')}", "", text(f"minutes.{note}")]
-    if not payload.get("read_only"):
-        out += ["", read.get("summary", "")]
-        out += [
-            f"- **{text('minutes.item_short', position=v['item'])}**: {v['verdict']}"
-            for v in read.get("verdicts", []) if v.get("verdict")
-        ]
     if read.get("plan"):
         out += ["", f"**{text('minutes.reading_plan')}**", ""]
         for number, step in enumerate(read["plan"], start=1):
@@ -589,14 +611,14 @@ def _agreements(payload: dict) -> list[str]:
             f"### {_item_heading(item)}",
             "",
             text("minutes.outcome", outcome=outcome_label(item)),
-            "",
-            _final_proposal(item, bool(payload.get("read_only"))),
         ]
+        if not item["final_proposal"]:
+            out += ["", _final_proposal(item, bool(payload.get("read_only")))]
         if item["agreement"]:
             out += ["", item["agreement"]]
         if item["incorporated"]:
             out += ["", text("minutes.incorporated"), ""]
-            out += [f"- {amendment_line(a, names)}" for a in item["incorporated"]]
+            out += [f"- {incorporated_line(a, _short_names(names))}" for a in item["incorporated"]]
     return out
 
 
@@ -616,16 +638,20 @@ def _tasks(payload: dict) -> list[str]:
 def _ballot(state: ReviewState, payload: dict) -> list[str]:
     """The speakers' votes, then the person's, apart: they are never added up."""
     names = payload["speakers"]
-    out = ["", f"## {text('minutes.ballot')}", "", text("minutes.ballot_note")]
-    if not payload.get("read_only"):
-        out += ["", text("minutes.vote_meaning")]
+    exploring = state.review_type == "explore_options"
+    title = "preferences" if exploring else "ballot"
+    debated = not payload.get("read_only") and not exploring
+    note = "vote_meaning" if debated else f"{title}_note"  # One note, not two.
+    out = ["", f"## {text(f'minutes.{title}')}", "", text(f"minutes.{note}")]
     for item in payload["items"]:
         counts = item["speaker_votes"]
         out += ["", f"**{_item_heading(item)}**", ""]
-        if item["final_proposal"]:
-            quoted = [f"> {line}".rstrip() for line in item["final_proposal"].splitlines()]
-            out += [text("minutes.text_voted"), "", *quoted, ""]
-        if not payload.get("read_only"):  # With the reading alone, no speaker voted.
+        # Exploring, the options are already side by side in their table.
+        compared = exploring and payload["secretary"].get("options")
+        if item["final_proposal"] and not compared:
+            label = "options_on_table" if exploring else "text_voted"
+            out += [text(f"minutes.{label}"), "", *_as_text(item["final_proposal"]), ""]
+        if not payload.get("read_only") and not exploring:  # With the reading alone, no speaker voted.
             out.append("- " + text(
                 "minutes.speaker_votes",
                 for_=counts["for"], against=counts["against"], abstain=counts["abstain"],
@@ -635,9 +661,13 @@ def _ballot(state: ReviewState, payload: dict) -> list[str]:
                 "minutes.not_voted", names=", ".join(names.get(p, p) for p in item["not_voted"])
             ))
         for vote in item["votes"]:
+            said = text("votes." + vote["vote"])
+            if exploring:
+                said = text("minutes.prefers", option=vote.get("prefers") or text("minutes.prefers_none"))
+            indent = "" if exploring else "  "
             line = (
-                f"  - {names.get(vote['voter_id'], vote['voter_id'])}: "
-                f"{text('votes.' + vote['vote'])}. {vote['reason']}".rstrip()
+                f"{indent}- {names.get(vote['voter_id'], vote['voter_id'])}: "
+                f"{said.rstrip('.')}. {vote['reason']}".rstrip()
             )
             if vote["preferred"]:
                 line += " " + text(
@@ -648,6 +678,8 @@ def _ballot(state: ReviewState, payload: dict) -> list[str]:
             (v for v in state.votes if v.agenda_item_id == item["id"] and v.voter_kind == "person"),
             None,
         )
+        if exploring:  # There is no text for the person to vote on either: they decide.
+            continue
         if person:
             line = text("minutes.person_vote", vote=text("votes." + person.vote))
             out.append(f"- {line}. {person.reason}".rstrip())
@@ -681,40 +713,58 @@ def _who(ids: list[str], names: dict[str, str]) -> str:
     return ", ".join(names.get(i, i) for i in ids)
 
 
-def finding_line(finding: dict, names: dict[str, str]) -> str:
-    """A finding with who said it and what the others made of it."""
-    line = text(
-        "minutes.finding", number=finding["number"], position=finding["position"], text=finding["text"]
-    )
-    if finding["raised_by"]:
-        line += " " + text("minutes.finding_raised_by", names=_who(finding["raised_by"], names))
-    elif finding["round"] == 0:
-        line += " " + text("minutes.finding_from_reading")  # Nobody on the assembly raised it.
-    for key in ("confirmed_by", "qualified_by", "rebutted_by"):
-        if finding[key]:
-            line += " " + text(f"minutes.finding_{key}", names=_who(finding[key], names))
+def _short_names(names: dict[str, str]) -> dict[str, str]:
+    """``Miren (Desarrolladora sénior)`` -> ``Miren``, unless two speakers share the name."""
+    short = {key: name.split(" (")[0] for key, name in names.items()}
+    repeated = {name for name in short.values() if list(short.values()).count(name) > 1}
+    return {key: names[key] if name in repeated else name for key, name in short.items()}
+
+
+def _finding_fate(finding: dict, names: dict[str, str], read_only: bool) -> tuple[int, str]:
+    """What became of a finding, and how early it goes in the table: the disputed and the
+    ones nobody checked first, because those are the ones to look at."""
+    parts = [
+        text(f"minutes.fate_{key}", names=_who(finding[key], names))
+        for key in ("rebutted_by", "qualified_by", "confirmed_by") if finding[key]
+    ]
+    rank = 0 if finding["rebutted_by"] else 1 if finding["qualified_by"] else 3
     checks = finding.get("citations") or {}
+    if not parts and not read_only:
+        parts, rank = [text("minutes.fate_unchecked")], 2
     if checks.get("not_found"):
-        line += " " + text("minutes.finding_citation_not_found")
-    elif checks.get("verified") or checks.get("found_elsewhere"):
-        line += " " + text("minutes.finding_citation_found")
-    return line
+        parts, rank = [*parts, text("minutes.fate_citation_not_found")], min(rank, 2)
+    elif read_only and (checks.get("verified") or checks.get("found_elsewhere")):
+        parts.append(text("minutes.fate_citation_found"))
+    elif read_only:  # Nobody checked it and the app had nothing to check either.
+        parts.append(text("minutes.fate_no_citation"))
+    return rank, "; ".join(parts)
 
 
 def _findings(payload: dict) -> list[str]:
-    """What only one speaker saw and nobody checked, first; then every finding. Minutes
-    from before findings existed have none."""
+    """Every finding in one table: what it says, who raised it and what became of it.
+    Minutes from before findings existed have none."""
     findings = payload.get("findings")
     if not findings:
         return []
-    names = payload["speakers"]
-    out = []
-    if not payload.get("read_only"):  # With the reading alone, nobody checked any of them.
-        alone = [f for f in findings if f["seen_by_one"] and not f["rebutted_by"]]
-        out += ["", f"## {text('minutes.seen_by_one')}", "", text("minutes.seen_by_one_note"), ""]
-        out += _bullets([finding_line(f, names) for f in alone])
-    out += ["", f"## {text('minutes.findings')}", ""]
-    return out + _bullets([finding_line(f, names) for f in findings])
+    names = _short_names(payload["speakers"])
+    read_only = bool(payload.get("read_only"))
+    several_items = len(payload["items"]) > 1
+    keys = ["number", *(["item"] if several_items else []), "text", "by", "fate"]
+    rows = []
+    for finding in findings:
+        rank, fate = _finding_fate(finding, names, read_only)
+        raised = _who(finding["raised_by"], names) if finding["raised_by"] else (
+            text("minutes.finding_by_reading") if finding["round"] == 0 else ""
+        )
+        cells = [str(finding["number"]), *([str(finding["position"])] if several_items else []),
+                 _cell(finding["text"]), _cell(raised), _cell(fate)]
+        rows.append((rank, finding["number"], "| " + " | ".join(cells) + " |"))
+    out = ["", f"## {text('minutes.findings')}", ""]
+    if not read_only:
+        out += [text("minutes.findings_note"), ""]
+    head = [text(f"minutes.finding_col_{k}") for k in keys]
+    out += ["| " + " | ".join(head) + " |", "|" + "---|" * len(keys)]
+    return out + [row for _, _, row in sorted(rows)]
 
 
 def _contribution(payload: dict) -> list[str]:
@@ -819,6 +869,24 @@ def amendment_line(amendment: dict, names: dict[str, str]) -> str:
         line += " " + text("minutes.supported_by", names=who(amendment["supported_by"]))
     if amendment.get("objected_by"):
         line += " " + text("minutes.objected_by", names=who(amendment["objected_by"]))
+    return line
+
+
+def incorporated_line(amendment: dict, names: dict[str, str]) -> str:
+    """An amendment that went in, briefly: its text is already in the final one, so what
+    is left to say is whose it was, what work it adds and who did not want it."""
+    line = text(
+        "minutes.incorporated_change" if amendment["old_text"] else "minutes.incorporated_addition",
+        number=amendment["number"],
+        name=names.get(amendment["proposer_id"], amendment["proposer_id"]),
+        old=amendment["old_text"],
+        new=amendment["new_text"],
+    )
+    if amendment.get("effort"):
+        line += " " + text("minutes.amendment_effort", effort=amendment["effort"].rstrip("."))
+    if amendment.get("objected_by"):
+        who = ", ".join(names.get(i, i) for i in amendment["objected_by"])
+        line += " " + text("minutes.objected_by", names=who)
     return line
 
 

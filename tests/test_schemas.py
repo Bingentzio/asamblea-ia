@@ -52,3 +52,19 @@ def test_one_badly_formed_citation_does_not_throw_the_answer_away():
     assert Evidence.model_validate({"basis": "code", "line": "cerca del final"}).line is None
     assert Evidence.model_validate({"basis": "url"}).basis == "web"
     assert Evidence.model_validate({"basis": "intuición"}).basis == "assumption"
+
+
+@pytest.mark.parametrize("amendment", ["Add: earlier delays do not count.", {"reason": "no text"}, 7])
+def test_an_amendment_that_cannot_be_applied_is_left_out_not_the_answer(amendment):
+    raw = json.dumps(
+        {"items": [{"item": 1, "stance": "qualify", "reason": "It does not say.", "amendment": amendment}]}
+    )
+    item = parse_answer(raw, StatementAnswer).items[0]
+    assert item.amendment is None and item.reason == "It does not say."
+
+
+def test_a_well_formed_amendment_is_kept():
+    raw = json.dumps(
+        {"items": [{"item": 1, "stance": "qualify", "reason": "r", "amendment": {"new_text": "One more."}}]}
+    )
+    assert parse_answer(raw, StatementAnswer).items[0].amendment.new_text == "One more."

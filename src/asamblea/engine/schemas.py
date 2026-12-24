@@ -165,8 +165,23 @@ class AmendmentInput(_Answer):
     effort: str = ""
 
 
+def _amendment_or_none(value: object) -> object:
+    """An amendment that cannot be applied is left out instead of spoiling a paid answer.
+
+    Models sometimes write it as loose text ("Add: ...") or leave out the new text. The
+    speaker's reason still says what they miss, and they can present it again."""
+    if value is None or isinstance(value, AmendmentInput):
+        return value
+    try:
+        return AmendmentInput.model_validate(value)
+    except ValidationError:
+        return None
+
+
 class VoteInput(_Answer):
-    vote: VoteValue
+    # Exploring options nobody votes: the speaker says which option it prefers instead.
+    vote: VoteValue = "abstain"
+    prefers: str = ""
     reason: str = ""
 
 
@@ -177,7 +192,7 @@ class StatementItem(_Answer):
     target: str | None = None
     reason: str
     evidence: list[Evidence] = []
-    amendment: AmendmentInput | None = None
+    amendment: Annotated[AmendmentInput | None, BeforeValidator(_amendment_or_none)] = None
     objects_to_amendments: AmendmentNumbers = []
     supports_amendments: AmendmentNumbers = []
     changed_position: bool = False

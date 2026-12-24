@@ -138,6 +138,13 @@ export function evidenceLine(evidence) {
   );
 }
 
+/** Exploring options nobody votes: each speaker says which option they would choose. */
+export const isExploring = (view) => view.review_type === "explore_options";
+
+export function preferenceLabel(vote) {
+  return h("span", { class: "badge preference" }, t("minutes.prefers", { option: vote.prefers || t("minutes.prefers_none") }));
+}
+
 export function voteLabel(vote) {
   const names = { for: "support", against: "rebut", abstain: "qualify" };
   return h("span", { class: `badge vote-${vote}` }, icon(names[vote], 14), t(`votes.${vote}`));

@@ -188,6 +188,18 @@ def test_correcting_the_draft_survives_other_actions(app_page, server):
     expect(app_page.get_by_role("heading", name="Mi corrección")).to_be_visible()
 
 
+def test_the_full_minutes_show_the_findings_as_a_table(app_page, server):
+    review_id = convene_by_api(app_page, server)
+    wait_until_stopped(app_page, server, review_id)
+    app_page.goto(f"{server.url}/#/revision/{review_id}/acta")
+    app_page.get_by_text("El acta completa").click()
+    table = app_page.locator(".markdown table")
+    expect(table.locator("th").first).to_have_text("N.º")
+    expect(table.locator("tbody tr").first).to_be_visible()
+    # What it takes to decide comes first; the detail, in the annex.
+    expect(app_page.get_by_role("heading", name="Anexo: en qué se apoya")).to_be_visible()
+
+
 def test_options_stay_open_while_changing_them(app_page):
     app_page.get_by_text("Opciones: 2 rondas").click()
     app_page.locator("details.options select").select_option("3")
@@ -576,7 +588,7 @@ def test_the_keyboard_keeps_its_place_when_the_screen_is_drawn_again(app_page):
 def test_each_kind_of_review_says_when_to_choose_it(app_page):
     page = app_page
     hint = page.locator("#review-type-hint")
-    expect(hint).to_contain_text("revisar el código")
+    expect(hint).to_contain_text("revisar algo que ya existe")
     page.get_by_role("button", name="Valorar una idea").click()
     expect(hint).to_contain_text("algo que aún no existe")
     expect(page.get_by_placeholder(re.compile(r"reservar libros desde el móvil"))).to_be_visible()
@@ -790,12 +802,17 @@ def test_the_room_lists_the_findings_and_the_minutes_what_only_one_saw(app_page,
     app_page.locator(".stance.on-finding a").first.click()
     expect(findings.locator(".finding").first).to_be_in_viewport()
     app_page.goto(f"{server.url}/#/revision/{review_id}/acta")
+    # The detail is folded under what it takes to decide.
+    expect(app_page.get_by_role("heading", name="Lo que solo vio uno")).to_be_hidden()
+    app_page.locator("details.annex > summary").click()
     expect(app_page.get_by_role("heading", name="Lo que solo vio uno")).to_be_visible()
     # What became of the findings is drawn: one bar per origin, each part with its count.
     flow = app_page.locator(".section-findings .flow")
     expect(flow.locator(".flow-origin")).to_contain_text("de los informes previos")
     expect(flow.locator(".flow-part").first).to_have_attribute("title", re.compile(r"hallazgos \d"))
-    expect(flow.locator(".flow-legend")).to_contain_text("Comprobados por otro")
+    # Which parts there are depends on what the sample speakers happened to say.
+    legend = re.compile("Comprobados por otro|Nadie más dijo nada")
+    expect(flow.locator(".flow-legend")).to_contain_text(legend)
     # What the debate added is three steps joined by arrows, with the sentences folded.
     steps = app_page.locator(".section-contribution .steps")
     expect(steps.locator(".step")).to_have_count(3)

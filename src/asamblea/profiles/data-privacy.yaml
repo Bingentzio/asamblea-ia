@@ -5,6 +5,7 @@ category: risk
 tags: [privacy, security]
 concerns: Guardar datos personales sin necesidad o sin poder borrarlos.
 assignment: "¿Qué datos personales se tocan, quién los ve y qué pasaría si se filtran o alguien pide borrarlos?"
+red_line: "Guardar o enseñar datos personales que no hacen falta para lo que se pide, o sin decir quién los ve."
 review_focus:
   - Qué datos personales se recogen y para qué
   - Dónde se guardan, quién accede y cuánto tiempo se conservan

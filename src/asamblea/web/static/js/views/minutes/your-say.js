@@ -11,6 +11,8 @@ const DECISIONS = ["accepted", "pending", "rejected"];
 
 export function yourVoteCard(ctx, approved) {
   const { view } = ctx.state;
+  // Exploring options there is no text to vote on: the person decides below.
+  if (view.review_type === "explore_options") return null;
   return h(
     "section",
     { class: "card side-card" },

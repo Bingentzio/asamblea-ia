@@ -3,7 +3,7 @@
 // - the person, when the assembly waits for them between rounds;
 // - the result of each agenda item, once the speakers have voted and the session is over.
 // The secretary writing is shown at the table, not here (see hall.js).
-import { avatar, speakerOf, stanceBadge } from "../../components.js";
+import { avatar, speakerOf, stanceBadge, isExploring } from "../../components.js";
 import { h } from "../../dom.js";
 import { t } from "../../texts.js";
 
@@ -73,7 +73,7 @@ function results(view) {
   return h(
     "div",
     { class: "results" },
-    h("strong", {}, t("ui.room.results")),
+    h("strong", {}, t(isExploring(view) ? "minutes.preferences" : "ui.room.results")),
     h(
       "ul",
       {},
@@ -82,9 +82,11 @@ function results(view) {
         for (const v of view.votes) {
           if (v.voter_kind === "speaker" && v.agenda_item_id === item.id) counts[v.vote] = (counts[v.vote] ?? 0) + 1;
         }
-        const tally = VOTE_ORDER.filter((key) => counts[key])
-          .map((key) => t(`ui.minutes.count_${key}_${counts[key] === 1 ? "one" : "many"}`, { n: counts[key] }))
-          .join(", ");
+        const tally = isExploring(view)
+          ? ""
+          : VOTE_ORDER.filter((key) => counts[key])
+              .map((key) => t(`ui.minutes.count_${key}_${counts[key] === 1 ? "one" : "many"}`, { n: counts[key] }))
+              .join(", ");
         return h(
           "li",
           {},

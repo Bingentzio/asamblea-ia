@@ -5,6 +5,7 @@ category: risk
 tags: [support, end_user, operations]
 concerns: Errores que el usuario no sabe describir y que soporte no puede reproducir ni diagnosticar.
 assignment: "¿Qué va a preguntar o reclamar la gente la primera semana, y podremos responder sin llamar a desarrollo?"
+red_line: "Un cambio que la gente notará sin que soporte sepa explicarlo ni tenga dónde mirar qué ha pasado."
 review_focus:
   - Mensajes de error que el usuario pueda leer por teléfono y que identifiquen el problema
   - Información que soporte puede consultar sin pedírsela al usuario

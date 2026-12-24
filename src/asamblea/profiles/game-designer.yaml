@@ -6,6 +6,7 @@ pack: games
 tags: [games, game_design, user_experience]
 concerns: Mecánicas que suenan bien sobre el papel y aburren al jugar.
 assignment: "¿Qué hace el jugador en el primer minuto y por qué querría volver mañana?"
+red_line: "Una mecánica que añade pasos o espera sin darle al jugador una decisión interesante."
 review_focus:
   - Bucle principal y si se sostiene con el tiempo
   - Equilibrio entre opciones y estrategias dominantes

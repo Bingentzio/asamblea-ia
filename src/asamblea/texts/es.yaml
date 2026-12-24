@@ -164,16 +164,14 @@ errors:
 
 review_types:
   validate_decision: Validar una decisión
-  code_review: Revisar código
-  propose_changes: Proponer cambios
+  code_review: Revisar y proponer cambios
   assess_idea: Valorar una idea
   explore_options: Explorar opciones
 
 # When to choose each kind of review: shown under the choice when convening.
 review_type_hints:
   validate_decision: "Para una decisión que ya has tomado. Escribes la decisión en cada punto y los ponentes dicen si se sostiene, qué podría hacerla fallar y cómo la enmendarían."
-  code_review: "Para revisar el código de las carpetas del proyecto tal como está. Buscan fallos, riesgos y qué cambiarían, citando el código."
-  propose_changes: "Para buscar mejoras o actualizaciones de algo que ya existe. Proponen cambios y comparan lo que cuestan con lo que aportan."
+  code_review: "Para revisar algo que ya existe, código o documentos, tal como está. Buscan fallos y riesgos citando el material, y proponen qué cambiar, comparando lo que cuesta con lo que aporta."
   assess_idea: "Para algo que aún no existe. No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo."
   explore_options: "Para saber de qué formas se puede hacer algo. Cada ponente propone caminos desde su punto de vista, y el acta los compara por coste, riesgo y plazo."
 
@@ -194,6 +192,7 @@ outcomes:
   no_majority: Sin mayoría
   disagreement: Desacuerdo
   no_vote: Sin votación
+  preferences: "Sin votación: cada ponente dice qué opción elegiría"
 
 # When validating: whether the decision, as it was taken, holds.
 verdicts:
@@ -246,7 +245,7 @@ minutes:
   status_line: "Estado: {status} · Decisión: {decision} · Fecha: {date}"
   demo_warning: "Hecha con la conexión demo: las respuestas son de ejemplo, no de un modelo."
   result: Resultado
-  confidence: "Confianza: {level}. {reason}"
+  confidence: "**Confianza: {level}.** {reason}"
   context: Contexto
   idea: Valoración de la idea
   idea_must_be_true: "Qué tendría que ser cierto:"
@@ -277,17 +276,24 @@ minutes:
   fails_if_unchanged: Qué fallaría si se mantiene tal cual
   voted_final_text: "Los ponentes no votaron esta frase, sino el texto final con las enmiendas. Está en «Votación»."
   answer: "Respuesta a lo que planteaste: {answer}"
-  vote_meaning: "Se vota el texto final de cada punto, con sus enmiendas: «a favor» quiere decir a favor de ese texto, que puede no coincidir con lo que planteaste."
+  vote_meaning: "Consultiva: decides tú. «A favor» es a favor del texto final, con sus enmiendas, que puede no coincidir con lo que planteaste. Tu voto va aparte y no se suma."
   text_voted: "Se vota este texto:"
   outcome: "Resultado: {outcome}"
   final_proposal: "Propuesta final: {text}"
   final_proposal_unchanged: "Propuesta final, sin cambios (ninguna enmienda prosperó): {text}"
   incorporated: "Enmiendas que entraron en el texto:"
+  incorporated_addition: "Enmienda {number} ({name}): añadir «{new}»."
+  incorporated_change: "Enmienda {number} ({name}): «{old}» pasa a «{new}»."
   tasks: Tareas
   task_owner: "responsable: {owner}"
   task_due: "fecha: {date}"
   ballot: Votación
   ballot_note: "La votación es consultiva. Los votos de ponentes y los tuyos se muestran por separado y nunca se suman."
+  preferences: Qué elegiría cada uno
+  preferences_note: "Al explorar opciones no se vota a favor ni en contra: cada ponente dice cuál elegiría, y no tienen por qué coincidir. La decisión es tuya."
+  prefers: "Elegiría: {option}"
+  prefers_none: no lo dijo
+  options_on_table: "Las opciones que quedaron sobre la mesa:"
   speaker_votes: "Ponentes: {for_} a favor, {against} en contra, {abstain} abstenciones"
   person_vote: "Tu voto: {vote}"
   person_vote_missing: "Tu voto: todavía no has votado"
@@ -322,7 +328,7 @@ minutes:
   attention_not_voted: "No dieron su voto en algún punto: {names}. No se les apunta abstención."
   not_voted: "No votó: {names}."
   edited_heading: "Acta n.º {number} · Aprobada el {date} · Decisión: {decision}. El texto que sigue lo corrigió la persona a mano; esta cabecera la añade la app al aprobar."
-  attention_note: "Lo que la app ha encontrado, sin IA, que no cuadra. Si este apartado no aparece, no ha encontrado nada."
+  attention_note: "Lo que la app ve, sin IA, que no cuadra."
   attention_citations: "La cita de estos hallazgos no se ha encontrado en los ficheros: {numbers}."
   attention_unchecked: "Estos hallazgos los señaló uno solo y nadie más dijo nada: {numbers}."
   attention_nothing_own: "No aportaron nada propio en esta asamblea: {names}."
@@ -345,6 +351,22 @@ minutes:
   seen_by_one: Lo que solo vio uno
   seen_by_one_note: "Hallazgos que señaló un solo ponente y sobre los que nadie más dijo nada. No son acuerdos: conviene comprobarlos."
   findings: Hallazgos
+  findings_note: "Primero los rebatidos, los matizados y los que nadie contrastó: son los que conviene mirar."
+  finding_col_number: "N.º"
+  finding_col_item: Punto
+  finding_col_text: Hallazgo
+  finding_col_by: Lo señaló
+  finding_col_fate: Qué fue de él
+  finding_by_reading: Lectura a fondo
+  fate_rebutted_by: "Rebatido: {names}"
+  fate_qualified_by: "Matizado: {names}"
+  fate_confirmed_by: "Comprobado: {names}"
+  fate_unchecked: Nadie lo contrastó
+  fate_citation_found: Cita encontrada
+  fate_citation_not_found: Cita no encontrada
+  fate_no_citation: Sin cita que comprobar
+  annex: "Anexo: en qué se apoya"
+  annex_note: "Lo de arriba basta para decidir. Aquí está el detalle, por si quieres comprobar algo."
   finding: "Hallazgo {number} (punto {position}): {text}"
   finding_raised_by: "Lo señaló: {names}."
   finding_confirmed_by: "Lo comprobó: {names}."
@@ -454,6 +476,8 @@ ui:
       concerns: Qué le preocupa
       assignment: Su encargo
       assignment_hint: "La pregunta que viene a responder, distinta de la de los demás. Por ejemplo: «Han pasado seis meses y esto salió mal, ¿por qué?». Diferencia más a un participante que su cargo."
+      red_line: Qué no acepta
+      red_line_hint: "La condición con la que vota en contra, aunque lo demás esté bien. Por ejemplo: «Que un fallo se pierda sin que nadie se entere». Da a cada participante un motivo propio para discrepar."
       review_focus: Qué revisa
       one_per_line: Una cosa por línea.
       experience: Experiencia
@@ -524,7 +548,6 @@ ui:
     question_label: Cuéntalo como a un compañero
     question_placeholder_validate_decision: Por ejemplo, decidimos reintentar el envío tres veces y avisar al socio después. ¿Aguanta?
     question_placeholder_code_review: Por ejemplo, ¿está bien resuelto el envío de recordatorios? ¿Qué cambiarías?
-    question_placeholder_propose_changes: Por ejemplo, ¿qué cambiarías en los recordatorios para que lleguen a más socios?
     question_placeholder_assess_idea: Por ejemplo, ¿y si los socios pudieran reservar libros desde el móvil?
     question_placeholder_explore_options: Por ejemplo, ¿de qué formas podríamos avisar a los socios que no leen el correo?
     agenda: Orden del día
@@ -871,6 +894,7 @@ ui:
     your_turn: Tienes la palabra
     your_turn_reading: "La asamblea aún no se ha reunido: decide si le llevas la lectura a fondo."
     your_turn_hint: "La asamblea te espera: añade un dato, corrige algo o sigue con la siguiente ronda."
+    has_chosen: Ha elegido
     results: Resultado de la votación
     results_note: Es consultiva. Quien decide eres tú, en el acta.
     moderator: Moderador
@@ -943,6 +967,7 @@ ui:
     voted_text: Lo que votaron los ponentes
     amended: "(enmendada)"
     unchanged: "(sin cambios: ninguna enmienda prosperó)"
+    would_choose: Elegiría
     preferred: "prefería la {numbers}"
     alternatives_count: "Ver las {count} enmiendas, con quién las apoyaba y quién se opuso"
     alternatives_count_one: "Ver la enmienda, con quién la apoyaba y quién se opuso"

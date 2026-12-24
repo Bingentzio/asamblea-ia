@@ -90,7 +90,8 @@ def test_exploring_options_compares_them_in_a_table(db, convene):
 def test_minutes_order_follows_the_spec(db, finished):
     text = minutes.get_minutes(db, finished)["markdown"]
     order = ["## Resultado", "## Acuerdos por punto", "## Tareas", "## Votación",
-             "## Desacuerdos y opiniones particulares", "## Respaldo", "## Contexto", "## Decisión"]
+             "## Desacuerdos y opiniones particulares", "## Decisión", "# Anexo: en qué se apoya",
+             "## Hallazgos", "## Respaldo", "## Contexto"]
     positions = [text.index(h) for h in order]
     assert positions == sorted(positions)
 

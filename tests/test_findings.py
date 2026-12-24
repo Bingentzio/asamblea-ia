@@ -80,8 +80,13 @@ def test_speakers_confirm_rebut_and_raise_findings(db, convene, scripted):
     assert added["findings_confirmed"] == 1 and added["findings_rebutted"] == 1
     assert added["confirmed_numbers"] == [1] and added["rebutted_numbers"] == [2]
     assert "Hallazgos que otro ponente comprobó: 1." in row["markdown"]
-    assert "## Lo que solo vio uno" in row["markdown"]
-    assert "Hallazgo 3 (punto 1): No se registra el fallo Lo señaló: " in row["markdown"]
+    # One table, the rebutted first and the one nobody checked before the confirmed.
+    table = [line for line in row["markdown"].splitlines() if line.startswith("| ")]
+    assert table[0] == "| N.º | Hallazgo | Lo señaló | Qué fue de él |"
+    assert [line.split(" | ")[0] for line in table[1:]] == ["| 2", "| 3", "| 1"]
+    assert "| 3 | No se registra el fallo | " in row["markdown"]
+    assert table[2].endswith("| Nadie lo contrastó |")
+    assert "## Lo que solo vio uno" not in row["markdown"]
     assert "Hallazgos que nacieron en las rondas, no en los informes: 3." in row["markdown"]
 
 

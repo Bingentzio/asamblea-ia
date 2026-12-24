@@ -41,7 +41,7 @@ def test_keeping_the_reading_writes_the_minutes_without_another_call(db, convene
     assert result["payload"]["read_only"] is True
     assert "No se llevó a la asamblea" in result["markdown"]
     assert "1. Arreglar los reintentos (2 horas)" in result["markdown"]
-    assert "Lo señaló la lectura a fondo." in result["markdown"]
+    assert "| Lectura a fondo | Sin cita que comprobar |" in result["markdown"]
     # Nobody voted and nothing was debated: the minutes do not pretend otherwise.
     assert "a favor" not in result["markdown"]
     assert "Qué aportó el debate" not in result["markdown"]
@@ -190,7 +190,7 @@ def test_the_citations_of_the_reading_are_checked(db, convene, scripted):
     first = next(r for r in provider.requests if r.task == "statement")
     assert "did NOT find its citation" in first.prompt and "found its citation" in first.prompt
     result = minutes.get_minutes(db, review_id)
-    assert "Su cita no se ha encontrado en los ficheros" in result["markdown"]
+    assert "| Lectura a fondo | Nadie lo contrastó; Cita no encontrada |" in result["markdown"]
     assert result["payload"]["citation_status"]["verified"] >= 1
 
 
