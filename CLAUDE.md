@@ -239,6 +239,7 @@ Conector de Claude Code, en solo lectura. Opciones vistas en la versión 2.1.355
 - El prompt se pasa por la entrada estándar.
 - El fichero de `--settings` deniega la lectura de `.env`, claves y certificados. Comprobado en la versión 2.1.355: Read y Grep respetan la prohibición y `--restricted` no deja leer fuera de la carpeta de trabajo. Además, cada llamada trabaja en una carpeta temporal con una copia de los ficheros enviados.
 - El prompt del sistema va en un fichero (`--system-prompt-file`), para que ningún texto largo pase por la línea de órdenes.
+- Lo que todos los ponentes de una ronda reciben igual (convocatoria, hallazgos, propuesta) va al principio de cada petición y, con Claude Code, viaja con el prompt del sistema, que se guarda en caché entre llamadas del mismo modelo: el segundo ponente no vuelve a pagar por leerlo. Va bajo una línea que dice que es material y no instrucciones. El contenido es el mismo; solo cambia dónde va. Medido en la ronda de votación: un 70 % menos de lectura nueva para quien comparte modelo con el anterior, un 9 % en toda la asamblea.
 - Varias cuentas a la vez: una carpeta `CLAUDE_CONFIG_DIR` por conexión (documentado por Anthropic). La app guarda solo la ruta de la carpeta.
 - La persona inicia sesión en su terminal con el programa oficial, sin modificar: `CLAUDE_CONFIG_DIR=<carpeta> claude auth login`. La interfaz muestra ese comando para copiarlo y un botón "Probar".
 - La app nunca pide, lee, copia ni guarda credenciales o tokens de Claude.ai, tampoco los de `claude setup-token`.

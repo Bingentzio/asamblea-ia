@@ -144,3 +144,16 @@ def test_each_profile_reads_only_its_material(db, convene):
 def test_exploring_keeps_the_favourite_out_of_the_text_that_is_debated():
     # The debate rewrites the proposal and ends in preferences: a favourite in it goes stale.
     assert "Do not say in this text which one looks best" in prompts.PROPOSAL_FOCUS["explore_options"]
+
+
+def test_a_round_prompt_starts_with_what_every_speaker_gets_the_same(db, convene, scripted):
+    _, requests = _requests(db, convene, scripted)
+    last = max(r.round for r in requests if r.task == "statement")
+    final = [r for r in requests if r.task == "statement" and r.round == last]
+    assert len(final) > 1
+    # The last round is blind: everyone reads the same, so the shared part is one text.
+    assert len({r.shared for r in final}) == 1
+    for request in final:
+        assert request.shared and request.prompt.startswith(request.shared)
+        own = request.prompt[len(request.shared) :]
+        assert "Your role." in own and "Your role." not in request.shared

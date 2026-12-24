@@ -236,6 +236,7 @@ El motor (`src/asamblea/engine/`) no depende de la web: se puede usar desde la t
 |---|---|
 | `reviews.py` | Convocar una revisión y lo que hace la persona mientras dura |
 | `runner.py` | Ejecuta la revisión paso a paso y la reanuda si se corta |
+| `store.py` | Lo que una revisión en marcha escribe en la base de datos |
 | `moderator.py` | Reglas sin IA: turnos, enmiendas, recuento y objeciones |
 | `effort.py` | Suma, sin IA, las horas del plan y de las enmiendas |
 | `citations.py` | Comprobación de citas sin IA |
@@ -295,6 +296,7 @@ Cada llamada ejecuta el programa oficial, `claude -p`, en solo lectura:
 
 - Trabaja en una carpeta temporal con una copia de los ficheros que se envían, nunca en la carpeta del proyecto. Se borra al terminar la llamada.
 - Solo tiene las herramientas Read, Grep y Glob, en modo `--restricted`: no puede ejecutar nada ni salir de esa carpeta. Además tiene prohibido abrir ficheros con secretos y escribir.
+- Lo que todos los ponentes de una ronda reciben igual va junto al prompt del sistema, que Claude Code guarda en caché entre llamadas del mismo modelo: en la ronda de votación, quien habla después de otro con su mismo modelo lee de la caché casi todo.
 - Se quitan del entorno `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` y `CLAUDE_CODE_OAUTH_TOKEN`, para que se use tu suscripción.
 - Los errores (límite de uso, sesión caducada, política de la organización) se muestran tal cual. La revisión se detiene y se puede reanudar después.
 

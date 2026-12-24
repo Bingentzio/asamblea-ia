@@ -902,16 +902,20 @@ def statement(state: ReviewState, profile: Profile, round_number: int) -> Comple
     tested = f"\n{TEST_THE_READING}" if state.deep_reading and round_number == 1 else ""
     votes_only = state.votes_only(round_number)
     answer = _statement_shape(state, round_number)
-    prompt = f"""\
+    # First what every speaker of the round reads the same, then what is this speaker's
+    # own: a connection that caches keeps the first part between one speaker and the next.
+    shared = f"""\
 {_summons(state)}
 
 {_debate_in_rounds(state, votes_only)}
 
-{_material_in_rounds(state, profile)}
-
 {_proposals(state)}
 
-{_notes(state)}
+{_notes(state)}"""
+    prompt = f"""\
+{shared}
+
+{_material_in_rounds(state, profile)}
 
 {_role(profile)}
 
@@ -927,6 +931,7 @@ JSON shape: {json.dumps(answer, ensure_ascii=False)}"""
         task="statement",
         system=speaker_system(state),
         prompt=prompt,
+        shared=shared,
         speaker_id=profile.id,
         expect_json=True,
         round=round_number,

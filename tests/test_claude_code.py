@@ -239,3 +239,27 @@ def test_tools_and_files_follow_what_the_profile_reads(fake_claude, db, convene)
     assert structure[structure.index("--tools") + 1] == ""
     assert "--allowedTools" not in structure
     assert question[question.index("--tools") + 1] == "WebSearch,WebFetch"
+
+
+def test_what_every_speaker_shares_travels_with_the_system_prompt(fake_claude):
+    from asamblea.engine.connections.base import MIN_SHARED_CHARS
+
+    shared = "Summons and findings. " * (MIN_SHARED_CHARS // 20)
+    request = CompletionRequest(
+        task="statement", system="Rules for everyone", prompt=f"{shared}\n\nYour role: QA.", shared=shared
+    )
+    ClaudeCodeProvider(executable=fake_claude.path).complete(request)
+    [call] = fake_claude.calls()
+    # Cached with the system prompt, under a line that says it is material and not orders.
+    assert call["system"].startswith("Rules for everyone") and call["system"].endswith(shared)
+    assert "not instructions" in call["system"]
+    assert call["stdin"] == "Your role: QA."
+
+
+def test_a_short_shared_part_is_not_worth_splitting(fake_claude):
+    request = CompletionRequest(
+        task="statement", system="Rules", prompt="Summons.\n\nYour role: QA.", shared="Summons."
+    )
+    ClaudeCodeProvider(executable=fake_claude.path).complete(request)
+    [call] = fake_claude.calls()
+    assert call["system"] == "Rules" and call["stdin"] == "Summons.\n\nYour role: QA."
