@@ -230,6 +230,8 @@ Para hacerlo con las tuyas, en [`docs/evaluation/`](docs/evaluation/) están la 
 
 ## Cómo está organizado el código
 
+Un esquema con diagramas de cómo funciona una asamblea y de la arquitectura está en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+
 El motor (`src/asamblea/engine/`) no depende de la web: se puede usar desde la terminal o desde otro programa. `engine/demo_review.py` es un ejemplo corto de cómo hacerlo.
 
 | Módulo | Qué hace |
