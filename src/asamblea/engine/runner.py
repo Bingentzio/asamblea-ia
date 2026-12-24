@@ -453,7 +453,8 @@ class ReviewRunner:
             convinced_by = self._with_names(statement_id, convinced_by)
         stance_id = self.conn.execute(
             "INSERT INTO stance (statement_id, agenda_item_id, stance, target_profile_id, reason,"
-            " risks, changed_position, convinced_by, finding_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " risks, changed_position, convinced_by, finding_id, amendment_left_out)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 statement_id,
                 agenda_item_id,
@@ -464,6 +465,7 @@ class ReviewRunner:
                 int(changed),
                 convinced_by,
                 finding_id,
+                int(isinstance(item, StatementItem) and item.amendment_left_out),
             ),
         ).lastrowid
         for evidence in item.evidence:

@@ -2,7 +2,7 @@
 
 Plantea una decisión, un código o una idea y deja que varios participantes con perfiles distintos la debatan. Al final tienes conclusiones por escrito. La decisión sigue siendo tuya.
 
-> **En desarrollo.** Ya se instala y se usa en tu equipo, con la conexión demo o con Claude Code. Están terminadas las fases 4 y 5 de 9 (la fase 5, sin probar aún con casos reales): falta lo que se indica en [Lo que falta](#lo-que-falta).
+> **En desarrollo.** Ya se instala y se usa en tu equipo, con la conexión demo o con Claude Code. Están hechas las fases 1 a 5 de 9 y parte de la 7 (libro de actas, equipos, plantillas, ruegos y preguntas y copia de seguridad). Está probada con casos inventados, todavía no con decisiones reales de nadie: falta lo que se indica en [Lo que falta](#lo-que-falta).
 
 ## Para qué sirve y para qué no
 
@@ -44,6 +44,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - **Las horas:** la app suma las horas del plan y las de las enmiendas que entran. Si al convocar dices cuántas horas tienes, avisa cuando se pasan, en la sala, en el acta y a los ponentes. Lo que no da una cifra en horas se cuenta aparte, no se inventa.
   - **Ficheros que nadie citó:** el acta lista los ficheros enviados a los que no apunta ninguna cita. No prueba que nadie los leyera: dice dónde la revisión no deja rastro.
 - **Con informes previos, como antes:** desmarcando la lectura a fondo en las opciones, cada ponente hace su informe a ciegas y la secretaria saca de ellos la lista de hallazgos y la primera propuesta. Lo que sigue describe los hallazgos y las rondas en los dos casos.
+- **Explorar opciones no acaba en votación:** cada ponente trae caminos desde su punto de vista y puede cuestionar la propia pregunta («no hagas eso, haz esto otro»). El texto que se debate es la lista de opciones, sin decir cuál es la mejor, porque el debate lo reescribe. En la última ronda cada uno dice cuál elegiría, y el acta lo recoge junto a la tabla de opciones, sin forzar un acuerdo.
 - **Hallazgos:** tras los informes, la secretaria apunta cada cosa que afirman, una sola vez y con quién la dijo. Las rondas tratan de esa lista: cada ponente comprueba, matiza o rebate los hallazgos que puede juzgar, primero los que solo vio uno, y puede añadir uno nuevo. Así lee una lista corta en vez de todos los informes. La lista se ve en la sala.
 - **Sin rondas de más:** si tras los informes todos tienen la misma postura, se pasa a la ronda de votación; y si una ronda no trae nada nuevo, la siguiente es la última. Lo decide una regla, sin IA, y se desactiva en las opciones al convocar.
 - **Enmiendas:**
@@ -56,7 +57,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Citas comprobadas sin IA:** comprobada, encontrada en otro lugar, no encontrada o suposición. Una cita escrita en una línea se encuentra aunque el fichero la parta en varias. Una cita de menos de doce caracteres solo cuenta en el sitio que dice (línea o apartado): un texto tan corto aparece en muchos lugares.
 - **Objeción con pruebas:** una objeción con una cita comprobada que nadie responde deja el punto como desacuerdo, aunque gane la votación. Si alguien le contestó, repetirla después no la reabre, y quien acaba votando a favor del texto no cuenta como objeción.
 - **Qué recibe cada ponente:**
-  - El código va entero solo en los informes previos, hasta 120 KB por defecto.
+  - El código va entero en la lectura a fondo y, si no la hay, en los informes previos, hasta 120 KB por defecto.
   - Con Claude Code, lo marcado que no cabe entero va a la carpeta de trabajo, y los ponentes lo abren si lo necesitan.
   - En las rondas, cada ponente recibe la lista de ficheros y los fragmentos citados.
 - **La sala, en directo:**
@@ -71,6 +72,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Quien no vota, no vota:** a un ponente que no da su voto no se le apunta una abstención; el acta dice quién no votó.
 - **Seguir tras el tope:** si una asamblea se para por el tope, el botón «Subir el tope y reanudar» lo sube a las llamadas que le faltan, más el margen. Con la conexión demo, lo quita.
 - **Un null no estropea una respuesta:** un campo secundario que llega vacío cuenta como no dado, en vez de invalidar toda la respuesta.
+- **Una enmienda ilegible tampoco:** si un ponente escribe su enmienda de forma que no se puede aplicar (texto suelto, sin el texto nuevo), su intervención se guarda sin ella y no se repite la llamada. La sala lo dice junto a esa intervención.
 - **La secretaria no abre ficheros:** redacta con lo dicho en el debate; no recibe el material ni herramientas para leerlo.
 - **Lo que no cupo, se dice:** si marcaste ficheros que no se enviaron porque no cabían, el acta los lista y lo señala en «Conviene que lo mires tú».
 - **Comprobado es visto:** un hallazgo cuenta como comprobado por otro ponente solo si alguna cita de quien lo confirma se encontró en el material.
@@ -79,9 +81,8 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 
 ### El acta
 
-- **Orden:** primero el resultado, con la propuesta final de cada punto. Después, acuerdos, tareas, votación, desacuerdos, enmiendas que quedaron fuera, suposiciones por comprobar, qué aportó el debate y en qué se apoya.
-- **Hallazgos:** en pantalla, los que señaló un único ponente y nadie más contrastó van aparte, porque no son acuerdos. En el Markdown van todos en una tabla (qué dice, quién lo señaló y qué fue de él), con los rebatidos, los matizados y los que nadie contrastó primero.
-- **Acta en dos partes:** la pantalla y el Markdown traen arriba lo que hace falta para decidir (resultado, lo que conviene mirar, acuerdos, tareas, votación y decisión) y debajo un anexo con el detalle, que en la pantalla está plegado. El texto final de cada punto sale una sola vez, en la votación. Un texto largo se muestra frase a frase, no en un solo párrafo, y a la secretaria se le pone un tope de palabras y de líneas en cada apartado.
+- **Hallazgos:** en pantalla, una barra por origen enseña qué fue de ellos, y los que señaló un único ponente y nadie más contrastó se cuentan en «Conviene que lo mires tú», porque no son acuerdos. En el Markdown van todos en una tabla (qué dice, quién lo señaló y qué fue de él), con los rebatidos, los matizados y los que nadie contrastó primero.
+- **Acta en dos partes:** la pantalla y el Markdown traen arriba lo que hace falta para decidir (resultado, lo que conviene mirar, acuerdos, tareas, votación, desacuerdos y decisión) y debajo un anexo con el detalle (lectura a fondo, hallazgos, suposiciones, enmiendas que quedaron fuera, qué aportó el debate y en qué se apoya), que en la pantalla está plegado. El texto final de cada punto sale una sola vez, en la votación. Un texto largo se muestra frase a frase, no en un solo párrafo, y a la secretaria se le pone un tope de palabras y de líneas en cada apartado.
 - **Qué aportó cada ponente:** contado sin IA: los hallazgos que señaló, las enmiendas que presentó y cuántas entraron, lo que citó y nadie más citó, y las veces que matizó o rebatió. Solo aparece si dice algo: si alguien no aportó nada propio o si dos ponentes miraron y juzgaron casi lo mismo. Vale para una asamblea: lo que cuenta es lo que se repite.
 - **Dibujado, no solo escrito:** en la pantalla del acta, «Conviene que lo mires tú» son casillas con su cifra, y «Qué aportó el debate», tres pasos unidos por flechas (lo que había antes, lo que pasó en las rondas y lo que queda). Una barra por origen (lectura a fondo, informes previos, rondas) enseña qué fue de los hallazgos: comprobados por otro, matizados, rebatidos o sin que nadie más dijera nada. Otra barra pone las horas del plan y de las enmiendas frente a las disponibles. El detalle queda plegado.
 - **Conviene que lo mires tú:** justo después del resultado, un único apartado con lo que la app ha visto, sin IA, que no cuadra: horas que se pasan de las disponibles, hallazgos cuya cita no se encontró, hallazgos que señaló uno solo y nadie contrastó, ponentes que no aportaron nada propio o que miraron lo mismo, y cuántos ficheros no citó nadie. Si no hay nada, el apartado no aparece.
@@ -89,7 +90,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Al validar una decisión,** el acta dice primero si la decisión, tal como se tomó, se sostiene, se sostiene con condiciones (tu frase sigue entera y las enmiendas solo añaden otras detrás), solo se sostiene con cambios (la frase se cambió) o no se sostiene. Lo calcula con reglas, sin IA. Debajo muestra la decisión original y qué fallaría si se mantiene tal cual.
 - **Respuesta a lo que planteaste:** en cada punto, una frase de la secretaria que contesta a tu pregunta (sí, no, todavía no…) y dice qué se propone.
 - **Qué se vota:** el texto final de cada punto, con sus enmiendas. Se muestra junto a los votos de los ponentes y junto a tus botones, porque puede no coincidir con lo que planteaste.
-- **Textos cortos:** a los participantes y a la secretaria se les pide un máximo de palabras en cada intervención, hallazgo, enmienda y tarea. Es una petición al modelo: la app no recorta nada.
+- **Textos cortos:** a los participantes y a la secretaria se les pide un máximo de palabras en cada intervención, hallazgo, enmienda y tarea, y diez tareas como mucho. Es una petición al modelo: la app no recorta nada. Medido en dos asambleas reales, la secretaria lo respeta y el acta dice lo mismo con menos texto.
 - **Enmiendas y votos:** cada ponente cuenta una vez, con lo último que dijo. «Prefería la enmienda N» solo aparece si seguía apoyándola al final.
 - **Tu voto** se muestra aparte y nunca se suma al de los ponentes.
 - **Tu decisión:** aceptada, rechazada o pendiente, con su motivo.
@@ -106,7 +107,6 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 
 - **El catálogo de fichas,** en orden alfabético, con buscador por nombre o puesto y filtro por categoría. Cada tarjeta lleva la cara, el nombre, el rol, el modelo y qué consulta. Al convocar, el selector de ponentes usa las mismas tarjetas, el mismo orden y el mismo buscador. Al elegir una se ve entera: qué es, qué le preocupa, qué revisa, cuánto le cuesta cambiar de opinión y con qué modelo de Claude habla.
 - **Cada ficha tiene su encargo:** la pregunta que viene a responder, distinta de la de las demás («han pasado seis meses y esto ha salido mal, ¿cuál es la causa más probable?», «si alguien quisiera abusar de esto, ¿por dónde entraría?»). Se ve en la ficha y se cambia en tu copia.
-- **Explorar opciones no acaba en votación:** cada ponente trae caminos desde su punto de vista y puede cuestionar la propia pregunta («no hagas eso, haz esto otro»). En la última ronda cada uno dice cuál elegiría, y el acta lo recoge junto a la tabla de opciones, sin forzar un acuerdo.
 - **Cada ficha dice qué no acepta:** la condición con la que rebate el texto y vota en contra, aunque lo demás esté bien («un fallo que se queda callado», «trabajo sin estimar»). Le da un motivo propio para discrepar, y se edita en el formulario de la ficha.
 - **Dos lectoras a fondo:** la desarrolladora sénior y la ingeniera de QA lo leen todo, con modelos y encargos distintos, porque lo que se le escapa a una puede verlo la otra. Al convocar se señala si solo una persona lo lee todo.
 - **Cada ficha lee cosas distintas:** marca qué tipos de material lee (documentación, código de interfaz, código de servidor, pruebas, configuración e infraestructura, la lista de ficheros o todo) y solo recibe esos ficheros. Sin nada marcado, opina solo con la pregunta. La app clasifica cada fichero por su nombre y su carpeta, sin IA, y lo muestra en la lista de ficheros. Algunas fichas buscan en internet, cada una algo distinto («qué busca en internet»), solo en su informe previo y tres veces como mucho. Al convocar se avisa si nadie lo lee todo, si alguien no tiene nada que leer en ese proyecto y de quién busca en internet, porque lo que busca sale a un buscador. Las citas de una web quedan como «sin comprobar»: la app no guarda la página.
@@ -155,7 +155,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Conexiones:** la demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto, y Claude Code con tu propia sesión. Ver [Conectar la IA](#conectar-la-ia).
 - **Solo lectura:** la app solo lee las carpetas del proyecto. No sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos (`.env`, claves, certificados).
 - **Caras de estilo cómic,** dibujadas en el navegador a partir de una semilla, sin IA. Su expresión cambia según apoyen, maticen o rebatan. Cada ficha dice si sus rasgos son femeninos, masculinos o cualquiera, para que la cara cuadre con el nombre; el resto sale al azar. La cara no se envía al modelo.
-- **Modo claro y oscuro,** que se elige al pie del menú (Auto, Claro u Oscuro). La app también funciona en el móvil.
+- **Modo claro y oscuro,** que se elige al pie del menú (Auto, Claro u Oscuro). La app también funciona en el móvil: en pantallas estrechas, la tabla de opciones del acta pasa a ser una ficha por opción.
 - **Base de datos local,** que se crea y se actualiza sola al arrancar.
 
 ## Instalar y arrancar
@@ -223,12 +223,9 @@ python -m playwright install chromium
 
 ## Comprobar si merece la pena
 
-Antes de seguir construyendo, conviene pasarle 3 o 4 decisiones antiguas de
-resultado conocido, sin contarle el final, y comparar con un solo modelo y un
-buen prompt. En [`docs/evaluation/`](docs/evaluation/) están la
-[plantilla](docs/evaluation/template.md) para anotar cada caso y el
-[prompt de referencia](docs/evaluation/baseline-prompt.md). Las fichas
-rellenas van en `private/`, que no se sube al repositorio.
+La app se puso a prueba con decisiones de resultado conocido, sin contarle el final, comparando la asamblea con un solo modelo y un buen prompt. En los tres casos el prompt único encontró lo mismo, y de ahí salió el diseño actual: una lectura a fondo primero y la asamblea solo para poner a prueba su propuesta. Los casos eran inventados o conocidos por quien los preparó; falta repetirlo con decisiones reales.
+
+Para hacerlo con las tuyas, en [`docs/evaluation/`](docs/evaluation/) están la [plantilla](docs/evaluation/template.md) para anotar cada caso y el [prompt de referencia](docs/evaluation/baseline-prompt.md). Las fichas rellenas van en `private/`, que no se sube al repositorio.
 
 ## Cómo está organizado el código
 
@@ -239,6 +236,7 @@ El motor (`src/asamblea/engine/`) no depende de la web: se puede usar desde la t
 | `reviews.py` | Convocar una revisión y lo que hace la persona mientras dura |
 | `runner.py` | Ejecuta la revisión paso a paso y la reanuda si se corta |
 | `moderator.py` | Reglas sin IA: turnos, enmiendas, recuento y objeciones |
+| `effort.py` | Suma, sin IA, las horas del plan y de las enmiendas |
 | `citations.py` | Comprobación de citas sin IA |
 | `prompts.py` y `schemas.py` | Qué se pide al modelo y qué forma tiene la respuesta |
 | `minutes.py` | Acta: borrador, decisión y aprobación |
@@ -246,6 +244,10 @@ El motor (`src/asamblea/engine/`) no depende de la web: se puede usar desde la t
 | `context.py` | Lectura segura de las carpetas del proyecto |
 | `state.py` | Todo lo que se sabe de una revisión, leído de la base de datos |
 | `connections/` | Conexiones con la IA: la demo y Claude Code |
+| `questions.py` | Ruegos y preguntas después del debate |
+| `minutes_book.py`, `teams.py`, `templates.py` | Libro de actas, equipos y plantillas |
+| `library.py`, `materials.py` | Bibliotecas, y qué tipo de material es cada fichero |
+| `backup.py`, `export.py` | Copia de seguridad y descargas |
 | `profiles.py`, `tags.py`, `workspaces.py` | Fichas, etiquetas, espacios y proyectos |
 
 La web (`src/asamblea/web/`) solo llama al motor:
@@ -253,7 +255,7 @@ La web (`src/asamblea/web/`) solo llama al motor:
 | Módulo | Qué hace |
 |---|---|
 | `app.py` | Junta las rutas, los trabajos en segundo plano y la página |
-| `routes/` | La API: catálogo, proyectos y revisiones |
+| `routes/` | La API: catálogo, proyectos, revisiones, libro de actas, bibliotecas, equipos y plantillas |
 | `jobs.py` | Ejecuta cada revisión en segundo plano, una sola vez a la vez |
 | `events.py` | Pasa lo que ocurre en la revisión a las páginas que la siguen en directo (SSE) |
 | `views.py` | Lo que la página necesita para dibujar una revisión |
@@ -270,7 +272,7 @@ Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de
 - **Asistentes:** muchos perfiles que escuchan y votan sin debatir, sin disparar el gasto.
 - **Más formas de participar:** preguntas previas y continuar una asamblea.
 - **Listas** de comprobaciones que se asignan a fichas.
-- **Más gráficos:** vista por argumento, evolución de posturas, matriz de riesgos y respaldo de las conclusiones.
+- **Más gráficos:** vista por argumento, evolución de posturas y matriz de riesgos.
 
 ## Conectar la IA
 
@@ -294,7 +296,15 @@ Cada llamada ejecuta el programa oficial, `claude -p`, en solo lectura:
 - Se quitan del entorno `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` y `CLAUDE_CODE_OAUTH_TOKEN`, para que se use tu suscripción.
 - Los errores (límite de uso, sesión caducada, política de la organización) se muestran tal cual. La revisión se detiene y se puede reanudar después.
 
-Con suscripción no se paga por llamada, pero se gasta el límite de uso. Como orientación, medida con Haiku sobre el proyecto de ejemplo: 3 ponentes y 1 ronda son 8 llamadas y unos 90.000 tokens. Cada llamada de Claude Code añade por su cuenta unos 3.500 tokens (sus herramientas e instrucciones), que suelen salir de su caché. Una revisión real con Opus, 7 ponentes y 2 rondas fueron 23 llamadas y unos 530.000 tokens leídos: lo que más gasta son las intervenciones, porque cada una lee todo el debate. Para gastar menos: menos ponentes, el modo rápido, un modelo económico y desmarcar los ficheros que no vengan a cuento.
+Con suscripción no se paga por llamada, pero se gasta el límite de uso. Como orientación, medido en diciembre de 2026 con una asamblea de cada tipo:
+
+| Qué | Llamadas | Tokens leídos (sin caché) | Tokens escritos | Tiempo |
+|---|---|---|---|---|
+| Lectura a fondo, proyecto de seis ficheros | 1 | 11 mil | 8 mil | 1 min |
+| Lectura a fondo, proyecto de 191 ficheros | 1 | 240 mil | 17 mil | 2,5 min |
+| Lectura y asamblea, seis ponentes y dos rondas, proyecto de seis ficheros | 14 | 285 mil | 77 mil | 9 min |
+
+Lo que más gasta son las rondas: cada ponente razona y abre ficheros por su cuenta. Para gastar menos: quédate con la lectura cuando baste, convoca menos ponentes, usa el modo rápido o un modelo económico en las fichas y desmarca los ficheros que no vengan a cuento.
 
 ### Claude Code con varias cuentas
 

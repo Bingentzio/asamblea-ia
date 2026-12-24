@@ -135,6 +135,20 @@ def test_unopposed_amendment_is_incorporated(db, convene, scripted):
     assert state.amendments[0].status == "incorporated"
 
 
+def test_an_amendment_that_cannot_be_read_is_left_out_and_noted(db, convene, scripted):
+    """Written as loose text it cannot be applied: the paid answer is kept without it, no
+    call is repeated, and the statement says an amendment was lost."""
+    provider = scripted({("statement", "qa", 1): {"amendment": "Añadir: con espera exponencial"}})
+    state = ReviewRunner(db, provider).run(convene())
+    said = next(s for s in state.statements if s.profile_id == "qa" and s.round == 1)
+    assert said.stances[0].amendment_left_out and said.stances[0].amendment is None
+    assert not state.amendments
+    asked = [r for r in provider.requests if (r.task, r.speaker_id, r.round) == ("statement", "qa", 1)]
+    assert len(asked) == 1  # No retry was asked for.
+    others = [s for s in state.statements if s is not said]
+    assert not any(st.amendment_left_out for s in others for st in s.stances)
+
+
 def test_opposed_amendment_stays_as_alternative(db, convene, scripted):
     amendment = {"old_text": "con espera", "new_text": "sin espera"}
     provider = scripted({("statement", "qa", 1): {"amendment": amendment}})

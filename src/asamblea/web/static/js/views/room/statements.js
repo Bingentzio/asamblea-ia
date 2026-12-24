@@ -72,6 +72,9 @@ export function stanceBlock(view, statement, stance) {
     stance.changed_position && stance.convinced_by
       ? h("p", { class: "small" }, t("ui.room.changed_position", { by: stance.convinced_by }))
       : null,
+    stance.amendment_left_out
+      ? h("p", { class: "small muted amendment-left-out" }, t("ui.room.amendment_left_out"))
+      : null,
     stance.amendment
       ? h(
           "p",

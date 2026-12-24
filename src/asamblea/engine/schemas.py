@@ -198,6 +198,16 @@ class StatementItem(_Answer):
     changed_position: bool = False
     convinced_by: str | None = None
     vote: VoteInput | None = None
+    # Set here, never by the model: an amendment came but could not be read.
+    amendment_left_out: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _note_the_amendment_left_out(cls, data: object) -> object:
+        if isinstance(data, dict):
+            given = data.get("amendment")
+            data = {**data, "amendment_left_out": given is not None and _amendment_or_none(given) is None}
+        return data
 
 
 class FindingStance(_Answer):

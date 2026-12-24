@@ -97,7 +97,7 @@ No se copian el voto vinculante, la delegación de voto, los plazos legales ni u
 1. **Validar una decisión** ya tomada.
 2. **Revisar y proponer cambios** en algo que ya existe, código o documentos: qué falla, qué riesgos tiene y qué cambiar, comparando lo que cuesta con lo que aporta. En el código, `code_review`. (Fueron dos tipos, «Revisar código» y «Proponer cambios», hasta ver que hacían el mismo debate.)
 3. **Valorar una idea.** No da un sí o un no: dice qué tendría que ser cierto, qué es lo más dudoso y cuál es la prueba más barata para comprobarlo.
-4. **Explorar opciones.** Para saber de qué formas se puede hacer algo: cada ponente propone caminos desde su punto de vista y el acta los compara en una tabla por coste, riesgo, plazo y quién los apoya, con la que el debate prefiere. Lo que se pregunta es un punto de partida, no un límite: una opción puede ser hacer otra cosa, o no hacerlo. Aquí no se vota a favor ni en contra: en la última ronda cada ponente dice cuál elegiría, y no tienen por qué coincidir.
+4. **Explorar opciones.** Para saber de qué formas se puede hacer algo: cada ponente propone caminos desde su punto de vista y el acta los compara en una tabla por coste, riesgo, plazo y quién los apoya, con la que el debate prefiere. Lo que se pregunta es un punto de partida, no un límite: una opción puede ser hacer otra cosa, o no hacerlo. Aquí no se vota a favor ni en contra: en la última ronda cada ponente dice cuál elegiría, y no tienen por qué coincidir. El texto que se debate es la lista de opciones, sin favorita: la lectura a fondo dice aparte cuál le parece mejor.
 
 ## Fichas
 
@@ -198,7 +198,7 @@ Cada argumento indica su respaldo: código, documento, dato aportado por la pers
 
 Modo rápido: tres participantes y una ronda.
 
-Si una revisión se interrumpe (límite de uso, error, cierre), se reanuda sin repetir lo ya hecho. Una respuesta que no se puede leer se pide una vez más, diciendo qué falló; esa llamada cuenta para el tope y, si vuelve a fallar, la revisión se detiene. Lo mismo si a la lectura a fondo le falta un punto o si un ponente no vota en la última ronda. A quien sigue sin votar no se le apunta abstención: el acta dice que no votó. Si la revisión se para por el tope, se puede seguir desde la pantalla: con una conexión real el tope sube a las llamadas que faltan más el margen, nunca se quita.
+Si una revisión se interrumpe (límite de uso, error, cierre), se reanuda sin repetir lo ya hecho. Una respuesta que no se puede leer se pide una vez más, diciendo qué falló; esa llamada cuenta para el tope y, si vuelve a fallar, la revisión se detiene. Lo mismo si a la lectura a fondo le falta un punto o si un ponente no vota en la última ronda. A quien sigue sin votar no se le apunta abstención: el acta dice que no votó. Una enmienda que no se puede aplicar (texto suelto, sin el texto nuevo) no repite la llamada: la intervención se guarda sin ella y la sala lo dice. Si la revisión se para por el tope, se puede seguir desde la pantalla: con una conexión real el tope sube a las llamadas que faltan más el margen, nunca se quita.
 
 ## Ruegos y preguntas
 

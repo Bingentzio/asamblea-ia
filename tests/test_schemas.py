@@ -61,10 +61,13 @@ def test_an_amendment_that_cannot_be_applied_is_left_out_not_the_answer(amendmen
     )
     item = parse_answer(raw, StatementAnswer).items[0]
     assert item.amendment is None and item.reason == "It does not say."
+    # It is noted, so the room can say that an amendment was lost.
+    assert item.amendment_left_out
 
 
 def test_a_well_formed_amendment_is_kept():
     raw = json.dumps(
         {"items": [{"item": 1, "stance": "qualify", "reason": "r", "amendment": {"new_text": "One more."}}]}
     )
-    assert parse_answer(raw, StatementAnswer).items[0].amendment.new_text == "One more."
+    item = parse_answer(raw, StatementAnswer).items[0]
+    assert item.amendment.new_text == "One more." and not item.amendment_left_out

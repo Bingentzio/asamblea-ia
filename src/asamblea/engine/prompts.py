@@ -797,7 +797,8 @@ AMENDMENT_RULES = (
     "sentence: leave \"old_text\" empty and write whole sentences in \"new_text\", which go at "
     "the end. \"new_text\" has at most 30 words, one idea only, and the reason of the amendment at "
     "most 20: every amendment that goes in makes the text everyone votes on longer. "
-    "In \"effort\" say how much work your amendment adds (\"2 hours\", \"none\"): "
+    "In \"effort\" say how much work your amendment adds, as a figure in hours when it adds "
+    "any (\"2 h\") and otherwise the word for \"none\" in the language you answer in: "
     "an amendment that adds work without saying how much makes the plan grow unnoticed. Object "
     "to an amendment that does not fit in the time or money there is."
 )

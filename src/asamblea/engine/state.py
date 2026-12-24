@@ -84,6 +84,8 @@ class StanceRecord(BaseModel):
     convinced_by: str | None = None
     evidence: list[EvidenceRecord] = []
     amendment: AmendmentRecord | None = None
+    # An amendment came with the statement but could not be read, so it was not presented.
+    amendment_left_out: bool = False
 
 
 class StatementRecord(BaseModel):
@@ -472,6 +474,7 @@ def _load_statements(
                 convinced_by=r["convinced_by"],
                 evidence=evidence_by_stance.get(r["id"], []),
                 amendment=amendments_by_stance.get(r["id"]),
+                amendment_left_out=bool(r["amendment_left_out"]),
             )
         )
 

@@ -927,6 +927,7 @@ ui:
     risks: Riesgos
     changed_position: "Cambia de postura. Le convenció: {by}"
     amendment: "Enmienda: cambiar «{old}» por «{new}»"
+    amendment_left_out: "Traía una enmienda que no se pudo leer y quedó fuera."
     vote: "Vota: {vote}"
     awaiting_title: "Ronda {n} terminada. Tienes la palabra."
     floor_label: Añade un dato o corrige algo antes de seguir
