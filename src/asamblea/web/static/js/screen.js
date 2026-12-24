@@ -28,11 +28,25 @@ export function createScreen(main) {
 /**
  * Follow a review while it runs: `onChange` is called shortly after any of the events in
  * `types` (several often come together, and one reload is enough for all of them).
- * `on` are events handled one by one, as they come. Returns the function that stops it.
+ * `on` are events handled one by one, as they come. `onConnection(false)` when the
+ * stream is lost (the app was closed, the computer slept) and `onConnection(true)` when
+ * it is back; the browser retries by itself. Returns the function that stops it.
  */
-export function followReview(reviewId, types, onChange, on = {}) {
+export function followReview(reviewId, types, onChange, on = {}, onConnection = null) {
   const events = new EventSource(`/api/reviews/${reviewId}/events`);
   let timer = null;
+  let lost = false;
+  events.onerror = () => {
+    if (lost) return;
+    lost = true;
+    onConnection?.(false);
+  };
+  events.onopen = () => {
+    if (!lost) return;
+    lost = false;
+    onConnection?.(true);
+    onChange(); // Whatever happened meanwhile was not heard.
+  };
   for (const [type, handle] of Object.entries(on)) {
     events.addEventListener(type, (event) => handle(JSON.parse(event.data)));
   }

@@ -115,6 +115,22 @@ class AccountStatus:
     organization: str | None = None
     method: str | None = None
     plan: str | None = None
+    version: str | None = None  # of the installed Claude Code, if it says
+    outdated: bool = False  # older than MIN_VERSION: its options may not be there
+    minimum: str = ""  # MIN_VERSION, to say it to the person
+
+
+# The oldest Claude Code the options of ``_command`` were seen working in (--restricted,
+# --strict-mcp-config, --tools, --no-session-persistence, --settings, --system-prompt-file).
+# An older one may not know them; the app says so where it shows the account.
+MIN_VERSION = (2, 1, 355)
+_VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+
+def read_version(output: str) -> tuple[int, int, int] | None:
+    """The version in what ``claude --version`` prints ("2.1.355 (Claude Code)")."""
+    match = _VERSION.search(output)
+    return (int(match[1]), int(match[2]), int(match[3])) if match else None
 
 
 class ClaudeCodeProvider:
@@ -252,10 +268,31 @@ class ClaudeCodeProvider:
             return AccountStatus(logged_in=False)
         if not isinstance(data, dict):
             return AccountStatus(logged_in=False)
+        version = self.version()
         return AccountStatus(
             logged_in=bool(data.get("loggedIn")),
             email=data.get("email"),
             organization=data.get("orgName"),
             method=data.get("authMethod"),
             plan=data.get("subscriptionType"),
+            version=".".join(map(str, version)) if version else None,
+            outdated=version is not None and version < MIN_VERSION,
+            minimum=".".join(map(str, MIN_VERSION)),
         )
+
+    def version(self) -> tuple[int, int, int] | None:
+        """The installed version, or None if the program does not say: never an error,
+        because it is only used to warn."""
+        try:
+            done = subprocess.run(
+                [find_program(self.executable), "--version"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=environment(self.config_dir),
+                timeout=STATUS_TIMEOUT_SECONDS,
+            )
+        except (subprocess.TimeoutExpired, OSError, ProviderError):
+            return None
+        return read_version(done.stdout)

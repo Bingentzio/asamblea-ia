@@ -3,7 +3,7 @@
 // data, not from their text. The full text stays one click away.
 import { speakerOf } from "../../components.js";
 import { h } from "../../dom.js";
-import { t, tn } from "../../texts.js";
+import { limits, t, tn } from "../../texts.js";
 import { asSentences, list, section } from "./parts.js";
 import { contribution, findings } from "./findings.js";
 import { ballot } from "./ballot.js";
@@ -334,12 +334,10 @@ function speakersBlock(view, brought) {
   );
 }
 
-const MAX_UNCITED_LISTED = 25;
-
 /** Files sent that nothing cites: where the review leaves no trace. */
 function uncited(files) {
   if (!files?.length) return null;
-  const rest = files.length - MAX_UNCITED_LISTED;
+  const rest = files.length - limits.uncited_listed;
   return section(
     "uncited",
     t("minutes.uncited"),
@@ -347,7 +345,7 @@ function uncited(files) {
     h(
       "ul",
       { class: "small" },
-      files.slice(0, MAX_UNCITED_LISTED).map((path) => h("li", {}, h("code", {}, path))),
+      files.slice(0, limits.uncited_listed).map((path) => h("li", {}, h("code", {}, path))),
       rest > 0 ? h("li", {}, t("minutes.uncited_more", { count: rest })) : null,
     ),
   );

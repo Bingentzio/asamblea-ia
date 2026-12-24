@@ -69,3 +69,21 @@ def test_an_unreadable_answer_marks_the_question_as_failed(db, finished):
         questions.answer_question(db, Garbled(), question_id)
     [failed] = questions.list_questions(db, finished)
     assert failed.status == "failed" and failed.error
+
+
+def test_a_question_that_fails_at_the_provider_is_still_on_record(db, finished):
+    from asamblea.engine.connections.base import ProviderError
+
+    class Down(DemoProvider):
+        def complete(self, request):
+            raise ProviderError("usage limit reached")
+
+    before = db.execute("SELECT COUNT(*) FROM call_log WHERE review_id = ?", (finished,)).fetchone()[0]
+    question_id = questions.add_question(db, finished, "qa", "¿Por qué?")
+    with pytest.raises(ProviderError):
+        questions.answer_question(db, Down(), question_id)
+    logged = db.execute(
+        "SELECT response FROM call_log WHERE review_id = ? ORDER BY id DESC", (finished,)
+    ).fetchall()
+    assert len(logged) == before + 1 and logged[0][0] == "[error] usage limit reached"
+    assert questions.list_questions(db, finished)[0].status == "failed"

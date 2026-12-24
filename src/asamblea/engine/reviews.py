@@ -33,7 +33,7 @@ from asamblea.engine.context import (
     git_commit,
     scan_folders,
 )
-from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.db import forget_deleted, transaction, utc_now
 from asamblea.engine.errors import NotFound, UserError
 from asamblea.engine.minutes import refresh_markdown
 from asamblea.engine.profiles import Profile, ProfileNotFound, get_profile
@@ -682,3 +682,4 @@ def delete_review(conn: sqlite3.Connection, review_id: int) -> None:
         if _status(conn, review_id)["status"] == "approved":
             raise ReviewStateError("Approved minutes are never deleted; archive them instead")
         conn.execute("DELETE FROM review WHERE id = ?", (review_id,))
+    forget_deleted(conn)

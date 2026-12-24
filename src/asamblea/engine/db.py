@@ -53,9 +53,22 @@ def connect(path: Path | str) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 5000")
+    # What is deleted is overwritten with zeros, not just marked as free: a deleted
+    # project held the text of the files it sent, and must not survive in the file.
+    conn.execute("PRAGMA secure_delete = ON")
     if str(path) != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
     return conn
+
+
+def forget_deleted(conn: sqlite3.Connection) -> None:
+    """After deleting something private: empty the write-ahead file, which still holds
+    the pages as they were. Best effort: a review running elsewhere can keep it open,
+    and then SQLite empties it at its next checkpoint."""
+    try:
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    except sqlite3.Error:
+        pass
 
 
 @contextmanager
@@ -70,6 +83,36 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
             conn.execute("ROLLBACK")
         raise
     conn.execute("COMMIT")
+
+
+class NewerDatabase(RuntimeError):
+    """The database was written by a newer version of the app: it has migrations this
+    one does not know, so this one would read and write a schema it does not understand."""
+
+
+def unknown_migrations(conn: sqlite3.Connection) -> list[int]:
+    """Applied versions this version of the app has no migration for."""
+    known = {m.version for m in available_migrations()}
+    try:
+        applied = [row[0] for row in conn.execute("SELECT version FROM schema_migration")]
+    except sqlite3.OperationalError:
+        return []  # no table yet: a new database
+    return sorted(version for version in applied if version not in known)
+
+
+def written_by_newer_version(path: Path) -> bool:
+    """Whether the database file has migrations this version does not know. Looked at
+    without changing it, before the app opens it."""
+    if not Path(path).exists():
+        return False
+    try:
+        conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            return bool(unknown_migrations(conn))
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError:
+        return False  # damaged or not a database: opening it will say so
 
 
 class MigrationEdited(RuntimeError):
@@ -119,6 +162,8 @@ def applied_migrations(conn: sqlite3.Connection) -> dict[int, str]:
 def migrate(conn: sqlite3.Connection) -> list[str]:
     """Apply pending migrations. Returns the names applied in this call."""
     done = applied_migrations(conn)
+    if unknown_migrations(conn):
+        raise NewerDatabase("The database comes from a newer version of Asamblea")
     applied: list[str] = []
     for migration in available_migrations():
         if migration.version in done:

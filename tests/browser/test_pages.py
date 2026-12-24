@@ -826,3 +826,15 @@ def test_convening_can_keep_every_round(app_page):
     app_page.locator("details.options summary").click()
     box = app_page.get_by_label("Pasar a la votación si no queda nada que debatir")
     expect(box).to_be_checked()
+
+
+def test_the_room_says_when_it_loses_the_app(app_page, server):
+    review_id = convene_by_api(app_page, server, rounds=1)
+    wait_until_stopped(app_page, server, review_id)
+    app_page.route("**/api/reviews/*/events", lambda route: route.abort())
+    app_page.goto(f"{server.url}/#/revision/{review_id}")
+    notice = app_page.get_by_text("Se ha perdido la conexión con la app")
+    expect(notice).to_be_visible()
+    # The browser tries again by itself: once the app answers, the notice goes.
+    app_page.unroute("**/api/reviews/*/events")
+    expect(notice).to_be_hidden(timeout=15_000)

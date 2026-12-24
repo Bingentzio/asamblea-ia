@@ -88,6 +88,13 @@ def serve(settings: Settings, open_browser: bool = True) -> int:
         print(text("cli.port_in_use", port=settings.port), file=sys.stderr)
         return 2
 
+    from asamblea.engine.db import written_by_newer_version
+
+    if written_by_newer_version(settings.db_path):
+        lock.close()
+        print(text("cli.database_is_newer", path=settings.db_path), file=sys.stderr)
+        return 2
+
     import uvicorn
 
     from asamblea.web.app import SHUTDOWN_GRACE_SECONDS, create_app
@@ -194,7 +201,7 @@ def backup(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def restore(args: argparse.Namespace, settings: Settings) -> int:
-    from asamblea.engine.backup import NotABackup, restore_backup
+    from asamblea.engine.backup import NewerBackup, NotABackup, restore_backup
 
     try:
         lock = lock_data_folder(settings.data_dir)
@@ -205,6 +212,9 @@ def restore(args: argparse.Namespace, settings: Settings) -> int:
         kept = restore_backup(settings.db_path, args.source)
     except NotABackup:
         print(text("cli.not_a_backup", path=args.source), file=sys.stderr)
+        return 2
+    except NewerBackup:
+        print(text("cli.backup_is_newer", path=args.source), file=sys.stderr)
         return 2
     except (OSError, sqlite3.Error) as error:
         print(error, file=sys.stderr)  # permissions, a full disk: the real cause, as it is

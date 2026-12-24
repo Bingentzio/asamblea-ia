@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from asamblea.engine.db import transaction, utc_now
+from asamblea.engine.db import forget_deleted, transaction, utc_now
 from asamblea.engine.errors import NotFound, UserError
 from asamblea.engine.profiles import PACKS
 
@@ -250,3 +250,4 @@ def delete_project(conn: sqlite3.Connection, project_id: int, confirm_name: str)
         )
         conn.execute("DELETE FROM project WHERE id = ?", (project_id,))
         conn.execute("DELETE FROM deletion_permit")
+    forget_deleted(conn)

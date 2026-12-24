@@ -14,7 +14,12 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from asamblea.engine.connections.base import CompletionRequest, Provider, ProviderError
+from asamblea.engine.connections.base import (
+    CompletionRequest,
+    CompletionResult,
+    Provider,
+    ProviderError,
+)
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.errors import NotFound, UserError
 from asamblea.engine.profiles import Profile
@@ -234,8 +239,31 @@ def answer_question(conn: sqlite3.Connection, provider: Provider, question_id: i
     try:
         result = provider.complete(request)
     except ProviderError as error:
+        # As in the debate: a call that failed may still have been spent, so it is on record.
+        _log_call(conn, state, request, CompletionResult(text=f"[error] {error}", model=request.model or ""))
         _fail(conn, question_id, str(error))
         raise
+    _log_call(conn, state, request, result)
+    try:
+        answers = _read(state, target, result.text)
+    except ModelOutputError as error:
+        _fail(conn, question_id, f"The answer could not be read: {error}")
+        raise
+    with transaction(conn):
+        conn.executemany(
+            "INSERT INTO review_answer (question_id, profile_id, text) VALUES (?, ?, ?)",
+            [(question_id, a.profile_id, a.text) for a in answers],
+        )
+        conn.execute(
+            "UPDATE review_question SET status = 'answered', error = '' WHERE id = ?", (question_id,)
+        )
+    return next(q for q in list_questions(conn, state.id) if q.id == question_id)
+
+
+def _log_call(
+    conn: sqlite3.Connection, state: ReviewState, request: CompletionRequest, result: CompletionResult
+) -> None:
+    """Questions are not counted towards the review's cap, but what they spend is kept."""
     with transaction(conn):
         conn.execute(
             "INSERT INTO call_log (review_id, task, profile_id, round, system, prompt, response, model,"
@@ -257,20 +285,6 @@ def answer_question(conn: sqlite3.Connection, provider: Provider, question_id: i
                 utc_now(),
             ),
         )
-    try:
-        answers = _read(state, target, result.text)
-    except ModelOutputError as error:
-        _fail(conn, question_id, f"The answer could not be read: {error}")
-        raise
-    with transaction(conn):
-        conn.executemany(
-            "INSERT INTO review_answer (question_id, profile_id, text) VALUES (?, ?, ?)",
-            [(question_id, a.profile_id, a.text) for a in answers],
-        )
-        conn.execute(
-            "UPDATE review_question SET status = 'answered', error = '' WHERE id = ?", (question_id,)
-        )
-    return next(q for q in list_questions(conn, state.id) if q.id == question_id)
 
 
 def _read(state: ReviewState, target: str, text: str) -> list[Answer]:

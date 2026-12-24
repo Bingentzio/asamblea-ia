@@ -70,6 +70,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Parar:** mientras está en marcha hay un botón «Parar». La asamblea se detiene cuando termina la intervención en curso, que no se pierde, y se puede reanudar sin repetir nada.
 - **Gasto y tope:** tope de llamadas por asamblea. Con Claude Code, si no pones tope, se para un poco por encima de lo previsto. El gasto se ve en la sala y en el acta: primero las llamadas y el tiempo, y después los tokens leídos y escritos y el modelo. Los tokens releídos de la caché, que cuestan mucho menos, se cuentan aparte.
 - **Reanudar:** si una asamblea se corta, se reanuda con un botón sin repetir lo hecho.
+- **Sin conexión:** si la sala pierde la conexión con la app (la cerraste, o el equipo se durmió), lo dice en vez de seguir pareciendo en directo, y se pone al día sola cuando vuelve.
 - **Respuesta ilegible o incompleta:** si una respuesta no se puede leer, si a la lectura a fondo le falta un punto o si un ponente no vota en la última ronda, se pide una vez más diciendo qué falló. Esa segunda llamada también cuenta para el tope. Si la respuesta sigue sin poder leerse, la asamblea se detiene.
 - **Quien no vota, no vota:** a un ponente que no da su voto no se le apunta una abstención; el acta dice quién no votó.
 - **Seguir tras el tope:** si una asamblea se para por el tope, el botón «Subir el tope y reanudar» lo sube a las llamadas que le faltan, más el margen. Con la conexión demo, lo quita.
@@ -153,6 +154,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Archivar un proyecto o una asamblea solo la saca de las listas, y se recupera con un botón.
   - Una asamblea sin acta aprobada se puede borrar.
   - Un acta aprobada solo se borra con su proyecto entero, que pide escribir su nombre.
+  - Lo borrado se sobrescribe en la base de datos: no queda recuperable en el fichero. Las copias de seguridad hechas antes sí lo conservan.
   - Tus carpetas no se tocan en ningún caso.
 - **Conexiones:** la demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto, y Claude Code con tu propia sesión. Ver [Conectar la IA](#conectar-la-ia).
 - **Solo lectura:** la app solo lee las carpetas del proyecto. No sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos: `.env` y sus variantes, claves, certificados, ficheros de credenciales, cualquier fichero que contenga una clave privada o un token reconocible (AWS, GitHub, Anthropic), también en los documentos de las bibliotecas, y las carpetas `.ssh/`, `.aws/`, `.gnupg/`, `.kube/`, `.docker/`, `.azure/` y `.claude/`. La lista de ficheros del proyecto nombra los que se dejan fuera por eso. También nombra los ficheros de texto que no se pueden leer por ser demasiado grandes o no estar en UTF-8.
@@ -190,7 +192,7 @@ asamblea backup ~/copias               # deja asamblea-AAAA-MM-DD-HHMM.db en esa
 asamblea restore ~/copias/asamblea-2026-12-23-0130.db
 ```
 
-La copia lleva todo lo que guarda la app: proyectos, asambleas, actas, tus fichas y tus conexiones. No lleva claves, porque la app nunca las guarda (solo su referencia). Tampoco tus carpetas, que la app solo enlaza, pero sí lo que cada asamblea envió al modelo: el texto de esos ficheros, los prompts y las respuestas. Trátala como tratas ese código; se crea de forma que solo tu usuario pueda leerla. Se puede hacer con la app abierta. Para restaurar hay que cerrarla antes; los datos que había se guardan al lado, por si los necesitas.
+La copia lleva todo lo que guarda la app: proyectos, asambleas, actas, tus fichas y tus conexiones. No lleva claves, porque la app nunca las guarda (solo su referencia). Tampoco tus carpetas, que la app solo enlaza, pero sí lo que cada asamblea envió al modelo: el texto de esos ficheros, los prompts y las respuestas. Trátala como tratas ese código; se crea de forma que solo tu usuario pueda leerla. Se puede hacer con la app abierta. Para restaurar hay que cerrarla antes; los datos que había se guardan al lado, por si los necesitas. Una copia hecha con una versión más nueva de la app no se restaura, y unos datos más nuevos que la app no se abren: en los dos casos la app lo dice y no cambia nada.
 
 ### Para desarrollarla
 
@@ -294,7 +296,7 @@ Los textos de la interfaz están en `src/asamblea/texts/es.yaml` y las fichas de
 
 1. Instala Claude Code e inicia sesión en tu terminal con `claude auth login`.
 2. En la app, abre **Conexiones** y añade una de Claude Code. Elige el modelo o deja el que elija Claude Code.
-3. Pulsa **Probar**: hace una llamada pequeña. La tarjeta muestra con qué cuenta y organización está iniciada.
+3. Pulsa **Probar**: hace una llamada pequeña. La tarjeta muestra con qué cuenta y organización está iniciada. Si tu Claude Code es anterior a la versión 2.1.355, la más antigua con la que se ha probado la app, la tarjeta lo avisa.
 4. En el proyecto, elige la conexión junto al botón de convocar. Ahí se ve también la cuenta que se va a usar.
 
 Cada llamada ejecuta el programa oficial, `claude -p`, en solo lectura:

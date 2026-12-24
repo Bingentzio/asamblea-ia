@@ -5,10 +5,8 @@ import { actions } from "../screen.js";
 import { app } from "../app.js";
 import { avatar, byName, errorBox, filterCards, profileCard, profileSearch } from "../components.js";
 import { h } from "../dom.js";
-import { t } from "../texts.js";
+import { limits, t } from "../texts.js";
 
-// As many as speakers in a review.
-const MAX_MEMBERS = 8;
 
 /** The teams tab. `profiles` is the catalogue; `redraw` draws the whole screen again. */
 export function createTeamsTab(redraw) {
@@ -64,7 +62,7 @@ export function createTeamsTab(redraw) {
   function toggle(id) {
     const ids = state.editing.profile_ids;
     if (ids.includes(id)) ids.splice(ids.indexOf(id), 1);
-    else if (ids.length < MAX_MEMBERS) ids.push(id);
+    else if (ids.length < limits.speakers) ids.push(id);
     redraw();
   }
 
@@ -158,7 +156,7 @@ export function createTeamsTab(redraw) {
         "div",
         { class: "team-members-head" },
         h("span", { class: "label" }, t("ui.teams.members")),
-        h("small", { class: "muted", "aria-live": "polite" }, t("ui.teams.members_count", { count: e.profile_ids.length, max: MAX_MEMBERS })),
+        h("small", { class: "muted", "aria-live": "polite" }, t("ui.teams.members_count", { count: e.profile_ids.length, max: limits.speakers })),
       ),
       profileSearch(state.query, search),
       list,

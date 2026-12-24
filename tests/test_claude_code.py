@@ -263,3 +263,15 @@ def test_a_short_shared_part_is_not_worth_splitting(fake_claude):
     ClaudeCodeProvider(executable=fake_claude.path).complete(request)
     [call] = fake_claude.calls()
     assert call["system"] == "Rules" and call["stdin"] == "Summons.\n\nYour role: QA."
+
+
+def test_an_older_claude_code_is_pointed_out(fake_claude, monkeypatch):
+    account = ClaudeCodeProvider(executable=fake_claude.path).account()
+    assert account.version == "2.1.355" and not account.outdated
+    monkeypatch.setenv("FAKE_VERSION", "2.0.14")
+    old = ClaudeCodeProvider(executable=fake_claude.path).account()
+    assert old.outdated and old.version == "2.0.14" and old.minimum == "2.1.355"
+    # A program that does not say its version is not an error: there is just no warning.
+    monkeypatch.setenv("FAKE_VERSION", "desconocida")
+    unknown = ClaudeCodeProvider(executable=fake_claude.path).account()
+    assert unknown.logged_in and unknown.version is None and not unknown.outdated

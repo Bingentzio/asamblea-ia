@@ -40,6 +40,7 @@ export function showRoom(main, reviewId) {
     project: null,
     current: null, // The call in progress, from "call_started": who is preparing to speak.
     error: null,
+    offline: false, // The live stream was lost: what the room shows may be out of date.
     floor: { text: "", kind: "information" }, // What the person is typing between rounds.
     folds: new Map(), // Rounds of statements the person opened or closed.
     proposalWhole: false, // Long proposals are trimmed until the person asks to read them whole.
@@ -54,6 +55,9 @@ export function showRoom(main, reviewId) {
     "after:stopped": () => {
       state.current = null;
     },
+  }, (connected) => {
+    state.offline = !connected;
+    render();
   });
   const asking = latestOnly();
 
@@ -122,7 +126,8 @@ export function showRoom(main, reviewId) {
       view.closed_early && !["minutes_draft", "approved"].includes(view.status)
         ? h("p", { class: "notice" }, t(`ui.room.closed_early_${view.closed_early}`))
         : null,
-      state.error ? errorBox(state.error, reload) : null,
+      state.offline ? h("p", { class: "notice warning", role: "status" }, t("ui.room.offline")) : null,
+      state.error && !state.offline ? errorBox(state.error, reload) : null,
       state.actionError ? errorBox(state.actionError) : null,
       personPanel(view, { act, floor: state.floor, redraw: render, busy: state.busy }),
       readingPanel(view),

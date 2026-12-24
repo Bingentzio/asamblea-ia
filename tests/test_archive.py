@@ -67,3 +67,20 @@ def test_a_whole_project_goes_only_with_its_exact_name(db, project, approved, pr
     # The exception was only for that project: the other approved minutes stay protected.
     with pytest.raises(sqlite3.IntegrityError):
         db.execute("DELETE FROM minutes WHERE review_id = ?", (kept,))
+
+
+def test_a_deleted_project_leaves_no_text_in_the_database_file(tmp_path):
+    from asamblea.engine.bootstrap import open_database
+
+    path = tmp_path / "data" / "asamblea.db"
+    conn, _ = open_database(path)
+    workspace = workspaces.list_workspaces(conn)[0]
+    secret = "texto-que-solo-estaba-en-el-proyecto-borrado " * 200  # several pages of it
+    project = workspaces.create_project(conn, workspace.id, "Borrable", context=secret)
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    assert b"texto-que-solo-estaba" in path.read_bytes()
+
+    workspaces.delete_project(conn, project.id, "Borrable")
+    conn.close()
+    left = b"".join(p.read_bytes() for p in path.parent.iterdir())
+    assert b"texto-que-solo-estaba" not in left

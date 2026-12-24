@@ -255,3 +255,31 @@ def test_a_taken_port_is_said_in_words(tmp_path, capsys):
         )
     assert code == 2
     assert f"El puerto {port} ya lo usa otro programa" in capsys.readouterr().err
+
+
+def _from_the_future(path):
+    import sqlite3
+
+    conn = sqlite3.connect(path)
+    conn.execute("INSERT INTO schema_migration VALUES (9999, 'from_the_future', 'x', '2030-01-01')")
+    conn.commit()
+    conn.close()
+
+
+def test_a_backup_from_a_newer_version_is_refused(tmp_path, capsys):
+    folder = _data_folder(tmp_path)
+    copy = tmp_path / "copia.db"
+    assert main(["--data-dir", str(folder), "backup", str(copy)]) == 0
+    _from_the_future(copy)
+    capsys.readouterr()
+
+    assert main(["--data-dir", str(folder), "restore", str(copy)]) == 2
+    assert "más nueva" in capsys.readouterr().err
+    assert not [p for p in folder.iterdir() if "antes-de-restaurar" in p.name]  # nothing was touched
+
+
+def test_data_from_a_newer_version_is_not_opened(tmp_path, capsys):
+    folder = _data_folder(tmp_path)
+    _from_the_future(folder / "asamblea.db")
+    assert main(["--data-dir", str(folder), "--port", "0", "--no-browser", "serve"]) == 2
+    assert "más nueva" in capsys.readouterr().err

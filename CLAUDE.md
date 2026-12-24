@@ -232,7 +232,7 @@ Si una revisión se interrumpe (límite de uso, error, cierre, o porque la perso
 
 Se crean, prueban y cambian desde la interfaz. Se elige una por revisión y, si se quiere, otra por participante. Las claves van al almacén seguro del sistema (`keyring`). En un servidor sin él, se leen de variables de entorno. En la base de datos solo se guarda la referencia.
 
-Conector de Claude Code, en solo lectura. Opciones vistas en la versión 2.1.355:
+Conector de Claude Code, en solo lectura. Opciones vistas en la versión 2.1.355, que el código guarda como versión mínima: con una más antigua, la app lo avisa donde muestra la cuenta, sin bloquear nada.
 
     claude -p --output-format json --restricted --strict-mcp-config --tools Read,Grep,Glob --no-session-persistence --settings <fichero>
 
@@ -258,7 +258,8 @@ La capa de Claude compatible con OpenAI rechaza `response_format: json_object`. 
 - La API no responde a peticiones que vienen de otra web, tampoco a las de lectura (`Sec-Fetch-Site`), y ninguna página puede incrustar la app en un marco (`Content-Security-Policy` y `X-Frame-Options`).
 - Mostrar siempre como texto, sin ejecutar HTML, lo que devuelvan los modelos.
 - Tope por revisión, que la detiene al alcanzarlo: en euros o dólares con API, y en número de llamadas con suscripción, porque ahí no se paga por uso.
-- Copia de seguridad: exportar e importar un espacio completo, sin claves. Lleva el texto de los ficheros que cada revisión envió al modelo, y la app lo dice; la copia y la base de datos se crean legibles solo por su dueño. Restaurar funciona aunque la base actual esté dañada: el fichero roto se aparta sin abrirlo.
+- Copia de seguridad: exportar e importar un espacio completo, sin claves. Lleva el texto de los ficheros que cada revisión envió al modelo, y la app lo dice; la copia y la base de datos se crean legibles solo por su dueño. Restaurar funciona aunque la base actual esté dañada: el fichero roto se aparta sin abrirlo. Una copia o unos datos de una versión más nueva de la app se rechazan con un aviso, sin tocar nada.
+- Lo que se borra (una revisión, un proyecto) se sobrescribe en la base de datos (`secure_delete`), para que el texto enviado al modelo no quede recuperable en el fichero.
 - Si se abre a la red local, exigir contraseña y HTTPS. La opción recomendada es un túnel SSH.
 
 ## Interfaz

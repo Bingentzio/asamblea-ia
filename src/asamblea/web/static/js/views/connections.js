@@ -188,12 +188,17 @@ export function showConnections(main) {
     if (account.error) return h("p", { class: "text-rebut" }, account.error.message);
     const data = account.data;
     if (!data?.logged_in) return h("p", { class: "text-qualify strong" }, t("ui.connections.not_logged_in"));
-    return h(
-      "p",
-      { class: "text-support strong" },
-      t("ui.connections.account", { who: accountName(data) }),
-      data.plan ? ` (${t("ui.connections.plan", { plan: data.plan })})` : "",
-    );
+    return [
+      h(
+        "p",
+        { class: "text-support strong" },
+        t("ui.connections.account", { who: accountName(data) }),
+        data.plan ? ` (${t("ui.connections.plan", { plan: data.plan })})` : "",
+      ),
+      data.outdated
+        ? h("p", { class: "text-qualify" }, t("ui.connections.outdated", { version: data.version, minimum: data.minimum }))
+        : null,
+    ];
   }
 
   function testResult(id) {

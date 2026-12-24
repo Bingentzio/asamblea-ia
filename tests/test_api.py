@@ -382,6 +382,20 @@ def test_the_page_never_uses_inner_html():
             assert forbidden not in source.replace("Nothing in this app uses innerHTML", ""), path
 
 
+def test_the_page_reads_its_limits_from_the_engine(client):
+    from pathlib import Path
+
+    from asamblea.engine import reviews
+
+    limits = client.get("/api/limits").json()
+    assert limits["agenda_items"] == reviews.MAX_AGENDA_ITEMS and limits["speakers"] == reviews.MAX_SPEAKERS
+    # No copy of them in the page: a number changed in Python would leave the page wrong.
+    static = Path(__file__).parent.parent / "src" / "asamblea" / "web" / "static" / "js"
+    for path in static.rglob("*.js"):
+        assert "const MAX_AGENDA_ITEMS" not in path.read_text(encoding="utf-8"), path
+        assert "const MAX_MEMBERS" not in path.read_text(encoding="utf-8"), path
+
+
 def test_ui_texts_are_served(client):
     texts = client.get("/api/texts").json()
     assert texts["ui"]["project"]["headline"] == "¿Qué llevas a la asamblea?"

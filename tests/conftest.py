@@ -166,6 +166,9 @@ FAKE = textwrap.dedent(
     log = Path(os.environ["FAKE_LOG"])
     mode = os.environ.get("FAKE_MODE", "ok")
     args = sys.argv[1:]
+    if args == ["--version"]:
+        print(os.environ.get("FAKE_VERSION", "2.1.355") + " (Claude Code)")
+        sys.exit(0)
     if args[:2] == ["auth", "status"]:
         print(json.dumps({"loggedIn": mode != "logged_out", "email": "ane@example.org",
                           "orgName": "Personal", "authMethod": "claude.ai",

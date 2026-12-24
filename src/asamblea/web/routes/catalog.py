@@ -8,6 +8,8 @@ from pydantic import BaseModel, ValidationError
 from asamblea import __version__
 from asamblea.engine import connections, profiles, tags, workspaces
 from asamblea.engine.bootstrap import StartupReport
+from asamblea.engine.minutes_markdown import MAX_UNCITED_LISTED
+from asamblea.engine.reviews import MAX_AGENDA_ITEMS, MAX_SPEAKERS
 from asamblea.texts import load_texts, text
 from asamblea.web.deps import Db, require_workspace
 
@@ -28,6 +30,16 @@ def health(request: Request) -> dict:
 @router.get("/texts")
 def interface_texts() -> dict:
     return load_texts()
+
+
+@router.get("/limits")
+def limits() -> dict[str, int]:
+    """The limits the engine enforces, so the page never keeps its own copy of them."""
+    return {
+        "agenda_items": MAX_AGENDA_ITEMS,
+        "speakers": MAX_SPEAKERS,
+        "uncited_listed": MAX_UNCITED_LISTED,
+    }
 
 
 @router.get("/tags")
@@ -184,6 +196,9 @@ class AccountView(BaseModel):
     organization: str | None = None
     method: str | None = None
     plan: str | None = None
+    version: str | None = None
+    outdated: bool = False
+    minimum: str = ""
 
 
 @router.get("/connections/{connection_id}/account")

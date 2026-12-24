@@ -5,12 +5,11 @@
 // change the estimate call `changed`, which redraws.
 import { errorBox, linkButton, person } from "../../components.js";
 import { h } from "../../dom.js";
-import { t, tn } from "../../texts.js";
+import { limits, t, tn } from "../../texts.js";
 import { accountName } from "../connections.js";
 import { options } from "./options.js";
 
 const REVIEW_TYPES = ["validate_decision", "code_review", "assess_idea", "explore_options"];
-const MAX_AGENDA_ITEMS = 3;
 
 export function conveneForm(ctx) {
   const { state, form } = ctx;
@@ -178,7 +177,7 @@ function questionField({ form }) {
 function agendaEditor({ form, redraw }) {
   // To validate a decision, each item carries the decision itself.
   const validating = form.review_type === "validate_decision";
-  const canAdd = form.agenda.length < MAX_AGENDA_ITEMS;
+  const canAdd = form.agenda.length < limits.agenda_items;
   const canRemove = form.agenda.length > 1;
 
   const itemRow = (item, index) =>

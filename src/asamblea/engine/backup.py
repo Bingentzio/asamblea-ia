@@ -20,6 +20,8 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
+from asamblea.engine.db import unknown_migrations
+
 # Tables every Asamblea database has; a file without them is not a backup.
 _REQUIRED_TABLES = {"schema_migration", "workspace", "project", "review"}
 
@@ -29,6 +31,10 @@ _SQLITE_HEADER = b"SQLite format 3\x00"
 
 class NotABackup(ValueError):
     """The file is not an Asamblea database."""
+
+
+class NewerBackup(ValueError):
+    """The backup was made by a newer version of the app than this one."""
 
 
 def _read_only(path: Path) -> sqlite3.Connection:
@@ -75,12 +81,15 @@ def check_backup(path: Path) -> None:
         try:
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
             healthy = conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            newer = unknown_migrations(conn)
         finally:
             conn.close()
     except sqlite3.DatabaseError as error:
         raise NotABackup(str(error)) from None
     if not _REQUIRED_TABLES <= tables or not healthy:
         raise NotABackup(str(path))
+    if newer:
+        raise NewerBackup(str(path))
 
 
 def _copy_current(db_path: Path, kept: Path) -> bool:
@@ -119,7 +128,8 @@ def _set_aside(db_path: Path, kept: Path) -> None:
 def restore_backup(db_path: Path, source: Path) -> Path | None:
     """Put the backup in place of the database. The app must be closed (the caller
     holds the data folder lock). Returns where the replaced data was kept, if any.
-    A backup from an older version is brought up to date when the app starts."""
+    A backup from an older version is brought up to date when the app starts; one from
+    a newer version is refused."""
     check_backup(source)
     kept = None
     if db_path.exists():

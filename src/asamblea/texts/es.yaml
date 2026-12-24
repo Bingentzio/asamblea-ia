@@ -32,6 +32,12 @@ cli:
     La app está abierta con los datos de {path}. Ciérrala (Ctrl+C en su terminal)
     y vuelve a restaurar.
   not_a_backup: "{path} no es una copia de seguridad de Asamblea."
+  backup_is_newer: >-
+    {path} se hizo con una versión de Asamblea más nueva que esta. Actualiza la app y
+    vuelve a restaurarla. No se ha cambiado nada.
+  database_is_newer: >-
+    Los datos de {path} son de una versión de Asamblea más nueva que esta. Actualiza la
+    app para abrirlos. No se ha cambiado nada.
   shortcut_help: Pone en el escritorio un acceso directo que arranca la app
   shortcut_done: "Acceso directo creado: {path}"
   shortcut_exists: "Ya hay un fichero que no es de la app en {path}: no se toca."
@@ -750,6 +756,9 @@ ui:
     account: "Cuenta: {who}"
     plan: "plan {plan}"
     not_logged_in: Sin sesión iniciada en esta carpeta.
+    outdated: >-
+      Tienes Claude Code {version} y la app está probada desde la {minimum}. Si una
+      asamblea falla al arrancar, actualiza Claude Code.
     checking: Comprobando la cuenta…
     remove: Quitar
     remove_confirm: "¿Quitar la conexión «{name}»? Las asambleas hechas con ella se conservan."
@@ -950,6 +959,9 @@ ui:
     remove_limit: Subir el tope y reanudar
     see_minutes: Ver el acta
     live: En directo
+    offline: >-
+      Se ha perdido la conexión con la app. Lo que ves puede no estar al día. Si la has
+      cerrado, arráncala otra vez: la sala se pone al día sola.
     calls: "{made} de unas {estimated} llamadas"
     tokens: "{read} mil tokens leídos"
   minutes:

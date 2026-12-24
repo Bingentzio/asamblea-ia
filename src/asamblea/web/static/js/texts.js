@@ -2,9 +2,13 @@
 
 let texts = {};
 
+/** The limits the engine enforces (agenda items, speakers...), read from it: no copies here. */
+export const limits = {};
+
 export async function loadTexts() {
-  const response = await fetch("/api/texts");
-  texts = await response.json();
+  const [textsResponse, limitsResponse] = await Promise.all([fetch("/api/texts"), fetch("/api/limits")]);
+  texts = await textsResponse.json();
+  Object.assign(limits, await limitsResponse.json());
 }
 
 /** t("ui.room.round", { n: 2 }) -> "Ronda 2". Missing keys show up as the key itself. */
