@@ -972,6 +972,8 @@ a.book-task-text:hover { text-decoration: underline; }
 .options-table th, .options-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--soft-line); }
 .options-table th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .table-scroll { overflow-x: auto; min-width: 0; }
+.how-it-starts { margin: 14px 0 4px; }
+.how-it-starts p { margin: 2px 0 0 28px; }
 /* On a phone six columns do not fit: each option becomes a card, with the heading beside each value. */
 @media (max-width: 640px) {
   .options-table thead { display: none; }

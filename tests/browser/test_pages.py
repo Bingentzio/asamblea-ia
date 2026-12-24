@@ -154,8 +154,10 @@ def test_the_reading_can_be_kept_without_the_assembly(app_page):
 
 def test_the_form_can_still_convene_with_initial_reports(app_page):
     page = app_page
-    page.locator(".options summary").click()
+    # How it starts is in sight, not folded with the advanced options.
+    expect(page.get_by_text("Todos los ponentes parten de esa lectura")).to_be_visible()
     page.get_by_label("Empezar con una lectura a fondo").uncheck()
+    expect(page.get_by_text("cada ponente hace primero su informe sin ver a nadie")).to_be_visible()
     expect(page.get_by_text(re.compile(r"Unas 17 llamadas \(unos \d+ mil tokens\)"))).to_be_visible()
     convene_from_the_form(page)
     expect(page.get_by_text("Ronda 1 terminada. Tienes la palabra.")).to_be_visible()

@@ -598,6 +598,8 @@ ui:
     pause: Parar entre rondas para que puedas pedir la palabra
     close_early: Pasar a la votación si no queda nada que debatir
     deep_reading: Empezar con una lectura a fondo y decidir después si va a la asamblea
+    with_reading: "Todos los ponentes parten de esa lectura y la ponen a prueba. Es lo más barato, y puedes quedarte en la lectura."
+    without_reading: "Sin lectura, cada ponente hace primero su informe sin ver a nadie: opiniones más independientes y unas llamadas más."
     reading_first: "Primero se hace una lectura a fondo, que es una llamada. Con su resultado decides si lo llevas a la asamblea."
     estimate_reading: "1 llamada para la lectura (unos {reading} tokens); unas {calls} en total si después va a la asamblea (unos {tokens} tokens)"
     estimate_from_reviews: "según lo que gastaron {n} asambleas de este proyecto"

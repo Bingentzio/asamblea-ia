@@ -27,6 +27,7 @@ export function conveneForm(ctx) {
     readingNotices(ctx),
     options(ctx),
     state.error ? errorBox(state.error) : null,
+    howItStarts(ctx),
     h(
       "div",
       { class: "row-between convene-footer" },
@@ -335,4 +336,23 @@ function decisionBox(item) {
     }),
     warning,
   ];
+}
+
+/** How it starts is not an advanced option: it decides what every speaker reads first, so
+ *  it is in sight, with what each choice means. */
+function howItStarts({ form, changed }) {
+  const box = h("input", {
+    type: "checkbox",
+    checked: form.deep_reading,
+    onChange: (event) => {
+      form.deep_reading = event.target.checked;
+      changed();
+    },
+  });
+  return h(
+    "div",
+    { class: "how-it-starts" },
+    h("label", { class: "check" }, box, t("ui.project.deep_reading")),
+    h("p", { class: "muted small" }, t(form.deep_reading ? "ui.project.with_reading" : "ui.project.without_reading")),
+  );
 }

@@ -26,11 +26,12 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - los documentos de las bibliotecas del proyecto, que se pueden desmarcar;
   - si quieres, una **plantilla**: el tipo, la pregunta y el orden del día guardados de otra vez. Solo guarda las palabras, no los ponentes ni los ficheros;
   - los ficheros que se van a enviar, en un árbol de carpetas con búsqueda, «Todo» y «Nada». Si las carpetas no caben enteras, se empieza sin nada marcado para que elijas.
+- **Cómo empieza, a la vista:** una casilla junto al botón de convocar decide si se empieza con una lectura a fondo o con los informes a ciegas de cada ponente, y dice qué supone cada cosa.
 - **Antes de lanzar:**
   - aviso de quórum si falta un punto de vista importante;
   - la cuenta que se va a usar;
   - una estimación de llamadas y de tokens: lo de la lectura a fondo y el total si después va a la asamblea. Si el proyecto ya tiene asambleas reales con esa conexión, la cifra sale de lo que gastaron, y se dice;
-  - opciones plegadas: empezar o no con una lectura a fondo, rondas, pausa entre rondas, pasar a la votación si no queda nada que debatir, tope de llamadas, cuánto código va entero y modo rápido.
+  - opciones plegadas: rondas, pausa entre rondas, pasar a la votación si no queda nada que debatir, tope de llamadas, cuánto código va entero y modo rápido.
 - **Fichas:** 24 de serie, con un nombre de pila inventado en euskera y su rol en pocas palabras (por ejemplo, Edurne, Analista de seguridad). Al pasar el ratón por su cara se ve qué le preocupa y qué revisa. Las de serie no se editan: se duplican y la copia es tuya. Una ficha de un paquete solo aparece en los proyectos que lo activan.
 
 ### El debate
