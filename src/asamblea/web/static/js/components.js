@@ -231,3 +231,32 @@ export function profileSearch(query, onQuery) {
     onInput: (event) => onQuery(event.target.value),
   });
 }
+
+/**
+ * The search box and the category chips over a list of profiles, the same in the
+ * catalogue and in the dialog to choose speakers. `categories` starts with "all".
+ */
+export function profileFilters({ query, onQuery, categories, current, label, onChoose }) {
+  return h(
+    "div",
+    { class: "picker-filters" },
+    profileSearch(query, onQuery),
+    h(
+      "div",
+      { class: "chips compact-chips", role: "group", "aria-label": label },
+      categories.map((key) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: "chip",
+            "aria-pressed": String(current === key),
+            "data-category": key,
+            onClick: () => onChoose(key),
+          },
+          key === "all" ? t("ui.picker.all") : t(`categories.${key}`),
+        ),
+      ),
+    ),
+  );
+}

@@ -3,7 +3,7 @@
 import { h } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { t } from "../../texts.js";
-import { votedText } from "./summary.js";
+import { votedText } from "./ballot.js";
 
 const VOTES = ["for", "against", "abstain"];
 const VOTE_ICON = { for: "support", against: "rebut", abstain: "qualify" };

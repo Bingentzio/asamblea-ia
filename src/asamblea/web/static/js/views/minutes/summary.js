@@ -1,11 +1,16 @@
 // The minutes as the person reads them: the result first, then agreements,
 // tasks, votes, disagreements and what they rest on. Built from the minutes'
 // data, not from their text. The full text stays one click away.
-import { speakerOf, voteLabel, isExploring } from "../../components.js";
+import { speakerOf } from "../../components.js";
 import { h } from "../../dom.js";
 import { t, tn } from "../../texts.js";
+import { asSentences, list, section } from "./parts.js";
+import { contribution, findings } from "./findings.js";
+import { ballot } from "./ballot.js";
+import { effortBlock } from "./effort.js";
 
 const CONFIDENCE_COLOUR = { high: "support", medium: "qualify", low: "rebut" };
+
 const VERDICT_COLOUR = { holds: "support", holds_with_conditions: "support", holds_amended: "qualify", does_not_hold: "rebut", undecided: "qualify" };
 
 /** An agreement on an amended text says so: it is not an agreement on the first one. */
@@ -13,7 +18,7 @@ function outcomeLabel(item) {
   if (item.outcome === "agreement" && item.incorporated?.length) return t("outcomes.agreement_amended");
   return t(`outcomes.${item.outcome}`);
 }
-const VOTE_ORDER = ["for", "abstain", "against"];
+
 const BASIS_ORDER = ["code", "document", "person", "web", "general_knowledge", "assumption"];
 
 export function minutesSummary(view, minutes) {
@@ -118,26 +123,6 @@ function answers(items) {
     );
 }
 
-/** A proposal with its amendments is one long paragraph: shown a sentence per line when long. */
-function asSentences(value) {
-  const parts = value
-    .split("\n")
-    .flatMap((line) => line.split(/(?<=[.!?…»])\s+(?=[A-ZÁÉÍÓÚÑ¿¡«"])/))
-    .map((part) => part.trim())
-    .filter(Boolean);
-  return parts.length < 3 ? value : h("ul", { class: "sentences" }, parts.map((part) => h("li", {}, part)));
-}
-
-export function votedText(item, exploring = false) {
-  if (!item?.final_proposal) return null;
-  return h(
-    "div",
-    { class: "voted-text" },
-    h("div", { class: "label" }, t(exploring ? "minutes.options_on_table" : "minutes.text_voted")),
-    h("blockquote", { tabindex: "0" }, asSentences(item.final_proposal)),
-  );
-}
-
 function finalProposals(items, readOnly) {
   if (!items.length) return null;
   const several = items.length > 1;
@@ -180,194 +165,6 @@ function readingBlock(read, readOnly) {
         ]
       : null,
   );
-}
-
-/** A finding with who said it and what the others made of it. */
-function findingLine(view, finding) {
-  const who = (ids) => ids.map((id) => speakerOf(view, id).name).join(", ");
-  const parts = [t("minutes.finding", { number: finding.number, position: finding.position, text: finding.text })];
-  if (finding.raised_by.length) parts.push(t("minutes.finding_raised_by", { names: who(finding.raised_by) }));
-  else if (finding.round === 0) parts.push(t("minutes.finding_from_reading"));
-  for (const key of ["confirmed_by", "qualified_by", "rebutted_by"]) {
-    if (finding[key].length) parts.push(t(`minutes.finding_${key}`, { names: who(finding[key]) }));
-  }
-  if (finding.citations?.not_found) parts.push(t("minutes.finding_citation_not_found"));
-  else if (finding.citations?.verified || finding.citations?.found_elsewhere) parts.push(t("minutes.finding_citation_found"));
-  return parts.join(" ");
-}
-
-/** What only one speaker saw and nobody checked, first; every finding, one click away. */
-function findings(view, all, readOnly) {
-  if (!all?.length) return null;
-  // With the reading alone nobody checked any of them: just the list.
-  if (readOnly) {
-    return section(
-      "findings",
-      t("minutes.findings"),
-      findingsFlow(all, true),
-      h("details", {}, h("summary", {}, t("ui.minutes.all_findings", { n: all.length })), list(all.map((f) => findingLine(view, f)))),
-    );
-  }
-  const alone = all.filter((f) => f.seen_by_one && !f.rebutted_by.length);
-  return section(
-    "findings",
-    t("minutes.findings"),
-    findingsFlow(all, false),
-    h("h3", {}, t("minutes.seen_by_one")),
-    h("p", { class: "small muted" }, t("minutes.seen_by_one_note")),
-    alone.length ? list(alone.map((f) => findingLine(view, f))) : h("p", {}, t("minutes.none")),
-    h(
-      "details",
-      {},
-      h("summary", {}, t("ui.minutes.all_findings", { n: all.length })),
-      list(all.map((f) => findingLine(view, f))),
-    ),
-  );
-}
-
-/** What the rounds added to the initial reports, counted without AI. Older minutes lack it. */
-const FATES = ["confirmed", "qualified", "rebutted", "alone"];
-const CITED = ["cited", "not_cited", "no_citation"];
-
-/** What became of one finding: the strongest thing anyone else said about it. */
-function fateOf(finding) {
-  if (finding.rebutted_by.length) return "rebutted";
-  if (finding.qualified_by.length) return "qualified";
-  if (finding.confirmed_by.length) return "confirmed";
-  return "alone";
-}
-
-/** With the reading alone nobody judged anything: what the app can say is whether the citation exists. */
-function citedOf(finding) {
-  if (finding.citations?.not_found) return "not_cited";
-  if (finding.citations?.verified || finding.citations?.found_elsewhere) return "cited";
-  return "no_citation";
-}
-
-function originOf(finding) {
-  if (finding.round > 0) return "rounds";
-  return finding.raised_by.length ? "reports" : "reading";
-}
-
-/**
- * Where the findings came from and what became of them, as one bar per origin:
- * the picture of how much of what was said somebody else put to the test.
- */
-function findingsFlow(all, readOnly) {
-  const kinds = readOnly ? CITED : FATES;
-  const kindOf = readOnly ? citedOf : fateOf;
-  const rows = ["reading", "reports", "rounds"]
-    .map((origin) => ({ origin, found: all.filter((f) => originOf(f) === origin) }))
-    .filter((row) => row.found.length);
-  const widest = Math.max(...rows.map((row) => row.found.length));
-  const numbers = (found) => found.map((f) => f.number).join(", ");
-  return h(
-    "div",
-    { class: "flow" },
-    rows.map((row) =>
-      h(
-        "div",
-        { class: "flow-row" },
-        h("span", { class: "flow-origin" }, h("strong", {}, String(row.found.length)), " ", t(`ui.minutes.flow_origin_${row.origin}`)),
-        h("span", { class: "flow-arrow", "aria-hidden": "true" }, "→"),
-        h(
-          "span",
-          { class: "flow-bar", style: `width:${(100 * row.found.length) / widest}%` },
-          kinds.map((kind) => {
-            const found = row.found.filter((f) => kindOf(f) === kind);
-            if (!found.length) return null;
-            const label = `${t(`ui.minutes.flow_${kind}`)}: ${found.length} (${t("ui.minutes.flow_numbers", { numbers: numbers(found) })})`;
-            return h("span", { class: `flow-part flow-${kind}`, style: `flex:${found.length}`, title: label, "aria-label": label, role: "img" }, String(found.length));
-          }),
-        ),
-      ),
-    ),
-    h(
-      "ul",
-      { class: "flow-legend" },
-      kinds.map((kind) => {
-        const count = all.filter((f) => kindOf(f) === kind).length;
-        return count ? h("li", {}, h("span", { class: `swatch flow-${kind}`, "aria-hidden": "true" }), `${t(`ui.minutes.flow_${kind}`)}: ${count}`) : null;
-      }),
-    ),
-  );
-}
-
-function hoursText(value) {
-  return `${Number(value).toLocaleString(document.documentElement.lang || "es")} h`;
-}
-
-/** The plan and the amendments on one bar, against the hours the person has. */
-function hoursBar(work) {
-  const scale = Math.max(work.total_hours, work.available ?? 0);
-  if (!scale) return null;
-  const share = (hours) => `${(100 * hours) / scale}%`;
-  const parts = [
-    ["plan", work.plan_hours],
-    ["amendments", work.amendment_hours],
-  ].filter(([, hours]) => hours);
-  return h(
-    "div",
-    { class: work.over_by ? "hours over" : "hours" },
-    h(
-      "div",
-      { class: "hours-track" },
-      parts.map(([kind, hours]) =>
-        h("span", { class: `hours-part hours-${kind}`, style: `width:${share(hours)}`, title: `${t(`ui.minutes.hours_${kind}`)}: ${hoursText(hours)}` }),
-      ),
-      work.available ? h("span", { class: "hours-limit", style: `left:${share(work.available)}`, "aria-hidden": "true" }) : null,
-    ),
-    h(
-      "ul",
-      { class: "flow-legend" },
-      parts.map(([kind, hours]) => h("li", {}, h("span", { class: `swatch hours-${kind}`, "aria-hidden": "true" }), `${t(`ui.minutes.hours_${kind}`)}: ${hoursText(hours)}`)),
-      work.available ? h("li", {}, h("span", { class: "swatch hours-limit-swatch", "aria-hidden": "true" }), t("ui.minutes.hours_available", { hours: hoursText(work.available) })) : null,
-      work.over_by ? h("li", { class: "hours-over-by" }, t("ui.minutes.hours_over", { hours: hoursText(work.over_by) })) : null,
-    ),
-  );
-}
-
-function contribution(view, added, afterReading, all) {
-  if (!added) return null;
-  // After a deep reading there are no reports: the rounds are compared with the reading.
-  const after = afterReading ? "_reading" : "";
-  const lines = [];
-  if (added.findings_in_rounds?.length) {
-    lines.push(t(`minutes.contribution_new_findings${after}`, { numbers: added.findings_in_rounds.join(", ") }));
-  }
-  // Minutes written before the numbers were kept only have how many.
-  for (const kind of ["confirmed", "rebutted"]) {
-    if (added[`${kind}_numbers`]?.length) {
-      lines.push(t(`minutes.contribution_${kind}_numbers`, { numbers: added[`${kind}_numbers`].join(", ") }));
-    } else if (added[`findings_${kind}`]) {
-      lines.push(t(`minutes.contribution_${kind}`, { count: added[`findings_${kind}`] }));
-    }
-  }
-  for (const change of added.position_changes) lines.push(changeLine(view, change));
-  if (added.amendments_incorporated.length) {
-    lines.push(t("minutes.contribution_amendments", { numbers: added.amendments_incorporated.join(", ") }));
-  }
-  if (added.objections_standing) {
-    lines.push(t("minutes.contribution_objections", { count: added.objections_standing }));
-  }
-  if (!lines.length) lines.push(t("minutes.contribution_nothing"));
-  if (added.closed_early) lines.push(t(`minutes.closed_early_${added.closed_early}`));
-  return section(
-    "contribution",
-    t("minutes.contribution"),
-    debateSteps(added, all, afterReading),
-    h("details", {}, h("summary", {}, t("ui.minutes.steps_detail")), h("p", { class: "small muted" }, t(`minutes.contribution_note${after}`)), list(lines)),
-  );
-}
-
-function changeLine(view, change) {
-  const line = t("minutes.position_change", {
-    name: speakerOf(view, change.profile_id).name,
-    position: change.position,
-    before: t(`stances.${change.before}`),
-    after: t(`stances.${change.after}`),
-  });
-  return change.convinced_by ? `${line} ${t("minutes.convinced_by", { reason: change.convinced_by })}` : line;
 }
 
 function ideaBlock(idea) {
@@ -471,88 +268,6 @@ function tasks(view, taskList) {
   );
 }
 
-/**
- * Every item's votes in one table: a row per speaker, a column per item. Under it,
- * speakers and the person as separate bars, never added together.
- */
-function ballot(view, items) {
-  const voteOf = (kind, voterId, itemId) =>
-    view.votes.find((v) => v.voter_kind === kind && v.agenda_item_id === itemId && (!voterId || v.voter_id === voterId));
-  const several = items.length > 1;
-  const exploring = isExploring(view);
-  const itemName = (item) =>
-    several ? t("ui.room.item_number", { n: item.position }) : t(exploring ? "ui.minutes.would_choose" : "ui.minutes.vote");
-  return section("ballot",
-    t(exploring ? "minutes.preferences" : "minutes.ballot"),
-    h("p", { class: "small muted" }, t(exploring ? "minutes.preferences_note" : "ui.minutes.ballot_note")),
-    h(
-      "table",
-      { class: "ballot" },
-      h("thead", {}, h("tr", {}, h("th", {}), items.map((item) => h("th", { title: item.title }, itemName(item))))),
-      h(
-        "tbody",
-        {},
-        view.speakers.map((speaker) =>
-          h(
-            "tr",
-            {},
-            h("th", { scope: "row" }, speaker.name, speaker.title ? h("span", { class: "muted small" }, ` · ${speaker.title}`) : null),
-            items.map((item) => {
-              const vote = voteOf("speaker", speaker.id, item.id);
-              const wanted = item.votes.find((v) => v.voter_id === speaker.id)?.preferred ?? [];
-              if (exploring) {
-                return h("td", {}, vote ? h("strong", {}, vote.prefers || t("minutes.prefers_none")) : "—",
-                  vote?.reason ? h("span", { class: "small muted preferred" }, vote.reason) : null);
-              }
-              return h(
-                "td",
-                {},
-                // Once the assembly voted, a speaker without a vote did not vote: said, not a dash.
-                vote ? voteLabel(vote.vote) : item.not_voted?.includes(speaker.id) ? h("span", { class: "small muted" }, t("ui.minutes.did_not_vote")) : "—",
-                wanted.length
-                  ? h("span", { class: "small muted preferred" }, t("ui.minutes.preferred", { numbers: wanted.join(", ") }))
-                  : null,
-              );
-            }),
-          ),
-        ),
-      ),
-    ),
-    h(
-      "div",
-      { class: "vote-bars" },
-      items.map((item) => {
-        const mine = voteOf("person", null, item.id);
-        return [
-          several ? h("div", { class: "label" }, t("minutes.item_heading", { position: item.position, title: item.title })) : null,
-          exploring ? null : voteBar(t("ui.minutes.group_speakers"), item.speaker_votes),
-          exploring ? null : voteBar(t("ui.minutes.group_you"), mine ? { [mine.vote]: 1 } : {}),
-        ];
-      }),
-    ),
-  );
-}
-
-/** A group's votes as one bar. Groups are never added together. */
-function voteBar(label, counts) {
-  const total = VOTE_ORDER.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
-  const parts = VOTE_ORDER.filter((key) => counts[key]);
-  const text = total
-    ? parts.map((key) => t(`ui.minutes.count_${key}_${counts[key] === 1 ? "one" : "many"}`, { n: counts[key] })).join(", ")
-    : t("ui.minutes.no_vote_yet");
-  return h(
-    "div",
-    { class: "vote-bar" },
-    h("span", { class: "strong" }, label),
-    h(
-      "span",
-      { class: "bar", "aria-hidden": "true" },
-      parts.map((key) => h("span", { class: `segment vote-${key}`, style: `flex:${counts[key]}` })),
-    ),
-    h("span", { class: "small" }, text),
-  );
-}
-
 function disagreements(view, payload) {
   const { secretary, items } = payload;
   const lines = [
@@ -564,18 +279,6 @@ function disagreements(view, payload) {
   ];
   if (!lines.length) return null;
   return section("disagreements", t("minutes.disagreements"), list(lines));
-}
-
-/** The hours of the plan and the amendments, added up without AI. */
-function effortBlock(view, work) {
-  if (!work || !view.effort_lines?.length) return null;
-  return section(
-    "effort",
-    t("minutes.effort"),
-    hoursBar(work),
-    h("details", {}, h("summary", {}, t("ui.minutes.hours_detail")), h("p", { class: "small muted" }, t("minutes.effort_note")),
-      h("ul", { class: work.over_by ? "effort over" : "effort" }, view.effort_lines.map((line) => h("li", {}, line)))),
-  );
 }
 
 /** What one speaker brought of their own, as the Markdown minutes say it. */
@@ -609,43 +312,6 @@ function attentionBlock(items) {
       ),
     ),
     h("details", {}, h("summary", {}, t("ui.minutes.attention_detail")), h("p", { class: "small muted" }, t("minutes.attention_note")), list(items.map((item) => item.text))),
-  );
-}
-
-/** One step of the debate, as figures: the big number first, what it counts after. */
-function step(title, figures) {
-  const shown = figures.filter(([count]) => count);
-  return h(
-    "div",
-    { class: "step" },
-    h("span", { class: "step-title" }, title),
-    shown.length
-      ? shown.map(([count, key, tone]) => h("span", { class: tone ? `figure figure-${tone}` : "figure" }, h("strong", {}, String(count)), " ", tn(`ui.minutes.steps_${key}`, count)))
-      : h("span", { class: "figure muted" }, t("ui.minutes.steps_nothing")),
-  );
-}
-
-/** What the debate added, as three steps joined by arrows: before it, in the rounds, and what is left. */
-function debateSteps(added, all, afterReading) {
-  const before = (all ?? []).filter((f) => f.round === 0).length;
-  const count = (kind) => added[`${kind}_numbers`]?.length ?? added[`findings_${kind}`] ?? 0;
-  const arrow = () => h("span", { class: "step-arrow", "aria-hidden": "true" }, "→");
-  return h(
-    "div",
-    { class: "steps" },
-    step(t(`ui.minutes.steps_before${afterReading ? "_reading" : ""}`), [[before, "findings"]]),
-    arrow(),
-    step(t("ui.minutes.steps_rounds"), [
-      [added.findings_in_rounds?.length ?? 0, "new", "new"],
-      [count("confirmed"), "confirmed", "support"],
-      [count("rebutted"), "rebutted", "rebut"],
-    ]),
-    arrow(),
-    step(t("ui.minutes.steps_after"), [
-      [added.amendments_incorporated.length, "amendments", "support"],
-      [added.position_changes.length, "changes"],
-      [added.objections_standing ?? 0, "objections", "rebut"],
-    ]),
   );
 }
 
@@ -781,13 +447,4 @@ function spendingLine(spending) {
     lead.join(" · "),
     h("span", { class: "muted" }, " · ", detail.join(" · ")),
   );
-}
-
-/** `kind` places the section in the two-column layout of wide screens. */
-function section(kind, title, ...children) {
-  return h("section", { class: `minutes-section section-${kind}` }, h("h2", {}, title), children);
-}
-
-function list(lines) {
-  return h("ul", {}, lines.map((line) => h("li", {}, line)));
 }

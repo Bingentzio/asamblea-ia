@@ -1,6 +1,6 @@
 // Choose who debates: the same cards as in Participants, in alphabetical order, filtered by
 // category and searched by name or role.
-import { byName, filterCards, profileCard, profileSearch } from "../components.js";
+import { byName, filterCards, profileCard, profileFilters } from "../components.js";
 import { h, mount } from "../dom.js";
 import { t, tn } from "../texts.js";
 
@@ -57,32 +57,18 @@ export function openPicker({ profiles, selected, max, highlightTags = [], onDone
     );
     mount(
       body,
-      h(
-        "div",
-        { class: "picker-filters" },
-        profileSearch(query, search),
-        h(
-          "div",
-          { class: "chips compact-chips", role: "group", "aria-label": t("ui.picker.title") },
-          categories.map((key) =>
-            h(
-              "button",
-              {
-                type: "button",
-                class: "chip",
-                "aria-pressed": String(category === key),
-                "data-category": key,
-                onClick: () => {
-                  category = key;
-                  render();
-                  body.querySelector(`[data-category="${CSS.escape(key)}"]`)?.focus();
-                },
-              },
-              key === "all" ? t("ui.picker.all") : t(`categories.${key}`),
-            ),
-          ),
-        ),
-      ),
+      profileFilters({
+        query,
+        onQuery: search,
+        categories,
+        current: category,
+        label: t("ui.picker.title"),
+        onChoose: (key) => {
+          category = key;
+          render();
+          body.querySelector(`[data-category="${CSS.escape(key)}"]`)?.focus();
+        },
+      }),
       list,
       empty,
     );

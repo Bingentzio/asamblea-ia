@@ -13,7 +13,7 @@ import { showConnections } from "./views/connections.js";
 import { renderMenu } from "./views/menu.js";
 import { showMap } from "./views/map/index.js";
 import { showMinutes } from "./views/minutes/index.js";
-import { showMinutesBook } from "./views/minutes-book.js";
+import { showMinutesBook } from "./views/book/index.js";
 import { showLibraries } from "./views/libraries.js";
 import { showParticipants } from "./views/participants.js";
 import { showProject } from "./views/project/index.js";

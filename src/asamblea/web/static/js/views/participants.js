@@ -4,7 +4,7 @@
 // create one, all without AI: duplicate from the catalogue, fill in the form, or write a
 // free text. A profile can also be exported and imported as a YAML file.
 import { api } from "../api.js";
-import { avatar, byName, errorBox, filterCards, modelName, profileCard, profileSearch, readsLabel } from "../components.js";
+import { avatar, byName, errorBox, filterCards, modelName, profileCard, profileFilters, readsLabel } from "../components.js";
 import { h } from "../dom.js";
 import { actions, createScreen } from "../screen.js";
 import { t } from "../texts.js";
@@ -162,30 +162,17 @@ export function showParticipants(main) {
         ),
       ),
       tabs(),
-      h(
-        "div",
-        { class: "picker-filters" },
-        profileSearch(state.query, search),
-        h(
-        "div",
-        { class: "chips compact-chips", role: "group", "aria-label": t("ui.participants.filter") },
-        ["all", ...present].map((key) =>
-          h(
-            "button",
-            {
-              type: "button",
-              class: "chip",
-              "aria-pressed": String(state.category === key),
-              onClick: () => {
-                state.category = key;
-                render();
-              },
-            },
-            key === "all" ? t("ui.picker.all") : t(`categories.${key}`),
-          ),
-        ),
-      ),
-      ),
+      profileFilters({
+        query: state.query,
+        onQuery: search,
+        categories: ["all", ...present],
+        current: state.category,
+        label: t("ui.participants.filter"),
+        onChoose: (key) => {
+          state.category = key;
+          render();
+        },
+      }),
       h(
         "div",
         { class: "participants-layout" },
