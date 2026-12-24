@@ -1,5 +1,7 @@
 # Cómo funciona la asamblea y cómo está hecha la app
 
+Para el detalle técnico de cada llamada (la orden, los tokens y la caché), ver [CLAUDE_CODE.md](CLAUDE_CODE.md).
+
 Documento esquemático. El detalle de cada regla está en el [README](../README.md).
 
 ## 1. La idea en una línea
