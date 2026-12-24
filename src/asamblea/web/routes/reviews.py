@@ -24,7 +24,7 @@ KEEPALIVE_SECONDS = 15
 
 
 def _view(db, jobs, review_id: int) -> ReviewView:
-    return load_view(db, review_id, jobs.is_running(review_id))
+    return load_view(db, review_id, jobs.is_running(review_id), jobs.is_stopping(review_id))
 
 
 def _require(db, review_id: int) -> None:
@@ -195,6 +195,14 @@ def run(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
     """Resume a review (after an interruption, for example). Does nothing if it is running."""
     _require(db, review_id)
     jobs.start(review_id)
+    return _view(db, jobs, review_id)
+
+
+@router.post("/reviews/{review_id}/stop")
+def stop(db: Db, jobs: Jobs, review_id: int) -> ReviewView:
+    """Stop a running review before its next call. Does nothing if it is not running."""
+    _require(db, review_id)
+    jobs.request_stop(review_id)
     return _view(db, jobs, review_id)
 
 

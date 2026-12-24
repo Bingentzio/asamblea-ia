@@ -63,6 +63,10 @@ class CallLimitReached(Exception):
     """The review used all the calls it was allowed. Raise the cap and run again."""
 
 
+class StoppedByPerson(Exception):
+    """The person asked to stop. The review can be resumed where it was."""
+
+
 class ReviewRunner:
     def __init__(
         self,
@@ -70,10 +74,14 @@ class ReviewRunner:
         provider: Provider | None = None,
         on_event: EventHandler | None = None,
         wrap_provider: Callable[[Provider], Provider] | None = None,
+        should_stop: Callable[[int], bool] | None = None,
     ) -> None:
         """provider: one to use instead of the review's connection (tests).
         wrap_provider: changes the connection's provider once found, for example to
-        pace the demo so the debate can be followed on screen."""
+        pace the demo so the debate can be followed on screen.
+        should_stop: asked before every call, with the review's id. A call already
+        made is never thrown away: the review stops before the next one."""
+        self._should_stop = should_stop or (lambda review_id: False)
         self.conn = conn
         self.store = ReviewStore(conn)
         self._provider = provider
@@ -95,6 +103,8 @@ class ReviewRunner:
             self._advance(review_id)
         except CallLimitReached:
             self._stop(review_id, "call_limit")
+        except StoppedByPerson:
+            self._stop(review_id, "stopped_by_person")
         except (ModelOutputError, ProviderError, ConnectionNotAvailable) as error:
             self._stop(review_id, f"{type(error).__name__}: {error}")
         except Exception as error:
@@ -117,6 +127,9 @@ class ReviewRunner:
     # --- steps ---------------------------------------------------------------------
 
     def _advance(self, review_id: int) -> None:
+        # A review cut between saving a statement and checking its citations: check them
+        # before anything rests on them (an objection counts only with a verified one).
+        self.store.check_citations(self._load(review_id))
         state = self._load(review_id)
 
         if state.deep_reading:
@@ -318,6 +331,8 @@ class ReviewRunner:
         used = self.conn.execute(
             "SELECT calls_made, max_calls FROM review WHERE id = ?", (state.id,)
         ).fetchone()
+        if self._should_stop(state.id):
+            raise StoppedByPerson()
         if used["max_calls"] is not None and used["calls_made"] >= used["max_calls"]:
             raise CallLimitReached()
         self._emit(

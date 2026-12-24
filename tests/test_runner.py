@@ -739,3 +739,43 @@ def test_exploring_options_ends_in_preferences_not_in_a_vote(db, convene, script
     assert "## Qué elegiría cada uno" in markdown and "## Votación" not in markdown
     assert "Elegiría: Empezar por un monolito. Cuesta menos de cambiar." in markdown
     assert "Sin votación: cada ponente dice qué opción elegiría" in markdown
+
+
+def test_citations_left_unchecked_by_a_cut_are_checked_on_resume(db, convene, monkeypatch):
+    from asamblea.engine.store import ReviewStore
+
+    review_id = convene()
+    check, calls = ReviewStore.check_citations, []
+
+    def cut_once(self, state):
+        calls.append(1)
+        if len(calls) == 3:  # after a statement was saved, before its citations are checked
+            raise RuntimeError("power cut")
+        return check(self, state)
+
+    monkeypatch.setattr(ReviewStore, "check_citations", cut_once)
+    with pytest.raises(RuntimeError):
+        ReviewRunner(db).run(review_id)
+    pending = "SELECT COUNT(*) FROM evidence e JOIN stance s ON s.id = e.stance_id JOIN statement t" \
+              " ON t.id = s.statement_id WHERE t.review_id = ? AND e.check_status IS NULL"
+    assert db.execute(pending, (review_id,)).fetchone()[0] > 0
+
+    state = ReviewRunner(db).run(review_id)
+    assert state.status == "minutes_draft"
+    assert db.execute(pending, (review_id,)).fetchone()[0] == 0
+
+
+def test_the_person_stops_the_review_before_the_next_call_and_resumes(db, convene, scripted):
+    review_id = convene()
+    asked = []
+
+    def after_two(review):
+        asked.append(review)
+        return len(asked) > 2
+
+    state = ReviewRunner(db, scripted(), should_stop=after_two).run(review_id)
+    # The two calls made are kept; the third was never made.
+    assert (state.status, state.stop_reason, state.calls_made) == ("interrupted", "stopped_by_person", 2)
+
+    state = ReviewRunner(db, scripted()).run(review_id)
+    assert state.status == "minutes_draft" and state.calls_made == estimate_calls(3, 2)

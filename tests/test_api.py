@@ -844,3 +844,28 @@ def test_the_room_shows_what_each_speaker_reads_and_their_model(client, sample):
     speakers = {s["id"]: s for s in run_to_stop(client, review_id)["speakers"]}
     assert speakers["senior-developer"]["reads"] == ["all"]
     assert speakers["end-user"]["reads"] == [] and speakers["end-user"]["model"]
+
+
+def test_a_running_review_is_stopped_from_the_room_and_resumed(tmp_path, sample):
+    from fastapi.testclient import TestClient
+
+    from asamblea.config import Settings
+    from asamblea.web.app import create_app
+
+    # A slow demo, so the review is still running when the person presses "stop".
+    app = create_app(Settings(data_dir=tmp_path / "slow", demo_delay=0.3))
+    with TestClient(app, base_url="http://127.0.0.1:8000") as slow:
+        workspace = slow.get("/api/workspaces").json()[0]
+        project = slow.get(f"/api/workspaces/{workspace['id']}/projects").json()[0]
+        review_id = convene(slow, project, rounds=2).json()["id"]
+
+        view = slow.post(f"/api/reviews/{review_id}/stop", headers=WRITE).json()
+        assert view["is_running"] and view["is_stopping"]
+        view = run_to_stop(slow, review_id)
+        assert (view["status"], view["stop_reason"]) == ("interrupted", "stopped_by_person")
+        assert not view["is_stopping"] and view["calls_made"] < 5
+
+        # Stopping one that is not running does nothing; resuming finishes it.
+        assert slow.post(f"/api/reviews/{review_id}/stop", headers=WRITE).json()["status"] == "interrupted"
+        slow.post(f"/api/reviews/{review_id}/run", headers=WRITE)
+        assert run_to_stop(slow, review_id)["status"] == "minutes_draft"

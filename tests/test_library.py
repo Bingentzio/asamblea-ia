@@ -289,3 +289,18 @@ def test_a_folder_removed_while_it_is_read_is_not_indexed(db, tmp_path, docs, sh
     library.sync_library(db, shelf.id)
     other.close()
     assert library.list_documents(db, shelf.id) == []
+
+
+def test_a_document_with_a_key_in_it_is_never_indexed_nor_sent(db, shelf, project, docs):
+    library.set_project_libraries(db, project.id, [ProjectLibrary(library_id=shelf.id, name="", whole=True,
+                                                                  document_ids=[])])
+    key = "-----BEGIN RSA " + "PRIVATE KEY-----\nMIIB\n"
+    note = "# Servidor\n\nAcceso al servidor de préstamos.\n\n" + key
+    (docs / "servidor.md").write_text(note, encoding="utf-8")
+    library.sync_library(db, shelf.id)
+    assert "Servidor" not in {d.title for d in library.list_documents(db, shelf.id)}
+
+    # A key pasted later into a document already indexed: its text is not sent either.
+    _touch_later(docs / "prestamos.md", LOANS + "\n" + key)
+    found = library.search(db, project.id, "cuánto dura un préstamo semanas", 10_000)
+    assert all("PRIVATE KEY" not in f.text and "tres semanas" not in f.text for f in found)

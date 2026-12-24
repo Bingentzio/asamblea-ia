@@ -52,6 +52,21 @@ SECRET_FILE_PATTERNS = (
 )
 # A private key under any name. Written in two parts so this file does not match itself.
 _PRIVATE_KEY = re.compile(rb"-----BEGIN [A-Z0-9 ]*" + rb"PRIVATE KEY-----")
+# Tokens whose shape gives them away, wherever they are written: an AWS access key id,
+# a GitHub token, an Anthropic key. Long enough tails that a word in prose or a
+# shortened example ("sk-ant-...") does not match.
+_TOKEN = re.compile(
+    rb"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"
+    rb"|\bgh[pousr]_[A-Za-z0-9]{36,}"
+    rb"|\bgithub_pat_[A-Za-z0-9_]{40,}"
+    rb"|\bsk-ant-[A-Za-z0-9_-]{32,}"
+)
+
+
+def holds_secret(data: bytes) -> bool:
+    """Whether a file carries a private key or a recognisable token, under any name
+    and anywhere in it. Such a file is never sent to a model."""
+    return bool(_PRIVATE_KEY.search(data) or _TOKEN.search(data))
 
 
 def is_secret_file(name: str) -> bool:
@@ -87,7 +102,7 @@ def is_document_path(path: str) -> bool:
     return path.lower().endswith((".md", ".markdown", ".txt"))
 
 
-def _read_text(path: Path) -> str | None:
+def _read_text(path: Path, withheld: list[str] | None = None, name: str = "") -> str | None:
     try:
         # Only regular files: reading a named pipe or a device would never end.
         if not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
@@ -95,7 +110,11 @@ def _read_text(path: Path) -> str | None:
         data = path.read_bytes()
     except OSError:
         return None
-    if b"\x00" in data[:8192] or _PRIVATE_KEY.search(data[:8192]):
+    if b"\x00" in data[:8192]:
+        return None
+    if holds_secret(data):
+        if withheld is not None:
+            withheld.append(name)
         return None
     try:
         return data.decode("utf-8")
@@ -103,16 +122,23 @@ def _read_text(path: Path) -> str | None:
         return None
 
 
-def walk_files(root: Path, skipped_dirs: frozenset[str] = SKIPPED_DIRS) -> Iterator[Path]:
+def walk_files(
+    root: Path, skipped_dirs: frozenset[str] = SKIPPED_DIRS, withheld: list[Path] | None = None
+) -> Iterator[Path]:
     """The files under ``root`` that may be read, in order: the one walk every reader of a
     linked folder uses. No tool folders, no symbolic links (so nothing outside ``root``)
-    and no file that usually holds secrets. ``root`` must be resolved."""
+    and no file that usually holds secrets; those go to ``withheld``, to tell the person.
+    ``root`` must be resolved."""
     for current, dirs, files in os.walk(root, followlinks=False):
         here = Path(current)
         dirs[:] = sorted(d for d in dirs if d not in skipped_dirs and not (here / d).is_symlink())
         for name in sorted(files):
             path = here / name
-            if path.is_symlink() or is_secret_file(name):
+            if path.is_symlink():
+                continue
+            if is_secret_file(name):
+                if withheld is not None:
+                    withheld.append(path)
                 continue
             # Defence in depth: the resolved file must still be inside the folder.
             if path.resolve().is_relative_to(root):
@@ -120,34 +146,48 @@ def walk_files(root: Path, skipped_dirs: frozenset[str] = SKIPPED_DIRS) -> Itera
 
 
 def scan_folder(
-    folder: Path | str, ignore_patterns: Sequence[str] = (), prefix: str = ""
+    folder: Path | str,
+    ignore_patterns: Sequence[str] = (),
+    prefix: str = "",
+    withheld: list[str] | None = None,
 ) -> list[SourceFile]:
     """All readable text files under ``folder``, sorted by path.
 
     ``prefix`` is put in front of every path, to tell apart files of several folders.
+    ``withheld`` receives the paths left out because they hold secrets, by their name
+    or by what is in them: the person is told, so they do not think it was all read.
     """
     root = Path(folder).resolve()
     if not root.is_dir():
         raise NotADirectoryError(str(folder))
     found: list[SourceFile] = []
-    for path in walk_files(root):
+    by_name: list[Path] = []
+    for path in walk_files(root, withheld=by_name):
         relative = path.relative_to(root).as_posix()
         if is_ignored(relative, ignore_patterns):
             continue
-        content = _read_text(path)
+        content = _read_text(path, withheld, f"{prefix}{relative}")
         if content is not None:
             found.append(SourceFile(f"{prefix}{relative}", content))
+    if withheld is not None:
+        withheld.extend(
+            f"{prefix}{relative}"
+            for relative in (p.relative_to(root).as_posix() for p in by_name)
+            if not is_ignored(relative, ignore_patterns)
+        )
     return found
 
 
-def scan_folders(folders: list[Path | str], ignore_patterns: Sequence[str] = ()) -> list[SourceFile]:
+def scan_folders(
+    folders: list[Path | str], ignore_patterns: Sequence[str] = (), withheld: list[str] | None = None
+) -> list[SourceFile]:
     """Like ``scan_folder``; with several folders each path starts with the folder name.
 
     Two folders with the same name (``front/app`` and ``back/app``) get ``app/``
     and ``app-2/``, so paths never collide.
     """
     if len(folders) == 1:
-        return scan_folder(folders[0], ignore_patterns)
+        return scan_folder(folders[0], ignore_patterns, withheld=withheld)
     files: list[SourceFile] = []
     used: set[str] = set()
     for folder in folders:
@@ -158,7 +198,7 @@ def scan_folders(folders: list[Path | str], ignore_patterns: Sequence[str] = ())
             number += 1
             label = f"{name}-{number}"
         used.add(label)
-        files.extend(scan_folder(folder, ignore_patterns, prefix=f"{label}/"))
+        files.extend(scan_folder(folder, ignore_patterns, prefix=f"{label}/", withheld=withheld))
     return files
 
 

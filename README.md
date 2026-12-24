@@ -67,6 +67,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - la secretaria se ilumina al redactar, y al votar cada ponente levanta la mano;
   - las intervenciones, plegadas por ronda, con su postura y sus citas.
 - **Tienes la palabra entre rondas:** añadir un dato o una corrección, seguir o levantar la sesión. Al levantarla se hace una última ronda, en la que los ponentes votan, y después el acta.
+- **Parar:** mientras está en marcha hay un botón «Parar». La asamblea se detiene cuando termina la intervención en curso, que no se pierde, y se puede reanudar sin repetir nada.
 - **Gasto y tope:** tope de llamadas por asamblea. Con Claude Code, si no pones tope, se para un poco por encima de lo previsto. El gasto se ve en la sala y en el acta: primero las llamadas y el tiempo, y después los tokens leídos y escritos y el modelo. Los tokens releídos de la caché, que cuestan mucho menos, se cuentan aparte.
 - **Reanudar:** si una asamblea se corta, se reanuda con un botón sin repetir lo hecho.
 - **Respuesta ilegible o incompleta:** si una respuesta no se puede leer, si a la lectura a fondo le falta un punto o si un ponente no vota en la última ronda, se pide una vez más diciendo qué falló. Esa segunda llamada también cuenta para el tope. Si la respuesta sigue sin poder leerse, la asamblea se detiene.
@@ -95,7 +96,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
 - **Enmiendas y votos:** cada ponente cuenta una vez, con lo último que dijo. «Prefería la enmienda N» solo aparece si seguía apoyándola al final.
 - **Tu voto** se muestra aparte y nunca se suma al de los ponentes.
 - **Tu decisión:** aceptada, rechazada o pendiente, con su motivo.
-- **Borrador:** puedes corregirlo a mano antes de aprobarlo.
+- **Borrador:** puedes corregirlo a mano antes de aprobarlo. Manda el texto corregido: las tareas que sigue el libro de actas son las que quedan en su apartado «Tareas», así que una tarea que borras no reaparece como pendiente. Una fecha que no es una fecha no se guarda.
 - **Aprobación:** el sello cambia de «Borrador» a «Aprobada». Un acta aprobada ya no cambia y recibe el siguiente número del libro de actas de su proyecto (Acta n.º 1, n.º 2…), que no se reutiliza nunca.
 - **Descargas:** en Markdown, con formato de ADR, y el registro completo en JSONL.
 - **Mapa del debate:** las caras de los ponentes alrededor de la propuesta, con una flecha por cada «apoya», «matiza» o «rebate» (línea continua, a rayas o a puntos, más gruesa cuanto más se repite).
@@ -154,7 +155,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Un acta aprobada solo se borra con su proyecto entero, que pide escribir su nombre.
   - Tus carpetas no se tocan en ningún caso.
 - **Conexiones:** la demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto, y Claude Code con tu propia sesión. Ver [Conectar la IA](#conectar-la-ia).
-- **Solo lectura:** la app solo lee las carpetas del proyecto. No sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos: `.env` y sus variantes, claves, certificados, ficheros de credenciales, cualquier fichero que contenga una clave privada y las carpetas `.ssh/`, `.aws/`, `.gnupg/`, `.kube/`, `.docker/`, `.azure/` y `.claude/`.
+- **Solo lectura:** la app solo lee las carpetas del proyecto. No sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos: `.env` y sus variantes, claves, certificados, ficheros de credenciales, cualquier fichero que contenga una clave privada o un token reconocible (AWS, GitHub, Anthropic), también en los documentos de las bibliotecas, y las carpetas `.ssh/`, `.aws/`, `.gnupg/`, `.kube/`, `.docker/`, `.azure/` y `.claude/`. La lista de ficheros del proyecto nombra los que se dejan fuera por eso.
 - **Caras de estilo cómic,** dibujadas en el navegador a partir de una semilla, sin IA. Su expresión cambia según apoyen, maticen o rebatan. Cada ficha dice si sus rasgos son femeninos, masculinos o cualquiera, para que la cara cuadre con el nombre; el resto sale al azar. La cara no se envía al modelo.
 - **Modo claro y oscuro,** que se elige al pie del menú (Auto, Claro u Oscuro). La app también funciona en el móvil: en pantallas estrechas, la tabla de opciones del acta pasa a ser una ficha por opción.
 - **Base de datos local,** que se crea y se actualiza sola al arrancar.
@@ -189,7 +190,7 @@ asamblea backup ~/copias               # deja asamblea-AAAA-MM-DD-HHMM.db en esa
 asamblea restore ~/copias/asamblea-2026-12-23-0130.db
 ```
 
-La copia lleva todo lo que guarda la app: proyectos, asambleas, actas, tus fichas y tus conexiones. No lleva claves, porque la app nunca las guarda (solo su referencia), ni tus ficheros, porque la app solo enlaza sus carpetas. Se puede hacer con la app abierta. Para restaurar hay que cerrarla antes; los datos que había se guardan al lado, por si los necesitas.
+La copia lleva todo lo que guarda la app: proyectos, asambleas, actas, tus fichas y tus conexiones. No lleva claves, porque la app nunca las guarda (solo su referencia). Tampoco tus carpetas, que la app solo enlaza, pero sí lo que cada asamblea envió al modelo: el texto de esos ficheros, los prompts y las respuestas. Trátala como tratas ese código; se crea de forma que solo tu usuario pueda leerla. Se puede hacer con la app abierta. Para restaurar hay que cerrarla antes; los datos que había se guardan al lado, por si los necesitas.
 
 ### Para desarrollarla
 
@@ -205,6 +206,8 @@ asamblea
 `source .venv/bin/activate` hace que `python`, `pip` y `asamblea` sean los de `.venv` en esa terminal. Sin activarlo también funciona con la ruta completa: `.venv/bin/asamblea`. En Debian y Ubuntu, si `python3 -m venv` falla, instala antes el paquete `python3-venv`.
 
 Si prefieres tener el comando `asamblea` en cualquier terminal mientras desarrollas, `pipx install -e .` la instala en modo editable: cada cambio en el código se nota al volver a arrancarla, sin reinstalar.
+
+Las pruebas usan un `claude` simulado. Para comprobar las opciones contra el de verdad (gasta una llamada de tu cuenta): `ASAMBLEA_REAL_CLAUDE=1 pytest tests/test_claude_code_real.py -s`. Comprobado con Claude Code 2.1.356.
 
 Para ver una revisión completa con la conexión demo, sin guardar nada:
 

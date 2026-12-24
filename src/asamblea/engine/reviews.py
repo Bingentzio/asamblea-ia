@@ -101,12 +101,15 @@ class ConveneRequest(BaseModel):
 # --- before convening: what will be sent, how much it costs, who is missing ------
 
 
-def context_files(conn: sqlite3.Connection, project_id: int) -> list[SourceFile]:
-    """Files that would be sent for this project, so the person can untick some."""
+def context_files(
+    conn: sqlite3.Connection, project_id: int, withheld: list[str] | None = None
+) -> list[SourceFile]:
+    """Files that would be sent for this project, so the person can untick some.
+    ``withheld`` receives those never sent because they hold secrets."""
     project = get_project(conn, project_id)
     if not project.folders:
         return []
-    return scan_folders(project.folders, project.ignore_patterns)
+    return scan_folders(project.folders, project.ignore_patterns, withheld)
 
 
 def context_preview(

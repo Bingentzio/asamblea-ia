@@ -25,7 +25,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from asamblea.engine.context import SKIPPED_DIRS, walk_files
+from asamblea.engine.context import SKIPPED_DIRS, holds_secret, walk_files
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.errors import NotFound, UserError
 
@@ -281,7 +281,9 @@ def _read(path: Path) -> str | None:
     try:
         if not path.is_file() or path.stat().st_size > MAX_DOCUMENT_BYTES:
             return None
-        return path.read_bytes().decode("utf-8")
+        data = path.read_bytes()
+        # A note with a key pasted in it is never indexed nor sent, like a project file.
+        return None if holds_secret(data) else data.decode("utf-8")
     except (OSError, UnicodeDecodeError):
         return None
 

@@ -52,10 +52,23 @@ class ReviewJobs:
         self._threads: dict[int, threading.Thread] = {}
         self._questions: dict[int, threading.Thread] = {}
         self._asked_about: dict[int, int] = {}  # question id -> its review
+        self._stopping: set[int] = set()  # Reviews the person asked to stop.
         self._lock = threading.Lock()  # Guards _threads: starting and stopping never overlap.
 
     def is_running(self, review_id: int) -> bool:
         return review_id in self._threads
+
+    def is_stopping(self, review_id: int) -> bool:
+        return review_id in self._stopping
+
+    def request_stop(self, review_id: int) -> bool:
+        """Ask a running review to stop before its next call. The call in progress
+        ends and is kept: nothing paid for is thrown away. False if it is not running."""
+        with self._lock:
+            if not self.is_running(review_id):
+                return False
+            self._stopping.add(review_id)
+        return True
 
     def start(self, review_id: int) -> bool:
         """Advance the review in the background. False if it is already running."""
@@ -86,7 +99,10 @@ class ReviewJobs:
         try:
             conn = connect(self.db_path)
             try:
-                runner = ReviewRunner(conn, on_event=self.broker.publish, wrap_provider=self._paced)
+                runner = ReviewRunner(
+                    conn, on_event=self.broker.publish, wrap_provider=self._paced,
+                    should_stop=self.is_stopping,
+                )
                 status = runner.run(review_id).status
             finally:
                 conn.close()
@@ -98,6 +114,7 @@ class ReviewJobs:
         finally:
             with self._lock:
                 del self._threads[review_id]
+                self._stopping.discard(review_id)
             self.broker.publish({"type": "stopped", "review_id": review_id, "status": status})
 
     @contextmanager

@@ -143,6 +143,9 @@ export function filesBlock(ctx) {
     onRequest
       ? h("p", { class: "small notice" }, t("ui.project.on_request", { count: leftOut.length, files: someNames(leftOut) }))
       : null,
+    state.withheld?.length
+      ? h("p", { class: "small notice" }, t("ui.project.withheld", { count: state.withheld.length, files: someNames(state.withheld.map((path) => ({ path }))) }))
+      : null,
     h("p", { class: "small muted" }, t("ui.project.read_only")),
   );
 }

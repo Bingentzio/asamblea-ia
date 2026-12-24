@@ -20,7 +20,7 @@ class DataFolderInUse(RuntimeError):
 
 def lock_data_folder(data_dir: Path) -> IO:
     """Take the folder's lock. Keep the returned file open while the server runs."""
-    data_dir.mkdir(parents=True, exist_ok=True)
+    data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)  # new folders: owner only
     handle = open(data_dir / LOCK_NAME, "a+")  # noqa: SIM115 - held open on purpose.
     try:
         if os.name == "nt":

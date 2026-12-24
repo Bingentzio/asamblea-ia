@@ -114,3 +114,34 @@ def test_folders_of_credentials_and_of_the_assistant_are_never_read(tmp_path):
         (tmp_path / folder / "config").write_text("x\n")
     (tmp_path / "app.py").write_text("x = 1\n")
     assert paths(scan_folder(tmp_path)) == ["app.py"]
+
+
+def test_files_with_keys_or_tokens_are_withheld_and_named(tmp_path):
+    from asamblea.engine.context import scan_folder
+
+    key = "-----BEGIN OPENSSH " + "PRIVATE KEY-----"
+    (tmp_path / "app.py").write_text("LIMIT = 5\n")
+    (tmp_path / "notas.md").write_text("x\n" * 9000 + key + "\nabc\n")  # far past the first 8 KB
+    (tmp_path / "deploy.sh").write_text("export AWS_ACCESS_KEY_ID=AKIA" + "ABCDEFGHIJKLMNOP\n")
+    (tmp_path / "ci.yml").write_text("token: ghp_" + "a1B2" * 9 + "\n")
+    (tmp_path / "client.py").write_text('KEY = "sk-ant-' + "api03-" + "x9" * 20 + '"\n')
+    (tmp_path / ".env").write_text("A=1\n")
+
+    withheld: list[str] = []
+    found = [f.path for f in scan_folder(tmp_path, withheld=withheld)]
+    assert found == ["app.py"]
+    assert sorted(withheld) == [".env", "ci.yml", "client.py", "deploy.sh", "notas.md"]
+
+
+def test_text_that_only_talks_about_tokens_is_still_read(tmp_path):
+    from asamblea.engine.context import scan_folder
+
+    (tmp_path / "README.md").write_text(
+        "Pon tu clave (empieza por sk-ant-...) en el entorno.\n"
+        "Las claves de AWS empiezan por AKIA y las de GitHub por ghp_.\n"
+        "AKIAVALUE no es una clave; github_pat_ tampoco. ghp_corto tampoco.\n"
+        "Una clave privada empieza por BEGIN y PRIVATE KEY.\n"
+    )
+    withheld: list[str] = []
+    assert [f.path for f in scan_folder(tmp_path, withheld=withheld)] == ["README.md"]
+    assert withheld == []

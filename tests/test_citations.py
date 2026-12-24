@@ -109,3 +109,10 @@ def test_a_section_cited_by_its_path_or_a_piece_of_its_title():
     # A section that is not there, with the right line: the line still places it.
     result = check(basis="document", path="DECISIONS.md", section="Privacidad", line=9, quote=quote)
     assert result.status == "verified"
+
+
+def test_a_section_that_does_not_exist_is_not_verified():
+    quote = "Solo se guarda el correo."
+    assert check(basis="document", path="DECISIONS.md", section="Datos", quote=quote).status == "verified"
+    result = check(basis="document", path="DECISIONS.md", section="Privacidad", quote=quote)
+    assert result.status == "found_elsewhere"

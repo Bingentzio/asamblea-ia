@@ -197,3 +197,47 @@ def test_the_demo_command_says_what_is_wrong_instead_of_failing(capsys):
 
     assert main(["demo", "--speakers", "40"]) == 2
     assert capsys.readouterr().err.strip()
+
+
+def test_a_backup_and_the_database_are_readable_by_their_owner_only(tmp_path):
+    import os
+
+    if os.name == "nt":
+        return
+    folder = _data_folder(tmp_path)
+    copy = tmp_path / "copia.db"
+    assert main(["--data-dir", str(folder), "backup", str(copy)]) == 0
+    assert copy.stat().st_mode & 0o077 == 0
+    assert (folder / "asamblea.db").stat().st_mode & 0o077 == 0
+
+
+def test_restore_works_when_the_current_database_is_damaged(tmp_path, capsys):
+    folder = _data_folder(tmp_path)
+    copy = tmp_path / "copia.db"
+    assert main(["--data-dir", str(folder), "backup", str(copy)]) == 0
+    database = folder / "asamblea.db"
+    database.write_bytes(b"this is not a database any more" * 50)
+    (folder / "asamblea.db-wal").write_bytes(b"stale")
+
+    assert main(["--data-dir", str(folder), "restore", str(copy)]) == 0
+    assert _projects(folder) == ["Copiado"]
+    kept = sorted(p.name for p in folder.iterdir() if "antes-de-restaurar" in p.name)
+    assert kept[-1].endswith("-wal")  # set aside untouched, with its write-ahead file
+    assert not (folder / "asamblea.db-wal").exists() or (folder / "asamblea.db-wal").read_bytes() != b"stale"
+    assert (folder / kept[0]).read_bytes().startswith(b"this is not a database")
+
+
+def test_restore_says_the_real_cause_when_it_is_not_the_backup(tmp_path, capsys, monkeypatch):
+    from asamblea.engine import backup
+
+    folder = _data_folder(tmp_path)
+    copy = tmp_path / "copia.db"
+    assert main(["--data-dir", str(folder), "backup", str(copy)]) == 0
+
+    def no_room(*_):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(backup, "create_private", no_room)
+    assert main(["--data-dir", str(folder), "restore", str(copy)]) == 2
+    err = capsys.readouterr().err
+    assert "No space left" in err and "no es una copia" not in err

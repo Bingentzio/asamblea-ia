@@ -13,9 +13,18 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from typing import Annotated, Literal, TypeVar
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 Stance = Literal["support", "qualify", "rebut"]
 Basis = Literal["code", "document", "person", "web", "general_knowledge", "assumption"]
@@ -278,11 +287,29 @@ class Dissent(_Answer):
     text: str
 
 
+def iso_date(value: object) -> str | None:
+    """A date as YYYY-MM-DD, or None. Dates are compared as text to tell what is
+    overdue, so anything else ("15/01/2027", "en enero") must not be stored: day
+    first is read as such, and what is not a date is dropped."""
+    written = str(value or "").strip()
+    for pattern in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(written, pattern).date().isoformat()
+        except ValueError:
+            continue
+    return None
+
+
 class TaskInput(_Answer):
     description: str
     owner: str = ""
     due_date: str | None = None
     item: int | None = None
+
+    @field_validator("due_date", mode="before")
+    @classmethod
+    def _a_real_date(cls, value: object) -> str | None:
+        return iso_date(value)
 
 
 class IdeaAssessment(_Answer):

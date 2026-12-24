@@ -9,6 +9,7 @@ new one. If an applied file changes anyway, ``migrate`` refuses to go on.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import sqlite3
 from collections.abc import Iterator
@@ -25,6 +26,19 @@ def utc_now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def _keep_private(path: Path) -> None:
+    """The database holds the text of the files sent to the model: only its owner
+    reads it. SQLite gives its write-ahead files the same permissions. Does nothing
+    where the system has no such permissions."""
+    try:
+        if not path.exists():
+            os.close(os.open(path, os.O_WRONLY | os.O_CREAT, 0o600))
+        elif path.stat().st_mode & 0o077:
+            path.chmod(0o600)
+    except OSError:
+        pass
+
+
 def connect(path: Path | str) -> sqlite3.Connection:
     """Open a connection in autocommit mode; use ``transaction()`` to group writes.
 
@@ -34,6 +48,7 @@ def connect(path: Path | str) -> sqlite3.Connection:
     """
     if str(path) != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
+        _keep_private(Path(path))
     conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")

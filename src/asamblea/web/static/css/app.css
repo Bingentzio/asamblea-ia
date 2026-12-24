@@ -243,6 +243,7 @@ textarea { resize: vertical; }
 .notice.error { background: var(--rebut-soft); border-color: var(--rebut); }
 .notice.success { background: var(--support-soft); border-color: var(--support); justify-content: flex-start; }
 .notice.live { justify-content: flex-start; }
+.notice.live > :last-child { margin-left: auto; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--rebut); animation: pulse 1.2s infinite;
   box-shadow: 0 0 0 4px var(--rebut-soft); }
 .pulse { animation: pulse 1.6s infinite; }

@@ -121,8 +121,11 @@ def check_evidence(evidence: Evidence, files: dict[str, str], person_text: str =
         lines = cited.splitlines()
         start, end, placed = _cited_place(evidence, lines)
         line = _find_line(lines[start:end], evidence.quote)
+        # A section was named and the document has none like it: the words may be
+        # there, but not where the citation says.
+        astray = evidence.basis == "document" and bool(evidence.section) and not placed
         if line is not None and (placed or not short):
-            return CheckResult("verified", path, start + line)
+            return CheckResult("found_elsewhere" if astray else "verified", path, start + line)
     if short:
         return CheckResult("not_found")
     if cited is not None:

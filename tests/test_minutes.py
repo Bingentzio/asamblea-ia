@@ -160,3 +160,44 @@ def test_no_text_key_is_written_twice():
 def test_the_minutes_name_the_speakers_in_their_context(db, finished):
     markdown = minutes.get_minutes(db, finished)["markdown"]
     assert "- Ponentes: Miren (Desarrolladora sénior)" in markdown
+
+
+def test_the_corrected_text_rules_over_the_tasks(db, finished):
+    from asamblea.engine import minutes_book
+
+    text = minutes.get_minutes(db, finished)["markdown"]
+    listed = minutes.tasks_in(text)
+    tasks = "SELECT description, due_date FROM task WHERE review_id = ? ORDER BY id"
+    stored = [r[0] for r in db.execute(tasks, (finished,))]
+    assert listed and [t["description"] for t in listed] == stored
+
+    # The person crosses the first task out, keeps the rest and adds one with a date.
+    gone = stored[0]
+    lines = [line for line in text.splitlines() if not (line.startswith("- ") and gone in line)]
+    at = lines.index("## Tareas") + 2
+    lines.insert(at, "- Avisar al equipo (fecha: 15/01/2027)")
+    minutes.edit_draft(db, finished, "\n".join(lines))
+
+    rows = db.execute(tasks, (finished,)).fetchall()
+    descriptions = [r["description"] for r in rows]
+    assert gone not in descriptions and set(stored[1:]) <= set(descriptions)
+    assert ("Avisar al equipo", "2027-01-15") in [tuple(r) for r in rows]  # day first, stored as a date
+    shown = minutes.get_minutes(db, finished)["payload"]["secretary"]["tasks"]
+    assert [t["description"] for t in shown][0] == "Avisar al equipo" and gone not in str(shown)
+
+    # Once approved, the book follows the same tasks: the one crossed out does not come back.
+    minutes.approve(db, finished)
+    project = db.execute("SELECT project_id FROM review WHERE id = ?", (finished,)).fetchone()[0]
+    from datetime import date
+
+    pending = minutes_book.open_tasks(db, project, date(2027, 2, 1))
+    assert gone not in [t.description for t in pending]
+    assert [t.description for t in pending if t.overdue] == ["Avisar al equipo"]
+
+
+def test_a_task_date_that_is_not_a_date_is_dropped():
+    from asamblea.engine.schemas import TaskInput
+
+    assert TaskInput(description="x", due_date="15/01/2027").due_date == "2027-01-15"
+    assert TaskInput(description="x", due_date="2027-01-15").due_date == "2027-01-15"
+    assert TaskInput(description="x", due_date="en enero").due_date is None

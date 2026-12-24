@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.errors import NotFound
 from asamblea.engine.minutes_markdown import owner_name
+from asamblea.engine.schemas import iso_date
 
 Result = Literal["pending", "worked", "mixed", "failed"]
 
@@ -139,7 +140,7 @@ def open_tasks(conn: sqlite3.Connection, project_id: int, today: date) -> list[T
                 description=r["description"],
                 owner=owner_name(r["owner"], names) if r["owner"] else "",
                 due_date=r["due_date"],
-                overdue=bool(r["due_date"]) and r["due_date"] < today.isoformat(),
+                overdue=(iso_date(r["due_date"]) or "9999") < today.isoformat(),
             )
         )
     # Overdue first; then those with a date, soonest first; those without one, last.

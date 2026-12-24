@@ -15,7 +15,7 @@ const STOPPED = ["interrupted", "running", "convened"];
  * floor: { text, kind }, what the person is typing; kept outside so redraws keep it.
  */
 export function personPanel(view, { act, floor, redraw, busy }) {
-  if (view.is_running) return liveNotice(view);
+  if (view.is_running) return liveNotice(view, act, busy);
   let panel = null;
   if (view.status === "awaiting_person" && view.phase === "read") panel = afterTheReading(view, act);
   else if (view.status === "awaiting_person") panel = takeTheFloor(view, { act, floor, redraw });
@@ -25,7 +25,11 @@ export function personPanel(view, { act, floor, redraw, busy }) {
   return panel;
 }
 
-function liveNotice(view) {
+function liveNotice(view, act, busy) {
+  // Stopping waits for the call in progress: its answer is paid for and kept.
+  const stop = view.is_stopping
+    ? h("span", { class: "small muted" }, t("ui.room.stopping"))
+    : h("button", { type: "button", class: "secondary small", disabled: busy, onClick: () => act("stop") }, t("ui.room.stop"));
   return h(
     "div",
     { class: "notice live" },
@@ -42,6 +46,7 @@ function liveNotice(view) {
           })]
         : null,
     ),
+    stop,
   );
 }
 
@@ -80,6 +85,7 @@ function stoppedNotice(view, act) {
 function stopReason(reason) {
   if (!reason) return null;
   if (reason === "call_limit") return t("ui.room.reason_call_limit");
+  if (reason === "stopped_by_person") return t("ui.room.reason_stopped_by_person");
   if (reason === "server_stopped") return t("ui.room.reason_server_stopped");
   return t("ui.room.reason_error", { detail: reason });
 }

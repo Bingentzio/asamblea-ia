@@ -11,6 +11,7 @@ text by hand. Approved minutes never change; the database enforces it too.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections import Counter
 from datetime import date
@@ -20,12 +21,15 @@ from asamblea.engine import effort, moderator
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.errors import NotFound
 from asamblea.engine.minutes_markdown import attention_items, render_markdown
-from asamblea.engine.schemas import MinutesDraft, MinutesItem, TaskInput
+from asamblea.engine.schemas import MinutesDraft, MinutesItem, TaskInput, iso_date
 from asamblea.engine.spending import review_spending
 from asamblea.engine.state import ReviewState, load_review
 from asamblea.texts import text
 
 Decision = Literal["accepted", "rejected", "pending"]
+
+# "(responsable: X, fecha: Y)" at the end of a task line.
+_TASK_TAIL = re.compile(r"\s*\(([^()]*)\)$")
 
 
 class MinutesStateError(RuntimeError):
@@ -239,13 +243,89 @@ def refresh_markdown(conn: sqlite3.Connection, review_id: int) -> None:
 
 
 def edit_draft(conn: sqlite3.Connection, review_id: int, markdown: str) -> None:
-    """The person corrects the draft by hand. From then on it is not regenerated."""
+    """The person corrects the draft by hand. From then on it is not regenerated.
+
+    The corrected text rules: the tasks kept as data (the ones the minutes book
+    follows) become those listed under its tasks heading, so a task crossed out of
+    the text does not come back as pending."""
     with transaction(conn):
-        _require_draft(_row(conn, review_id))
+        row = _row(conn, review_id)
+        _require_draft(row)
+        payload = json.loads(row["payload"])
+        payload["secretary"]["tasks"] = _sync_tasks(conn, review_id, payload, markdown)
         conn.execute(
-            "UPDATE minutes SET markdown = ?, is_edited = 1 WHERE review_id = ?",
-            (markdown, review_id),
+            "UPDATE minutes SET markdown = ?, payload = ?, is_edited = 1 WHERE review_id = ?",
+            (markdown, json.dumps(payload, ensure_ascii=False), review_id),
         )
+
+
+def tasks_in(markdown: str) -> list[dict]:
+    """The tasks a minutes text lists: the bullets under its tasks heading. Each comes
+    back with its description and, when the bullet ends with them as the app writes
+    them, its owner and date."""
+    heading = f"## {text('minutes.tasks')}".casefold()
+    owner_label = text("minutes.task_owner", owner="")
+    due_label = text("minutes.task_due", date="")
+    found, inside = [], False
+    for line in markdown.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            inside = stripped.casefold() == heading
+            continue
+        if not inside or stripped[:2] not in ("- ", "* "):
+            continue
+        task = {"description": stripped[2:].strip(), "owner": "", "due_date": None}
+        whole = task["description"]
+        tail = _TASK_TAIL.search(task["description"])
+        parts = [p.strip() for p in tail.group(1).split(",")] if tail else []
+        if parts and all(p.startswith((owner_label, due_label)) for p in parts):
+            task["description"] = task["description"][: tail.start()].rstrip()
+            for part in parts:
+                if part.startswith(owner_label):
+                    task["owner"] = part[len(owner_label):].strip()
+                else:
+                    task["due_date"] = iso_date(part[len(due_label):])
+        if task["description"] and task["description"] != text("minutes.none"):
+            found.append({**task, "line": whole})
+    return found
+
+
+def _sync_tasks(conn: sqlite3.Connection, review_id: int, payload: dict, markdown: str) -> list[dict]:
+    """Make the stored tasks those of the corrected text. A task whose words are kept
+    stays the same row (with its agenda item and owner); one that is gone is deleted;
+    a new line is a new task. Returns the list for the payload, in the text's order."""
+    rows = conn.execute(
+        "SELECT id, description, due_date FROM task WHERE review_id = ? ORDER BY id", (review_id,)
+    ).fetchall()
+    unused = {r["id"]: r for r in rows}
+    before = {t["description"]: t for t in payload["secretary"].get("tasks", [])}
+    result = []
+    for task in tasks_in(markdown):
+        line = task.pop("line")
+        same = next(
+            (
+                r
+                for r in unused.values()
+                # The owner's name can carry brackets of its own, so the line as written counts too.
+                if r["description"] == task["description"] or line.startswith(r["description"] + " (")
+            ),
+            None,
+        )
+        if same is not None:
+            del unused[same["id"]]
+            kept = dict(before.get(same["description"], {**task, "description": same["description"]}))
+            if task["due_date"] and task["due_date"] != same["due_date"]:
+                conn.execute("UPDATE task SET due_date = ? WHERE id = ?", (task["due_date"], same["id"]))
+                kept["due_date"] = task["due_date"]
+            result.append(kept)
+            continue
+        conn.execute(
+            "INSERT INTO task (review_id, description, owner, due_date, created_at) VALUES (?, ?, ?, ?, ?)",
+            (review_id, task["description"], task["owner"], task["due_date"], utc_now()),
+        )
+        result.append({**task, "item": None})
+    conn.executemany("DELETE FROM task WHERE id = ?", [(task_id,) for task_id in unused])
+    return result
 
 
 def decide(conn: sqlite3.Connection, review_id: int, decision: Decision, reason: str = "") -> None:

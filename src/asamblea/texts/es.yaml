@@ -19,7 +19,9 @@ cli:
   demo_question: ¿Está bien resuelto el envío de recordatorios?
   backup_help: Copia todos los datos de la app (proyectos, actas, fichas tuyas, conexiones), sin claves.
   backup_target_help: Fichero o carpeta donde dejar la copia. Por defecto, la carpeta actual.
-  backup_done: "Copia de seguridad en {path}. No lleva claves ni tus ficheros: solo lo que guarda la app."
+  backup_done: >-
+    Copia de seguridad en {path}. No lleva claves, pero sí el texto de los ficheros
+    que cada asamblea envió al modelo: trátala como tratas ese código.
   backup_exists: "Ya existe {path}. Elige otro nombre."
   nothing_to_back_up: "No hay datos que copiar en {path}."
   restore_help: Pone una copia de seguridad en lugar de los datos actuales. Cierra antes la app.
@@ -583,6 +585,7 @@ ui:
     read_only: Solo se leen. Tus ficheros no se tocan.
     no_folders: El proyecto no tiene carpetas. Añádelas en «Editar proyecto».
     left_out: "No caben y no se envían {count}: {files}. Desmarca alguno o sube el límite en las opciones avanzadas."
+    withheld: "Nunca se envían {count} porque llevan claves o suelen llevarlas: {files}."
     on_request: "No caben enteros {count}: {files}. Irán a la carpeta de trabajo de cada ponente, que los abrirá si los necesita."
     budget_option: "Código enviado entero (KB)"
     budget_hint: "Por defecto, {kb}. Más texto cuesta más y el modelo atiende peor a cada parte."
@@ -934,6 +937,9 @@ ui:
     interrupted: La asamblea se ha detenido.
     not_running: La asamblea no está en marcha.
     reason_call_limit: Se alcanzó el tope de llamadas.
+    reason_stopped_by_person: "La paraste tú. Puedes reanudarla: no se repite nada."
+    stop: Parar
+    stopping: Se parará cuando termine la intervención en curso.
     reason_server_stopped: "La app se cerró mientras estaba en marcha. Puedes reanudarla: no se repite nada."
     reason_error: "Motivo: {detail}"
     resume: Reanudar
@@ -958,7 +964,7 @@ ui:
     approve_confirm: ¿Aprobar el acta? Después ya no se puede cambiar.
     approved: Acta aprobada. Ya no se puede cambiar.
     edit: Corregir el borrador
-    edited_note: "Has corregido el acta a mano: este texto es la versión válida y ya no se regenera."
+    edited_note: "Has corregido el acta a mano: este texto es la versión válida y ya no se regenera. Las tareas del libro de actas son las que deja en su apartado «Tareas»."
     final_proposal: Propuesta final
     voted_text: Lo que votaron los ponentes
     amended: "(enmendada)"

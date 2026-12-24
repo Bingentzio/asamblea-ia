@@ -183,8 +183,11 @@ def restore(args: argparse.Namespace, settings: Settings) -> int:
         return 2
     try:
         kept = restore_backup(settings.db_path, args.source)
-    except (NotABackup, OSError):
+    except NotABackup:
         print(text("cli.not_a_backup", path=args.source), file=sys.stderr)
+        return 2
+    except (OSError, sqlite3.Error) as error:
+        print(error, file=sys.stderr)  # permissions, a full disk: the real cause, as it is
         return 2
     finally:
         lock.close()
