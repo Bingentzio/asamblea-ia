@@ -61,6 +61,12 @@ El prompt va por la **entrada estándar**, no como argumento: así ningún texto
 | `--strict-mcp-config` | Ninguna herramienta externa | Cargaría tus MCP (Gmail, etc.) |
 | `--no-session-persistence` | No deja rastro en `~/.claude` | Cada llamada dejaría una sesión guardada |
 
+### La versión mínima
+
+Las opciones de la orden se vieron funcionando en Claude Code 2.1.355, y el código lo guarda en `MIN_VERSION`. Al mostrar la cuenta, la app ejecuta `claude --version`: si la instalada es más antigua, la tarjeta de la conexión lo avisa, sin bloquear nada. Si el programa no dice su versión, no hay aviso.
+
+Una prueba opcional (`ASAMBLEA_REAL_CLAUDE=1 pytest tests/test_claude_code_real.py`, que gasta una llamada) comprueba contra el programa real que acepta las opciones, lee su carpeta y no lee un fichero de fuera.
+
 ### La carpeta de trabajo
 
 `claude` no se ejecuta en tu proyecto. Para cada llamada, la app crea una carpeta temporal y **copia dentro solo los ficheros que esa ficha puede leer** (según sus «tipos de material»). El proceso arranca ahí (`cwd`) y la carpeta se borra al terminar. Así:

@@ -75,7 +75,7 @@ stateDiagram-v2
     running --> awaiting_person: tras la lectura o entre rondas
     awaiting_person --> running: continuar o levantar la sesión
     awaiting_person --> minutes_draft: quedarse con la lectura
-    running --> interrupted: tope, error o cierre
+    running --> interrupted: tope, error, cierre o botón «Parar»
     interrupted --> running: reanudar, sin repetir lo hecho
     running --> minutes_draft: acta redactada
     minutes_draft --> approved: la persona aprueba
@@ -201,11 +201,14 @@ erDiagram
 | Riesgo | Cómo se evita |
 |---|---|
 | Que el modelo cambie o ejecute algo | Solo tiene Read, Grep y Glob, sobre una copia temporal de lo enviado |
-| Que se lean secretos | Se excluyen por nombre, por carpeta y por contenido (claves privadas) |
+| Que se lean secretos | Se excluyen por nombre, por carpeta y por contenido (claves privadas y tokens reconocibles), también en las bibliotecas. La app nombra los ficheros que deja fuera |
 | Que un fichero dé órdenes al modelo | Todos los prompts dicen que el material son datos, no instrucciones |
 | Que la respuesta del modelo ejecute algo en la página | Se muestra siempre como texto |
 | Que otra web use la API | Se comprueban Host y origen, y la app no se puede incrustar en un marco |
-| Que una asamblea gaste sin fin | Tope de llamadas, que la detiene |
+| Que una asamblea gaste sin fin | Tope de llamadas, que la detiene, y botón «Parar» |
+| Que otro usuario del equipo lea los datos | La base de datos y las copias de seguridad se crean legibles solo por su dueño |
+| Que lo borrado siga en el fichero | Lo que se borra se sobrescribe en la base de datos (`secure_delete`) |
+| Abrir datos de una versión más nueva | La app los rechaza con un aviso, igual que una copia de seguridad más nueva |
 | Credenciales | La app no pide ni guarda las de Claude: usa la sesión del programa oficial |
 
 ## 5. Dónde se gasta
