@@ -11,7 +11,7 @@ function messageOf(status, detail) {
   return `${t("ui.common.error")} (HTTP ${status})`;
 }
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(status, detail) {
     super(messageOf(status, detail));
     this.status = status;

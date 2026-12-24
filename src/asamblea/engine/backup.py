@@ -25,6 +25,12 @@ class NotABackup(ValueError):
     """The file is not an Asamblea database."""
 
 
+def _read_only(path: Path) -> sqlite3.Connection:
+    """Open a database without being able to change it. The path goes in as a URI, so a
+    "?" or a "#" in a folder name must not be read as part of the query."""
+    return sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)
+
+
 def make_backup(db_path: Path, target: Path) -> Path:
     """Copy the database to ``target`` (a file, or a folder to put it in)."""
     if target.is_dir():
@@ -32,10 +38,14 @@ def make_backup(db_path: Path, target: Path) -> Path:
     if target.exists():
         raise FileExistsError(target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    source = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    source = _read_only(db_path)
     copy = sqlite3.connect(target)
     try:
         source.backup(copy)
+    except BaseException:
+        copy.close()
+        target.unlink(missing_ok=True)  # never leave half a copy that looks like a backup
+        raise
     finally:
         copy.close()
         source.close()
@@ -44,7 +54,7 @@ def make_backup(db_path: Path, target: Path) -> Path:
 
 def check_backup(path: Path) -> None:
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        conn = _read_only(path)
         try:
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
             healthy = conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
@@ -72,7 +82,7 @@ def restore_backup(db_path: Path, source: Path) -> Path | None:
             saved.close()
             current.close()
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    backup = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+    backup = _read_only(source)
     target = sqlite3.connect(db_path)
     try:
         backup.backup(target)

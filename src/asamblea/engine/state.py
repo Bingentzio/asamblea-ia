@@ -186,11 +186,6 @@ class ReviewState(BaseModel):
     def position_of(self, agenda_item_id: int) -> int:
         return next(i.position for i in self.items if i.id == agenda_item_id)
 
-    @property
-    def files_sent_whole(self) -> dict[str, str]:
-        on_request = set(self.files_on_request)
-        return {path: text for path, text in self.files.items() if path not in on_request}
-
     def statements_in(self, round_number: int) -> list[StatementRecord]:
         return sorted((s for s in self.statements if s.round == round_number), key=lambda s: s.turn)
 
@@ -252,62 +247,10 @@ def load_review(
     if row is None:
         raise NotFound(review_id)
 
-    items = [
-        AgendaItem(id=r["id"], position=r["position"], title=r["title"], description=r["description"])
-        for r in conn.execute(
-            "SELECT * FROM agenda_item WHERE review_id = ? ORDER BY position", (review_id,)
-        )
-    ]
-    speakers = [
-        Profile.model_validate_json(r["profile_snapshot"])
-        for r in conn.execute(
-            "SELECT profile_snapshot FROM review_speaker WHERE review_id = ? ORDER BY position",
-            (review_id,),
-        )
-    ]
     files, files_on_request, file_fragments = _load_files(conn, review_id, with_contents)
     amendments_by_stance = _load_amendments(conn, review_id, until)
-    cited: dict[int, list[EvidenceRecord]] = {}
-    for r in conn.execute(
-        "SELECT e.* FROM finding_evidence e JOIN finding f ON f.id = e.finding_id"
-        " WHERE f.review_id = ? ORDER BY e.id",
-        (review_id,),
-    ):
-        fields = {k: r[k] for k in r.keys() if k != "finding_id"}
-        cited.setdefault(r["finding_id"], []).append(EvidenceRecord(**fields))
-    findings = [
-        FindingRecord(
-            id=r["id"], number=r["number"], agenda_item_id=r["agenda_item_id"], text=r["text"],
-            round=r["round"], raised_by=json.loads(r["raised_by"]), evidence=cited.get(r["id"], []),
-        )
-        for r in conn.execute(
-            "SELECT * FROM finding WHERE review_id = ? AND round < ? ORDER BY number",
-            (review_id, until),
-        )
-    ]
     statements = _load_statements(conn, review_id, amendments_by_stance, until)
     proposals, versions, originals = _load_proposals(conn, review_id)
-    votes = [
-        VoteRecord(
-            agenda_item_id=r["agenda_item_id"],
-            voter_kind=r["voter_kind"],
-            voter_id=r["voter_id"],
-            vote=r["vote"],
-            reason=r["reason"],
-            prefers=r["prefers"],
-        )
-        for r in conn.execute(
-            "SELECT v.* FROM vote v JOIN agenda_item a ON a.id = v.agenda_item_id"
-            " WHERE a.review_id = ? ORDER BY v.id",
-            (review_id,),
-        )
-    ]
-    notes = [
-        PersonNote(after_round=r["after_round"], kind=r["kind"], text=r["text"])
-        for r in conn.execute(
-            "SELECT * FROM person_note WHERE review_id = ? ORDER BY id", (review_id,)
-        )
-    ]
 
     return ReviewState(
         id=row["id"],
@@ -335,23 +278,92 @@ def load_review(
         calls_made=row["calls_made"],
         code_commits=json.loads(row["code_commits"]),
         context_left_out=json.loads(row["context_left_out"]),
-        items=items,
-        speakers=speakers,
+        items=_load_agenda(conn, review_id),
+        speakers=_load_speakers(conn, review_id),
         files=files,
         files_on_request=files_on_request,
         file_fragments=file_fragments,
         statements=statements,
-        findings=findings,
+        findings=_load_findings(conn, review_id, until),
         proposals=proposals,
         proposal_versions=versions,
         original_proposals=originals,
         amendments=list(amendments_by_stance.values()),
-        votes=votes,
-        notes=notes,
+        votes=_load_votes(conn, review_id),
+        notes=_load_notes(conn, review_id),
     )
 
 
 _NO_LIMIT = 1_000_000  # a round number no review reaches
+
+
+def _load_agenda(conn: sqlite3.Connection, review_id: int) -> list[AgendaItem]:
+    return [
+        AgendaItem(id=r["id"], position=r["position"], title=r["title"], description=r["description"])
+        for r in conn.execute(
+            "SELECT * FROM agenda_item WHERE review_id = ? ORDER BY position", (review_id,)
+        )
+    ]
+
+
+def _load_speakers(conn: sqlite3.Connection, review_id: int) -> list[Profile]:
+    """The speakers as they were when the review was convened, in seating order."""
+    return [
+        Profile.model_validate_json(r["profile_snapshot"])
+        for r in conn.execute(
+            "SELECT profile_snapshot FROM review_speaker WHERE review_id = ? ORDER BY position",
+            (review_id,),
+        )
+    ]
+
+
+def _load_findings(conn: sqlite3.Connection, review_id: int, until: int) -> list[FindingRecord]:
+    """Findings raised before round ``until``, each with the citations of the reading."""
+    cited: dict[int, list[EvidenceRecord]] = {}
+    for r in conn.execute(
+        "SELECT e.* FROM finding_evidence e JOIN finding f ON f.id = e.finding_id"
+        " WHERE f.review_id = ? ORDER BY e.id",
+        (review_id,),
+    ):
+        fields = {k: r[k] for k in r.keys() if k != "finding_id"}
+        cited.setdefault(r["finding_id"], []).append(EvidenceRecord(**fields))
+    return [
+        FindingRecord(
+            id=r["id"], number=r["number"], agenda_item_id=r["agenda_item_id"], text=r["text"],
+            round=r["round"], raised_by=json.loads(r["raised_by"]), evidence=cited.get(r["id"], []),
+        )
+        for r in conn.execute(
+            "SELECT * FROM finding WHERE review_id = ? AND round < ? ORDER BY number",
+            (review_id, until),
+        )
+    ]
+
+
+def _load_votes(conn: sqlite3.Connection, review_id: int) -> list[VoteRecord]:
+    return [
+        VoteRecord(
+            agenda_item_id=r["agenda_item_id"],
+            voter_kind=r["voter_kind"],
+            voter_id=r["voter_id"],
+            vote=r["vote"],
+            reason=r["reason"],
+            prefers=r["prefers"],
+        )
+        for r in conn.execute(
+            "SELECT v.* FROM vote v JOIN agenda_item a ON a.id = v.agenda_item_id"
+            " WHERE a.review_id = ? ORDER BY v.id",
+            (review_id,),
+        )
+    ]
+
+
+def _load_notes(conn: sqlite3.Connection, review_id: int) -> list[PersonNote]:
+    return [
+        PersonNote(after_round=r["after_round"], kind=r["kind"], text=r["text"])
+        for r in conn.execute(
+            "SELECT * FROM person_note WHERE review_id = ? ORDER BY id", (review_id,)
+        )
+    ]
 
 
 def _load_files(

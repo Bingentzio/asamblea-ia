@@ -15,7 +15,7 @@ import fnmatch
 import hashlib
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -35,17 +35,23 @@ SKIPPED_DIRS = frozenset({
     ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__",
     ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", "dist", "build",
     ".idea", ".vscode", ".gradle", "target",
+    # Where tools keep keys and sessions, and the analysed project's own assistant settings:
+    # copied next to a connector that reads files, they would stop being data.
+    ".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", ".claude",
 })
 
 # Matched against the file name, case-insensitively.
 SECRET_FILE_PATTERNS = (
-    ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore",
-    "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*.crt", "*.cer",
+    ".env", ".env*", "*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "*.p8", "*.ppk",
+    "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*.crt", "*.cer", "*.der",
+    "*service-account*.json", "*service_account*.json", "token.json", "tokens.json",
     ".netrc", ".npmrc", ".pypirc", "credentials*", "*credentials*", "*secret*", "*.kdbx",
     "*.sqlite", "*.sqlite3", "*.db",
     ".envrc", "*.tfvars", "*.tfvars.json", "*.tfstate", "*.tfstate.*", ".pgpass", ".htpasswd",
-    ".dockercfg", "kubeconfig*", "*.ovpn", "*.gpg", "*.asc",
+    ".dockercfg", "kubeconfig*", "*.ovpn", "*.gpg", "*.asc", ".mcp.json",
 )
+# A private key under any name. Written in two parts so this file does not match itself.
+_PRIVATE_KEY = re.compile(rb"-----BEGIN [A-Z0-9 ]*" + rb"PRIVATE KEY-----")
 
 
 def is_secret_file(name: str) -> bool:
@@ -89,12 +95,28 @@ def _read_text(path: Path) -> str | None:
         data = path.read_bytes()
     except OSError:
         return None
-    if b"\x00" in data[:8192]:
+    if b"\x00" in data[:8192] or _PRIVATE_KEY.search(data[:8192]):
         return None
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError:
         return None
+
+
+def walk_files(root: Path, skipped_dirs: frozenset[str] = SKIPPED_DIRS) -> Iterator[Path]:
+    """The files under ``root`` that may be read, in order: the one walk every reader of a
+    linked folder uses. No tool folders, no symbolic links (so nothing outside ``root``)
+    and no file that usually holds secrets. ``root`` must be resolved."""
+    for current, dirs, files in os.walk(root, followlinks=False):
+        here = Path(current)
+        dirs[:] = sorted(d for d in dirs if d not in skipped_dirs and not (here / d).is_symlink())
+        for name in sorted(files):
+            path = here / name
+            if path.is_symlink() or is_secret_file(name):
+                continue
+            # Defence in depth: the resolved file must still be inside the folder.
+            if path.resolve().is_relative_to(root):
+                yield path
 
 
 def scan_folder(
@@ -108,24 +130,13 @@ def scan_folder(
     if not root.is_dir():
         raise NotADirectoryError(str(folder))
     found: list[SourceFile] = []
-    for current, dirs, files in os.walk(root, followlinks=False):
-        current_path = Path(current)
-        dirs[:] = sorted(
-            d for d in dirs if d not in SKIPPED_DIRS and not (current_path / d).is_symlink()
-        )
-        for name in sorted(files):
-            path = current_path / name
-            if path.is_symlink() or is_secret_file(name):
-                continue
-            relative = path.relative_to(root).as_posix()
-            if is_ignored(relative, ignore_patterns):
-                continue
-            # Defence in depth: the resolved file must still be inside the folder.
-            if not path.resolve().is_relative_to(root):
-                continue
-            content = _read_text(path)
-            if content is not None:
-                found.append(SourceFile(f"{prefix}{relative}", content))
+    for path in walk_files(root):
+        relative = path.relative_to(root).as_posix()
+        if is_ignored(relative, ignore_patterns):
+            continue
+        content = _read_text(path)
+        if content is not None:
+            found.append(SourceFile(f"{prefix}{relative}", content))
     return found
 
 
@@ -138,11 +149,15 @@ def scan_folders(folders: list[Path | str], ignore_patterns: Sequence[str] = ())
     if len(folders) == 1:
         return scan_folder(folders[0], ignore_patterns)
     files: list[SourceFile] = []
-    used: dict[str, int] = {}
+    used: set[str] = set()
     for folder in folders:
         name = Path(folder).resolve().name
-        used[name] = used.get(name, 0) + 1
-        label = name if used[name] == 1 else f"{name}-{used[name]}"
+        # A folder really called "app-2" must not collide with the second "app".
+        label, number = name, 1
+        while label in used:
+            number += 1
+            label = f"{name}-{number}"
+        used.add(label)
         files.extend(scan_folder(folder, ignore_patterns, prefix=f"{label}/"))
     return files
 

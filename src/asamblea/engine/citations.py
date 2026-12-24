@@ -74,15 +74,31 @@ def _sections(lines: list[str]) -> dict[str, tuple[int, int]]:
     return sections
 
 
-def _cited_place(evidence: Evidence, lines: list[str]) -> tuple[int, int]:
-    """Lines (0-based, end exclusive) the citation points to: a section, a line or the file."""
+def _section_bounds(sections: dict[str, tuple[int, int]], cited: str) -> tuple[int, int] | None:
+    """The section a citation names. Models give the heading with its hashes, only its
+    last part ("Guide > 2. Install") or a piece of it ("Install" for "2. Install")."""
+    wanted = normalise(cited.lstrip("# "))
+    last = normalise(cited.split(">")[-1].lstrip("# "))
+    for name in (wanted, last):
+        if name in sections:
+            return sections[name]
+    for title, bounds in sections.items():
+        if last and last in title:
+            return bounds
+    return None
+
+
+def _cited_place(evidence: Evidence, lines: list[str]) -> tuple[int, int, bool]:
+    """Lines (0-based, end exclusive) the citation points to, a section or a line, and
+    whether it points anywhere: without a place, the whole file."""
     if evidence.basis == "document" and evidence.section:
-        bounds = _sections(lines).get(normalise(evidence.section.lstrip("# ")))
-        return (bounds[0] - 1, bounds[1]) if bounds else (0, 0)
-    if evidence.line is not None:
+        bounds = _section_bounds(_sections(lines), evidence.section)
+        if bounds:
+            return bounds[0] - 1, bounds[1], True
+    if evidence.line is not None and evidence.line >= 1:
         start = max(0, evidence.line - 1 - LINE_TOLERANCE)
-        return start, evidence.line + LINE_TOLERANCE + (evidence.quote or "").count("\n")
-    return 0, len(lines)
+        return start, evidence.line + LINE_TOLERANCE + (evidence.quote or "").count("\n"), True
+    return 0, len(lines), False
 
 
 def check_evidence(evidence: Evidence, files: dict[str, str], person_text: str = "") -> CheckResult:
@@ -103,8 +119,7 @@ def check_evidence(evidence: Evidence, files: dict[str, str], person_text: str =
     short = len(normalise(evidence.quote)) < SHORT_QUOTE_CHARS
     if cited is not None:
         lines = cited.splitlines()
-        start, end = _cited_place(evidence, lines)
-        placed = (start, end) != (0, len(lines))
+        start, end, placed = _cited_place(evidence, lines)
         line = _find_line(lines[start:end], evidence.quote)
         if line is not None and (placed or not short):
             return CheckResult("verified", path, start + line)

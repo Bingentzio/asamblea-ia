@@ -199,3 +199,11 @@ def test_old_exported_profiles_still_say_what_they_read():
     assert Profile(**base, reads="code").reads == ["all"]
     assert Profile(**base, reads="structure").reads == ["structure", "docs"]
     assert Profile(**base, reads="question").reads == []
+
+
+def test_a_model_name_is_only_letters_digits_and_a_few_signs(db):
+    # It ends up in a command line: nothing that a shell could read as something else.
+    for name in ("claude-x & calc", "claude-x --dangerous", 'claude-"x"'):
+        with pytest.raises(ValueError):
+            profiles.set_model(db, "qa", name)
+    assert profiles.set_model(db, "qa", "claude-opus-4-1[1m]").model == "claude-opus-4-1[1m]"

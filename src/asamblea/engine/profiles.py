@@ -9,6 +9,7 @@ the database, so an update of the built-in files never overwrites them.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import uuid
 from collections.abc import Iterable
@@ -45,7 +46,6 @@ FaceStyle = Literal["", "feminine", "masculine"]
 # What "reads" meant before it became a list, as old exported files may still say.
 _OLD_READS = {"code": ["all"], "structure": ["structure", "docs"], "question": []}
 
-CATEGORIES: tuple[str, ...] = get_args(Category)
 PACKS: tuple[str, ...] = get_args(Pack)
 
 
@@ -107,7 +107,8 @@ class ProfileData(BaseModel):
     @classmethod
     def _known_model(cls, value: str) -> str:
         value = value.strip()
-        if value and value not in MODEL_ALIASES and not value.startswith("claude-"):
+        named = value.startswith("claude-") and re.fullmatch(r"[A-Za-z0-9._\[\]-]+", value)
+        if value and value not in MODEL_ALIASES and not named:
             raise ValueError(f"unknown model {value!r}: use {', '.join(MODEL_ALIASES)} or a claude-* name")
         return value
 

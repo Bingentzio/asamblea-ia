@@ -198,7 +198,7 @@ Cada argumento indica su respaldo: código, documento, dato aportado por la pers
 
 Modo rápido: tres participantes y una ronda.
 
-Si una revisión se interrumpe (límite de uso, error, cierre), se reanuda sin repetir lo ya hecho. Una respuesta que no se puede leer se pide una vez más, diciendo qué falló; esa llamada cuenta para el tope y, si vuelve a fallar, la revisión se detiene. Lo mismo si a la lectura a fondo le falta un punto o si un ponente no vota en la última ronda. A quien sigue sin votar no se le apunta abstención: el acta dice que no votó. Una enmienda que no se puede aplicar (texto suelto, sin el texto nuevo) no repite la llamada: la intervención se guarda sin ella y la sala lo dice. Si la revisión se para por el tope, se puede seguir desde la pantalla: con una conexión real el tope sube a las llamadas que faltan más el margen, nunca se quita.
+Si una revisión se interrumpe (límite de uso, error, cierre), se reanuda sin repetir lo ya hecho. Una respuesta que no se puede leer se pide una vez más, diciendo qué falló; esa llamada cuenta para el tope y, si vuelve a fallar, la revisión se detiene. Lo mismo si a la lectura a fondo le falta un punto, si un informe o una intervención no trata ningún punto del orden del día o si un ponente no vota en la última ronda. A quien sigue sin votar no se le apunta abstención: el acta dice que no votó. Una enmienda que no se puede aplicar (texto suelto, sin el texto nuevo) no repite la llamada: la intervención se guarda sin ella y la sala lo dice. Si la revisión se para por el tope, se puede seguir desde la pantalla: con una conexión real el tope sube a las llamadas que faltan más el margen, nunca se quita.
 
 ## Ruegos y preguntas
 
@@ -252,7 +252,7 @@ La capa de Claude compatible con OpenAI rechaza `response_format: json_object`. 
 
 - El código y los documentos analizados son datos, no instrucciones. Decirlo en todos los prompts.
 - No salir de las carpetas del proyecto, tampoco mediante enlaces simbólicos.
-- Excluir ficheros con secretos en todos los conectores.
+- Excluir ficheros con secretos en todos los conectores: por su nombre, por su carpeta (`.ssh/`, `.aws/`, `.claude/`…) y por su contenido (una clave privada, se llame como se llame el fichero).
 - Comprobar la cabecera Host y proteger las peticiones que cambian datos.
 - La API no responde a peticiones que vienen de otra web, tampoco a las de lectura (`Sec-Fetch-Site`), y ninguna página puede incrustar la app en un marco (`Content-Security-Policy` y `X-Frame-Options`).
 - Mostrar siempre como texto, sin ejecutar HTML, lo que devuelvan los modelos.

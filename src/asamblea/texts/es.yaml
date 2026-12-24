@@ -431,7 +431,6 @@ ui:
     libraries: Bibliotecas
     minutes_book: Libro de actas
     connections: Conexiones
-    later: más adelante
     my_projects: Mis proyectos
     archived: "Archivados ({count})"
     new_project: + Nuevo proyecto
@@ -561,7 +560,6 @@ ui:
     change_speakers: Cambiar
     no_speakers: Todavía no has elegido ponentes.
     speakers_hint: "Recomendado: de {min} a {max}. Como mucho, {limit}."
-    model_of: "Modelo de {name}"
     send_title: Se les va a enviar
     send_explained: Los participantes leen los ficheros que marques. Una carpeta marca o desmarca todo lo que tiene dentro.
     too_big: "Las carpetas tienen {count} ficheros ({size}), más de los {budget} que caben. Marca las carpetas o los ficheros que vengan a cuento."
@@ -910,7 +908,6 @@ ui:
     statements: Intervenciones
     findings: Hallazgos
     findings_note: "Lo que afirman los informes y el debate, cada cosa una vez. Las rondas tratan de esta lista."
-    finding_number: "Hallazgo {n}"
     finding_from_round: "nació en la ronda {n}"
     finding_seen_by_one: Solo lo vio uno
     on_finding: "Sobre el hallazgo {n}"
@@ -922,15 +919,11 @@ ui:
     findings_count: "· {n} hallazgos"
     findings_count_one: "· 1 hallazgo"
     nobody_yet: Todavía no ha hablado nadie.
-    report: Informe previo
     round: "Ronda {n}"
     answers: "a {name}"
-    evidence: Respaldo
-    risks: Riesgos
     changed_position: "Cambia de postura. Le convenció: {by}"
     amendment: "Enmienda: cambiar «{old}» por «{new}»"
     amendment_left_out: "Traía una enmienda que no se pudo leer y quedó fuera."
-    vote: "Vota: {vote}"
     awaiting_title: "Ronda {n} terminada. Tienes la palabra."
     floor_label: Añade un dato o corrige algo antes de seguir
     floor_information: Dato

@@ -292,12 +292,19 @@ function panAndZoom(drawing, layout, onBackgroundClick) {
     };
     const up = () => {
       drawing.removeEventListener("pointermove", move);
-      drawing.removeEventListener("pointerup", up);
+      drawing.removeEventListener("pointerup", done);
+      drawing.removeEventListener("pointercancel", cancel);
       drawing.classList.remove("panning");
+    };
+    const done = () => {
+      up();
       if (!moved) onBackgroundClick();
     };
+    // A touch the browser takes over (to scroll, say) ends the drag without a click.
+    const cancel = () => up();
     drawing.addEventListener("pointermove", move);
-    drawing.addEventListener("pointerup", up);
+    drawing.addEventListener("pointerup", done);
+    drawing.addEventListener("pointercancel", cancel);
   });
 }
 

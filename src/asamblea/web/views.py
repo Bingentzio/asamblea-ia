@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from asamblea.engine import effort, minutes, moderator
+from asamblea.engine import effort, minutes_markdown, moderator
 from asamblea.engine.connections import kind_of
 from asamblea.engine.reviews import estimate_calls
 from asamblea.engine.spending import Spending, review_spending
@@ -108,10 +108,6 @@ class ReviewView(BaseModel):
     amendments: list[AmendmentRecord]
     votes: list[VoteRecord]
     notes: list[PersonNote]
-    files: list[str]
-    # Of ``files``, those speakers could open but that did not go whole.
-    files_on_request: list[str]
-    context_left_out: list[str]
     spending: Spending | None = None
 
 
@@ -188,7 +184,7 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         deep_reading=state.deep_reading,
         reading=state.reading,
         effort=work,
-        effort_lines=minutes.effort_lines(work) if work else [],
+        effort_lines=minutes_markdown.effort_lines(work) if work else [],
         items=items,
         speakers=[
             SpeakerView(**p.model_dump(include=set(SpeakerView.model_fields))) for p in state.speakers
@@ -198,7 +194,4 @@ def review_view(state: ReviewState, is_running: bool, connection_kind: str | Non
         amendments=state.amendments,
         votes=state.votes,
         notes=state.notes,
-        files=list(state.files),
-        files_on_request=state.files_on_request,
-        context_left_out=state.context_left_out,
     )

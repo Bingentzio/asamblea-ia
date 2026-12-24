@@ -14,7 +14,7 @@ from functools import cache
 from importlib import resources
 from pathlib import Path
 from statistics import median
-from typing import Literal, get_args
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -42,7 +42,6 @@ from asamblea.engine.workspaces import get_project
 # code_review is "review and propose changes": what is there, code or documents, and what
 # to change in it. It was two kinds of review until they turned out to run the same debate.
 ReviewType = Literal["validate_decision", "code_review", "assess_idea", "explore_options"]
-REVIEW_TYPES: tuple[str, ...] = get_args(ReviewType)
 
 MAX_AGENDA_ITEMS = 3
 MIN_SPEAKERS = 2
@@ -50,7 +49,6 @@ MAX_SPEAKERS = 8  # Each speaker reads the others: the text read grows with the 
 RECOMMENDED_SPEAKERS = (4, 6)
 DEFAULT_ROUNDS = 2
 MAX_ROUNDS = 4
-QUICK_MODE = {"speakers": 3, "rounds": 1}
 
 
 class ConveneError(UserError):
@@ -393,7 +391,9 @@ def _store_files(conn, review_id: int, context, fragments) -> None:
         " VALUES (?, ?, ?, ?, 1, ?)",
         [
             (review_id, path, content, hashlib.sha256(content.encode()).hexdigest(), json.dumps(ranges))
-            for path, content, ranges in library.as_review_files(fragments)
+            for path, content, ranges in library.as_review_files(
+                fragments, taken=[f.path for f in (*context.included, *context.on_request)]
+            )
         ],
     )
 
@@ -431,7 +431,8 @@ def _library_fragments(
 
 def _status(conn: sqlite3.Connection, review_id: int) -> sqlite3.Row:
     row = conn.execute(
-        "SELECT status, rounds_allowed, rounds_planned FROM review WHERE id = ?", (review_id,)
+        "SELECT status, rounds_allowed, rounds_planned, deep_reading FROM review WHERE id = ?",
+        (review_id,),
     ).fetchone()
     if row is None:
         raise NotFound(review_id)
@@ -445,10 +446,10 @@ def ask_for_the_floor(
     kind: Literal["information", "correction"] = "information",
 ) -> None:
     """Add information or a correction between rounds. Speakers read it next round."""
-    row = _status(conn, review_id)
-    if row["status"] != "awaiting_person":
-        raise ReviewStateError("The floor can only be asked for between rounds")
     with transaction(conn):
+        row = _status(conn, review_id)
+        if row["status"] != "awaiting_person":
+            raise ReviewStateError("The floor can only be asked for between rounds")
         conn.execute(
             "INSERT INTO person_note (review_id, after_round, kind, text, created_at)"
             " VALUES (?, ?, ?, ?, ?)",
@@ -458,10 +459,10 @@ def ask_for_the_floor(
 
 def continue_review(conn: sqlite3.Connection, review_id: int) -> None:
     """Let the next round start."""
-    row = _status(conn, review_id)
-    if row["status"] != "awaiting_person":
-        raise ReviewStateError("The review is not waiting for the person")
     with transaction(conn):
+        row = _status(conn, review_id)
+        if row["status"] != "awaiting_person":
+            raise ReviewStateError("The review is not waiting for the person")
         conn.execute(
             "UPDATE review SET status = 'running', rounds_allowed = rounds_allowed + 1,"
             " updated_at = ? WHERE id = ?",
@@ -480,6 +481,9 @@ def adjourn(conn: sqlite3.Connection, review_id: int) -> None:
         row = _status(conn, review_id)
         if row["status"] in ("minutes_draft", "approved"):
             raise ReviewStateError("The debate is already over")
+        if row["deep_reading"] and row["rounds_allowed"] == 0:
+            # Adjourning would run the whole assembly without the person having chosen it.
+            raise ReviewStateError("The person has not taken the reading to the assembly yet")
         started = conn.execute(
             "SELECT COALESCE(MAX(round), 0) FROM statement WHERE review_id = ?", (review_id,)
         ).fetchone()[0]

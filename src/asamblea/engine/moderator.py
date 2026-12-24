@@ -2,10 +2,11 @@
 
 * Turns: the order rotates every round, and whoever was rebutted in the
   previous round speaks first (they asked for a reply).
-* Amendments: one proposed in round N is incorporated after round N+1 if no
-  one objected in that round and its exact text is in the proposal. Otherwise
-  it stays as an alternative in the minutes. Amendments of the last round are
-  not debated, so they also stay as alternatives.
+* Amendments: one proposed in round N is incorporated after round N+1 unless as
+  many speakers object to it as back it (whoever proposed it backs it), or its
+  exact text is no longer in the proposal. Otherwise it stays as an alternative
+  in the minutes. Amendments of the last round are not debated, so they also
+  stay as alternatives.
 * Outcome of an item: a rebuttal backed by a verified citation that nobody
   answered keeps the item as a disagreement, even if the vote is won.
 * What the debate added to the initial reports: who changed position, which
@@ -78,7 +79,7 @@ def resolve_amendments(state: ReviewState, debated_in_round: int) -> list[Amendm
     ]
     for amendment in sorted(pending, key=lambda a: a.id):
         current = proposals.get(amendment.agenda_item_id, "")
-        if amendment.objected_by and outweighed(amendment):
+        if outweighed(amendment):
             decisions.append(_alternative(amendment, "objected"))
         elif amendment.old_text and current.count(amendment.old_text) != 1:
             decisions.append(_alternative(amendment, "text_not_found"))
@@ -281,7 +282,7 @@ def finding_status(state: ReviewState, finding: FindingRecord) -> dict:
         "rebutted_by": by["rebut"],
         "seen_by_one": len(set(finding.raised_by)) <= 1 and not answered,
         "disputed": bool(qualified or by["rebut"]),
-        "said": {p: s for p, s in last.items()},
+        "said": dict(last),
     }
 
 
@@ -373,14 +374,21 @@ def speaker_contributions(state: ReviewState) -> dict:
         )
         speakers.append(entry)
 
-    def traces(speaker: str) -> set[str]:
-        return places[speaker] | {f"finding {n}: {s}" for n, s in judged[speaker].items()}
+    traces = {
+        p.id: places[p.id] | {f"finding {n}: {s}" for n, s in judged[p.id].items()}
+        for p in state.speakers
+    }
+    return {"speakers": speakers, "overlaps": _overlaps(traces), "spoke": bool(state.statements)}
 
+
+def _overlaps(traces: dict[str, set[str]]) -> list[dict]:
+    """Pairs of speakers whose traces (what they cited and how they judged each finding)
+    are mostly the same, in seating order."""
     overlaps = []
-    ids = [p.id for p in state.speakers]
+    ids = list(traces)
     for index, first in enumerate(ids):
         for second in ids[index + 1:]:
-            a, b = traces(first), traces(second)
+            a, b = traces[first], traces[second]
             if min(len(a), len(b)) < OVERLAP_MIN_TRACES:
                 continue
             share = len(a & b) / len(a | b)
@@ -391,7 +399,7 @@ def speaker_contributions(state: ReviewState) -> dict:
                     "of": len(a | b),
                     "percent": round(share * 100),
                 })
-    return {"speakers": speakers, "overlaps": overlaps, "spoke": bool(state.statements)}
+    return overlaps
 
 
 def uncited_files(state: ReviewState) -> list[str]:

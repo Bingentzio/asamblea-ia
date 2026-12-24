@@ -48,3 +48,23 @@ def test_editing_an_applied_migration_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(db_module, "available_migrations", lambda: edited)
     with pytest.raises(MigrationEdited):
         migrate(conn)
+
+
+def test_a_failed_transaction_keeps_the_error_that_caused_it(tmp_path):
+    import sqlite3
+
+    import pytest
+
+    from asamblea.engine.db import connect, transaction
+
+    conn = connect(tmp_path / "t.db")
+    conn.execute("CREATE TABLE t (x INTEGER PRIMARY KEY)")
+    with pytest.raises(KeyError), transaction(conn):
+        conn.execute("INSERT INTO t VALUES (1)")
+        conn.execute("ROLLBACK")  # as SQLite itself does after some errors
+        raise KeyError("the real error")
+    assert conn.execute("SELECT COUNT(*) FROM t").fetchone()[0] == 0
+    with pytest.raises(sqlite3.IntegrityError), transaction(conn):
+        conn.execute("INSERT INTO t VALUES (1)")
+        conn.execute("INSERT INTO t VALUES (1)")
+    assert not conn.in_transaction

@@ -145,6 +145,8 @@ def test_hours_are_read_from_what_people_write():
     assert hours("1 hora y 30 minutos") == 1.5
     assert hours("media hora") == 0.5
     assert hours("2-3 horas") == 3  # A range counts by its higher figure.
+    assert hours("2-3 h de servidor y 4-5 h de interfaz") == 8  # Each range, once.
+    assert hours("1 a 2 horas y 30 min") == 2.5
     assert hours("") is None and hours("poco") is None  # No figure: never guessed.
 
 
@@ -259,3 +261,14 @@ def test_the_minutes_say_which_ticked_files_did_not_fit(db, convene, scripted):
     result = minutes.get_minutes(db, review_id)
     assert "No cabían y no se enviaron 1: big.sql. Nadie los leyó." in result["markdown"]
     assert "left_out" in [item["kind"] for item in result["attention"]]
+
+
+def test_adjourning_before_the_reading_is_decided_does_not_run_the_assembly(db, convene):
+    import pytest
+
+    # The reading has not come yet (it failed, say): there is no debate to adjourn, and
+    # adjourning must not start one the person never chose.
+    review_id = convene(deep_reading=True)
+    with pytest.raises(reviews.ReviewStateError):
+        reviews.adjourn(db, review_id)
+    assert load_review(db, review_id).rounds_allowed == 0

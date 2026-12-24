@@ -161,7 +161,10 @@ export function openProjectDialog(project, onSaved) {
             saved = existing
               ? await api.put(`/api/projects/${existing.id}`, body)
               : await api.post(`/api/workspaces/${app.workspace.id}/projects`, body);
+            const created = !existing;
             existing = saved;
+            // It exists from now on, even if what follows fails: the menu must show it.
+            if (created) reloadProjects().catch(() => {});
             await Promise.all([saveLibraries(saved.id), saveTeams(saved.id)]);
             // Saved: whatever fails afterwards (reloading the lists) shows on the screen, not
             // in a dialog that is already closed.

@@ -86,10 +86,6 @@ function resultCard(view, payload) {
 }
 
 /**
- * The text each item ends with, as the rules left it: the proposal plus the amendments
- * nobody objected to. Said plainly when none prospered.
- */
-/**
  * When validating a decision: whether it holds as it was taken, the decision itself and
  * what would fail if it stayed so. The vote is on the final text, which may differ.
  */
@@ -122,7 +118,6 @@ function answers(items) {
     );
 }
 
-/** The text a vote is about, always beside the vote: it may not be what the person raised. */
 /** A proposal with its amendments is one long paragraph: shown a sentence per line when long. */
 function asSentences(value) {
   const parts = value
@@ -600,7 +595,6 @@ function speakerLine(entry) {
   return `${parts.join("; ")}.`;
 }
 
-/** What each speaker brought, and who looked at the same things. Counted without AI. */
 /** Only what the person should look at; the engine writes the sentences, as in the Markdown. */
 function attentionBlock(items) {
   if (!items?.length) return null;

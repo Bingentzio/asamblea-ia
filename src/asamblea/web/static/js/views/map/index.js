@@ -9,7 +9,7 @@ import { errorBox, person, speakerOf, stanceBadge } from "../../components.js";
 import { h } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { setCurrentProject } from "../../app.js";
-import { createScreen } from "../../screen.js";
+import { createScreen, followReview, latestOnly } from "../../screen.js";
 import { t } from "../../texts.js";
 import { stanceBlock } from "../room/statements.js";
 import { debateGraph, fit, initialLayout, zoom } from "./graph.js";
@@ -30,29 +30,26 @@ export function showMap(main, reviewId) {
     layout: null, // Where each face is and what part of the map is in sight.
   };
 
-  const events = new EventSource(`/api/reviews/${reviewId}/events`);
-  let reloadTimer = null;
-  for (const type of RELOAD_ON) {
-    events.addEventListener(type, () => {
-      clearTimeout(reloadTimer);
-      reloadTimer = setTimeout(load, 150);
-    });
-  }
+  const stopFollowing = followReview(reviewId, RELOAD_ON, load);
+  const asking = latestOnly();
 
   load();
   return () => {
     screen.close();
-    events.close();
-    clearTimeout(reloadTimer);
+    stopFollowing();
   };
 
   async function load() {
+    const stillLatest = asking();
     try {
-      state.view = await api.get(`/api/reviews/${reviewId}`);
+      const view = await api.get(`/api/reviews/${reviewId}`);
+      if (!stillLatest()) return;
+      state.view = view;
       setCurrentProject(state.view.project_id);
       state.layout ??= initialLayout(state.view.speakers, { narrow: matchMedia("(max-width: 700px)").matches });
       state.error = null;
     } catch (error) {
+      if (!stillLatest()) return;
       state.error = error;
     }
     render();

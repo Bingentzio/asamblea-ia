@@ -37,9 +37,17 @@ function proposal(view, state, redraw) {
   const trimmed = long && !state.proposalWhole;
   const amended = view.items.some((item) => item.amended_texts.length);
   const pending = view.amendments.filter((a) => a.status === "pending");
-  // Pending amendments whose text is not in the proposal any more are listed apart.
-  // So are those that add text at the end: there is no place to mark.
-  const elsewhere = pending.filter((a) => !a.old_text || !itemOf(view, a)?.proposal?.includes(a.old_text));
+  // Each item's text, with the pending amendments it could mark in place. The rest are
+  // listed apart: those that add text at the end, those whose text is gone, and those
+  // that change a piece another amendment already marks.
+  const inPlace = new Set();
+  const texts = new Map(
+    view.items.map((item) => [
+      item.id,
+      proposalText(view, item, pending.filter((a) => a.agenda_item_id === item.id), inPlace),
+    ]),
+  );
+  const elsewhere = pending.filter((a) => !inPlace.has(a));
   // The centre of the debate: highlighted, as on the table of the assembly.
   return h(
     "section",
@@ -50,7 +58,7 @@ function proposal(view, state, redraw) {
         "div",
         { class: "proposal" },
         several ? h("div", { class: "small muted" }, t("ui.room.item_number", { n: item.position })) : null,
-        proposalText(view, item, pending.filter((a) => a.agenda_item_id === item.id)),
+        texts.get(item.id),
       ),
     ),
     long
@@ -73,8 +81,6 @@ function proposal(view, state, redraw) {
   );
 }
 
-const itemOf = (view, amendment) => view.items.find((i) => i.id === amendment.agenda_item_id);
-
 function legend(amended, pendingInline) {
   return h(
     "p",
@@ -88,8 +94,9 @@ function legend(amended, pendingInline) {
  * The proposal as it stands, everything as plain text:
  * - text added by incorporated amendments, underlined;
  * - pending amendments in place: the text they change struck through, the new one beside it.
+ * Each pending amendment it manages to mark is added to `inPlace`.
  */
-function proposalText(view, item, pending) {
+function proposalText(view, item, pending, inPlace) {
   if (!item.proposal) {
     return h("p", { class: "muted" }, t(view.deep_reading ? "ui.room.no_proposal_reading" : "ui.room.no_proposal"));
   }
@@ -97,6 +104,7 @@ function proposalText(view, item, pending) {
     ...item.amended_texts.filter(Boolean).map((text) => ({ text, draw: () => h("ins", {}, text) })),
     ...pending.filter((a) => a.old_text).map((a) => ({
       text: a.old_text,
+      amendment: a,
       once: true, // An amendment changes one place: shown where its text first appears.
       draw: () => {
         const by = speakerOf(view, a.proposer_id).name;
@@ -126,6 +134,7 @@ function proposalText(view, item, pending) {
     }
     pieces.push(rest.slice(0, next.at), next.mark.draw());
     rest = rest.slice(next.at + next.mark.text.length);
+    if (next.mark.amendment) inPlace.add(next.mark.amendment);
     if (next.mark.once) marks.splice(marks.indexOf(next.mark), 1);
   }
   return h("p", {}, pieces);

@@ -7,12 +7,13 @@ import { t } from "./texts.js";
 export function createScreen(main) {
   let open = true;
   return {
-    /** Replace the screen's content, unless the person has left it. */
+    /** Replace the screen's content, unless the person has left it. True if it drew. */
     draw(...children) {
-      if (!open) return;
+      if (!open) return false;
       const focused = whereFocusIs(main);
       mount(main, ...children);
       focused?.();
+      return true;
     },
     /** Before the first data arrives: "Cargando…", or the error with a retry button. */
     drawWaiting(error, retry) {
@@ -21,6 +22,43 @@ export function createScreen(main) {
     close() {
       open = false;
     },
+  };
+}
+
+/**
+ * Follow a review while it runs: `onChange` is called shortly after any of the events in
+ * `types` (several often come together, and one reload is enough for all of them).
+ * `on` are events handled one by one, as they come. Returns the function that stops it.
+ */
+export function followReview(reviewId, types, onChange, on = {}) {
+  const events = new EventSource(`/api/reviews/${reviewId}/events`);
+  let timer = null;
+  for (const [type, handle] of Object.entries(on)) {
+    events.addEventListener(type, (event) => handle(JSON.parse(event.data)));
+  }
+  for (const type of types) {
+    events.addEventListener(type, () => {
+      on[`after:${type}`]?.();
+      clearTimeout(timer);
+      timer = setTimeout(onChange, 120);
+    });
+  }
+  return () => {
+    events.close();
+    clearTimeout(timer);
+  };
+}
+
+/**
+ * Answers can come back in another order than they were asked in. `latest()` returns a
+ * check that is true only while no newer request has been made: an old answer that
+ * lands late is dropped instead of drawn over the new one.
+ */
+export function latestOnly() {
+  let asked = 0;
+  return () => {
+    const mine = ++asked;
+    return () => mine === asked;
   };
 }
 

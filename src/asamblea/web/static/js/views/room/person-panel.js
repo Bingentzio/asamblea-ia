@@ -14,12 +14,15 @@ const STOPPED = ["interrupted", "running", "convened"];
  * act(path, body): sends the person's action and resolves to true if it worked.
  * floor: { text, kind }, what the person is typing; kept outside so redraws keep it.
  */
-export function personPanel(view, { act, floor, redraw }) {
+export function personPanel(view, { act, floor, redraw, busy }) {
   if (view.is_running) return liveNotice(view);
-  if (view.status === "awaiting_person" && view.phase === "read") return afterTheReading(view, act);
-  if (view.status === "awaiting_person") return takeTheFloor(view, { act, floor, redraw });
-  if (STOPPED.includes(view.status)) return stoppedNotice(view, act);
-  return null;
+  let panel = null;
+  if (view.status === "awaiting_person" && view.phase === "read") panel = afterTheReading(view, act);
+  else if (view.status === "awaiting_person") panel = takeTheFloor(view, { act, floor, redraw });
+  else if (STOPPED.includes(view.status)) panel = stoppedNotice(view, act);
+  // While one action is on its way, a second click would only be refused.
+  if (busy) for (const button of panel?.querySelectorAll("button") ?? []) button.disabled = true;
+  return panel;
 }
 
 function liveNotice(view) {
@@ -60,7 +63,17 @@ function stoppedNotice(view, act) {
     "div",
     { class: "notice error", role: "alert" },
     h("div", {}, h("strong", {}, title), " ", stopReason(view.stop_reason)),
-    h("div", { class: "actions" }, button("secondary", t("ui.room.adjourn"), () => act("adjourn")), resume),
+    h(
+      "div",
+      { class: "actions" },
+      // Before the person takes the reading to the assembly there is no debate to adjourn.
+      view.deep_reading && view.rounds_allowed === 0
+        ? null
+        : button("secondary", t("ui.room.adjourn"), () => {
+            if (confirm(t("ui.room.adjourn_confirm"))) act("adjourn");
+          }),
+      resume,
+    ),
   );
 }
 

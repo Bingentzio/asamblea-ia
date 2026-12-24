@@ -117,7 +117,7 @@ def test_approved_minutes_are_numbered_in_their_project_and_never_renumbered(db,
 
 
 def test_the_spending_line_says_how_much_came_from_the_cache():
-    from asamblea.engine.minutes import spending_line
+    from asamblea.engine.minutes_markdown import spending_line
     from asamblea.engine.spending import Spending
 
     line = spending_line(Spending(calls=3, input_tokens=40_000, cache_read_tokens=30_000, output_tokens=2_000,

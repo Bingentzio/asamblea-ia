@@ -8,15 +8,13 @@ fits no kind is "other", which only those who read everything get.
 from __future__ import annotations
 
 from pathlib import PurePosixPath
-from typing import Literal, get_args
+from typing import Literal
 
 # Kinds of file.
 Kind = Literal["docs", "frontend", "backend", "tests", "config", "other"]
 # What a profile can read: kinds of file, the list of every file ("structure") or "all".
 # No material at all means the profile reads only the question.
 Material = Literal["all", "docs", "frontend", "backend", "tests", "config", "structure"]
-MATERIALS: tuple[str, ...] = get_args(Material)
-KINDS: tuple[str, ...] = get_args(Kind)
 
 _DOC_SUFFIXES = {".md", ".markdown", ".txt", ".rst", ".adoc"}
 _FRONTEND_SUFFIXES = {

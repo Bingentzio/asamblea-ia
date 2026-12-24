@@ -7,7 +7,7 @@ import { api } from "../../api.js";
 import { errorBox, mapLink } from "../../components.js";
 import { h } from "../../dom.js";
 import { setCurrentProject } from "../../app.js";
-import { actions, createScreen } from "../../screen.js";
+import { actions, createScreen, followReview, latestOnly } from "../../screen.js";
 import { t } from "../../texts.js";
 import { reviewActions } from "../review-actions.js";
 import { agendaAndProposal } from "./agenda.js";
@@ -46,38 +46,39 @@ export function showRoom(main, reviewId) {
   };
   const run = actions(state, () => render());
 
-  const events = new EventSource(`/api/reviews/${reviewId}/events`);
-  events.addEventListener("call_started", (event) => {
-    state.current = JSON.parse(event.data);
-    render();
+  const stopFollowing = followReview(reviewId, RELOAD_ON, reload, {
+    call_started: (call) => {
+      state.current = call;
+      render();
+    },
+    "after:stopped": () => {
+      state.current = null;
+    },
   });
-  let reloadTimer = null;
-  for (const type of RELOAD_ON) {
-    events.addEventListener(type, () => {
-      if (type === "stopped") state.current = null;
-      // Several events often come together: reload once for all of them.
-      clearTimeout(reloadTimer);
-      reloadTimer = setTimeout(reload, 120);
-    });
-  }
+  const asking = latestOnly();
 
   reload();
   return () => {
     screen.close();
-    events.close();
-    clearTimeout(reloadTimer);
+    stopFollowing();
   };
 
   async function reload() {
+    const stillLatest = asking();
     try {
-      state.view = await api.get(`/api/reviews/${reviewId}`);
+      const view = await api.get(`/api/reviews/${reviewId}`);
+      if (!stillLatest()) return; // A newer answer is coming, or already here.
+      state.view = view;
       if (state.project?.id !== state.view.project_id) {
         state.project = await api.get(`/api/projects/${state.view.project_id}`);
         setCurrentProject(state.project.id);
       }
       if (!state.view.is_running) state.current = null;
       state.error = null;
+      // An action refused a moment ago says nothing about what the room shows now.
+      if (!state.busy) state.actionError = null;
     } catch (error) {
+      if (!stillLatest()) return;
       state.error = error;
     }
     render();
@@ -86,7 +87,9 @@ export function showRoom(main, reviewId) {
   /** Something the person does (take the floor, continue...). True if it worked. */
   function act(path, body) {
     return run(async () => {
-      state.view = await api.post(`/api/reviews/${reviewId}/${path}`, body);
+      const stillLatest = asking(); // What the action returns is newer than any reload on its way.
+      const view = await api.post(`/api/reviews/${reviewId}/${path}`, body);
+      if (stillLatest()) state.view = view;
     });
   }
 
@@ -121,7 +124,7 @@ export function showRoom(main, reviewId) {
         : null,
       state.error ? errorBox(state.error, reload) : null,
       state.actionError ? errorBox(state.actionError) : null,
-      personPanel(view, { act, floor: state.floor, redraw: render }),
+      personPanel(view, { act, floor: state.floor, redraw: render, busy: state.busy }),
       readingPanel(view),
       agendaAndProposal(view, state, render),
       hall(view, state.current),

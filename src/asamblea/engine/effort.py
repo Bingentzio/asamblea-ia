@@ -13,6 +13,10 @@ from asamblea.engine.state import ReviewState
 _NUMBER = r"(\d+(?:[.,]\d+)?)"
 _HOURS = re.compile(_NUMBER + r"\s*(?:h\b|hrs?\b|horas?\b|hours?\b)", re.IGNORECASE)
 _MINUTES = re.compile(_NUMBER + r"\s*(?:min\b|mins\b|minutos?\b|minutes?\b)", re.IGNORECASE)
+_RANGE_START = re.compile(
+    _NUMBER + r"\s*(?:-|–|a|to)\s*(?=" + _NUMBER + r"\s*(?:h\b|hrs?\b|horas?\b|hours?\b))",
+    re.IGNORECASE,
+)
 _HALF_HOUR = re.compile(r"\b(media hora|half an hour)\b", re.IGNORECASE)
 
 
@@ -26,9 +30,8 @@ def hours(text: str) -> float | None:
     counts by its higher figure, the cautious reading."""
     found = 0.0
     seen = False
-    ranged = re.search(_NUMBER + r"\s*(?:-|–|a|to)\s*" + _HOURS.pattern, text, re.IGNORECASE)
-    if ranged:
-        return _number(ranged.group(2))
+    # The lower figure of a range goes out, so that each range counts once, by its top.
+    text = _RANGE_START.sub("", text)
     for pattern, per_hour in ((_HOURS, 1.0), (_MINUTES, 60.0)):
         for match in pattern.finditer(text):
             found += _number(match.group(1)) / per_hour

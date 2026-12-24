@@ -845,48 +845,63 @@ NEW_FINDING_RULES = (
 )
 
 
-def statement(state: ReviewState, profile: Profile, round_number: int) -> CompletionRequest:
+def _statement_shape(state: ReviewState, round_number: int) -> dict:
+    """The JSON a statement is asked for. It changes with the round: an amendment before
+    the last one, a vote (or a preference, exploring options) in the last, and the findings
+    while they can still be answered."""
     is_final = round_number == state.final_round
-    example: dict = {
+    amendment = None if is_final else {
+        "old_text": "exact text of the proposal", "new_text": "...", "reason": "...",
+        "effort": "how much work it adds",
+    }
+    item: dict = {
         "item": 1,
         "stance": "support | qualify | rebut",
         "target": "profile id you answer, or null for the proposal",
         "reason": "...",
         "evidence": [],
-        "amendment": None
-        if is_final
-        else {"old_text": "exact text of the proposal", "new_text": "...", "reason": "..."},
+        "amendment": amendment,
         "supports_amendments": [],
         "objects_to_amendments": [],
         "changed_position": False,
         "convinced_by": None,
     }
-    exploring = state.review_type == "explore_options"
-    if is_final and exploring:
-        example["vote"] = {"prefers": "the option you would choose", "reason": "one sentence"}
+    if is_final and state.review_type == "explore_options":
+        item["vote"] = {"prefers": "the option you would choose", "reason": "one sentence"}
     elif is_final:
-        example["vote"] = {"vote": "for | against | abstain", "reason": "one sentence"}
+        item["vote"] = {"vote": "for | against | abstain", "reason": "one sentence"}
+    answer: dict = {"items": [item]}
+    if state.findings and not state.votes_only(round_number):
+        answer["findings"] = [
+            {"number": 1, "stance": "support | qualify | rebut", "reason": "...", "evidence": []}
+        ]
+        if not is_final:
+            answer["new_findings"] = [{"item": 1, "text": "...", "evidence": []}]
+    return answer
+
+
+def _statement_rules(state: ReviewState, round_number: int) -> str:
+    """The rules of a round: about findings while they are open, then about amendments,
+    or about the vote in the last round."""
+    is_final = round_number == state.final_round
+    exploring = state.review_type == "explore_options"
     if is_final:
         rules = PREFERENCE_RULES if exploring else FINAL_ROUND_RULES
     else:
         rules = AMENDMENT_RULES + (" Do not choose yet." if exploring else " Do not vote yet.")
+    if not state.findings or state.votes_only(round_number):
+        return rules
+    on_findings = FINDING_RULES if is_final else f"{FINDING_RULES} {NEW_FINDING_RULES}"
+    return f"{on_findings}\n{rules}"
+
+
+def statement(state: ReviewState, profile: Profile, round_number: int) -> CompletionRequest:
+    is_final = round_number == state.final_round
     focus = ROUND_FOCUS.get(state.review_type, "")
     focus = f"\n{focus}" if focus and not is_final else ""
-    answer: dict = {"items": [example]}
-    on_findings = ""
-    if not is_final:
-        example["amendment"]["effort"] = "how much work it adds"
-    votes_only = state.votes_only(round_number)
-    if state.findings and not votes_only:
-        answer["findings"] = [
-            {"number": 1, "stance": "support | qualify | rebut", "reason": "...", "evidence": []}
-        ]
-        on_findings = FINDING_RULES
-        if not is_final:
-            answer["new_findings"] = [{"item": 1, "text": "...", "evidence": []}]
-            on_findings += " " + NEW_FINDING_RULES
-        on_findings += "\n"
     tested = f"\n{TEST_THE_READING}" if state.deep_reading and round_number == 1 else ""
+    votes_only = state.votes_only(round_number)
+    answer = _statement_shape(state, round_number)
     prompt = f"""\
 {_summons(state)}
 
@@ -906,7 +921,7 @@ For each item: support, qualify or rebut, always with a reason, and say whose ar
 answer in "target". Your stance is about the text on the table as it stands now, with the \
 amendments already in it, not about how it was before. {NO_REPETITION}{focus}{tested}
 If you changed your position, set "changed_position" and say what convinced you.
-{on_findings}{rules}
+{_statement_rules(state, round_number)}
 JSON shape: {json.dumps(answer, ensure_ascii=False)}"""
     return CompletionRequest(
         task="statement",

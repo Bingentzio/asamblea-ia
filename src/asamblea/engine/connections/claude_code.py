@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -37,6 +38,7 @@ from asamblea.engine.context import SECRET_FILE_PATTERNS
 
 # The model Claude Code chooses by itself; any other value goes to ``--model``.
 DEFAULT_MODEL = "default"
+MODEL_NAME = re.compile(r"[A-Za-z0-9._\[\]-]+")
 CALL_TIMEOUT_SECONDS = 600
 STATUS_TIMEOUT_SECONDS = 30
 TOOLS = "Read,Grep,Glob"
@@ -127,47 +129,61 @@ class ClaudeCodeProvider:
             files = {path: text for path, text in files.items() if path in request.visible_files}
         wanted = (TOOLS if request.read_files else "", WEB_TOOLS if request.web else "")
         tools = ",".join(t for t in wanted if t)
-        with tempfile.TemporaryDirectory(prefix="asamblea-") as temp:
+        # A folder still in use by a process that outlived its timeout (Windows) must not
+        # turn the provider's error into another one when it is removed.
+        with tempfile.TemporaryDirectory(prefix="asamblea-", ignore_cleanup_errors=True) as temp:
             root = Path(temp)
             work = root / "files"
-            work.mkdir()
-            _write_files(work, files)
-            settings_file = root / "settings.json"
-            settings_file.write_text(json.dumps(settings()), encoding="utf-8")
-            system_file = root / "system.txt"
-            system_file.write_text(request.system, encoding="utf-8")
-            command = [
-                program, "-p",
-                "--output-format", "json",
-                "--restricted",
-                "--strict-mcp-config",
-                "--tools", tools,
-                "--no-session-persistence",
-                "--settings", str(settings_file),
-                "--system-prompt-file", str(system_file),
-            ]
-            if request.web:
-                # Without this, -p denies the web tools: there is nobody to ask for permission.
-                command += ["--allowedTools", WEB_TOOLS]
-            model = request.model or self.model
-            if model and model != DEFAULT_MODEL:
-                command += ["--model", model]
             try:
+                work.mkdir()
+                _write_files(work, files)
+                settings_file = root / "settings.json"
+                settings_file.write_text(json.dumps(settings()), encoding="utf-8")
+                system_file = root / "system.txt"
+                system_file.write_text(request.system, encoding="utf-8")
                 done = subprocess.run(
-                    command,
+                    self._command(program, request, tools, settings_file, system_file),
                     input=request.prompt,
                     capture_output=True,
                     text=True,
                     encoding="utf-8",
+                    errors="replace",  # An error message in the console's own encoding.
                     cwd=work,
                     env=environment(self.config_dir),
                     timeout=self.timeout,
                 )
             except subprocess.TimeoutExpired:
                 raise ProviderError(f"Claude Code did not answer in {self.timeout:.0f} s") from None
-            except OSError as error:  # not executable, removed meanwhile...
+            except OSError as error:  # not executable, a path the system refuses...
                 raise ProviderError(f"Claude Code could not be started: {error}") from None
         return self._result(done)
+
+    def _command(
+        self, program: str, request: CompletionRequest, tools: str, settings_file: Path, system_file: Path
+    ) -> list[str]:
+        """The read-only call: only the tools asked for, no session kept, and long texts in
+        files so that nothing but short options goes on the command line."""
+        command = [
+            program, "-p",
+            "--output-format", "json",
+            "--restricted",
+            "--strict-mcp-config",
+            "--tools", tools,
+            "--no-session-persistence",
+            "--settings", str(settings_file),
+            "--system-prompt-file", str(system_file),
+        ]
+        if request.web:
+            # Without this, -p denies the web tools: there is nobody to ask for permission.
+            command += ["--allowedTools", WEB_TOOLS]
+        model = request.model or self.model
+        if model and model != DEFAULT_MODEL:
+            # It comes from a profile or a connection, which can be imported from a file: on
+            # Windows a command line is parsed again, so only what a model name is made of.
+            if not MODEL_NAME.fullmatch(model):
+                raise ProviderError(f"Not a model name: {model!r}")
+            command += ["--model", model]
+        return command
 
     def _result(self, done: subprocess.CompletedProcess) -> CompletionResult:
         try:
@@ -176,6 +192,8 @@ class ClaudeCodeProvider:
             # Shown as is: usage limits, an organization policy, a session that expired...
             message = (done.stderr or done.stdout).strip() or f"claude exited with code {done.returncode}"
             raise ProviderError(message) from None
+        if not isinstance(data, dict):
+            raise ProviderError(f"Claude Code answered something unexpected: {done.stdout.strip()[:200]}")
         if data.get("is_error") or done.returncode != 0:
             raise ProviderError(str(data.get("result") or data.get("subtype") or "error"))
         usage = data.get("usage") or {}
@@ -204,14 +222,19 @@ class ClaudeCodeProvider:
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
+                errors="replace",
                 env=environment(self.config_dir),
                 timeout=STATUS_TIMEOUT_SECONDS,
             )
         except subprocess.TimeoutExpired:
             raise ProviderError("claude auth status did not answer") from None
+        except OSError as error:
+            raise ProviderError(f"Claude Code could not be started: {error}") from None
         try:
             data = json.loads(done.stdout)
         except json.JSONDecodeError:
+            return AccountStatus(logged_in=False)
+        if not isinstance(data, dict):
             return AccountStatus(logged_in=False)
         return AccountStatus(
             logged_in=bool(data.get("loggedIn")),

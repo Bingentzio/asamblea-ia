@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 import threading
 import time
@@ -20,6 +21,7 @@ from pathlib import Path
 
 from asamblea.config import DEFAULT_HOST, DEFAULT_PORT, Settings, default_data_dir
 from asamblea.data_lock import DataFolderInUse, lock_data_folder
+from asamblea.engine.errors import UserError
 from asamblea.texts import text
 
 DEMO_DELAY_SECONDS = 0.8
@@ -145,7 +147,11 @@ def demo(args: argparse.Namespace) -> int:
     from asamblea.engine.demo_review import run_demo_review
 
     folder = args.folder or sample_project_folder()
-    print(run_demo_review(folder, args.question, args.speakers, args.rounds))
+    try:
+        print(run_demo_review(folder, args.question, args.speakers, args.rounds))
+    except (UserError, OSError) as error:
+        print(error, file=sys.stderr)
+        return 2
     return 0
 
 
@@ -159,6 +165,9 @@ def backup(args: argparse.Namespace, settings: Settings) -> int:
         target = make_backup(settings.db_path, args.target)
     except FileExistsError as error:
         print(text("cli.backup_exists", path=error.args[0]), file=sys.stderr)
+        return 2
+    except (OSError, sqlite3.Error) as error:
+        print(error, file=sys.stderr)
         return 2
     print(text("cli.backup_done", path=target))
     return 0
@@ -174,7 +183,7 @@ def restore(args: argparse.Namespace, settings: Settings) -> int:
         return 2
     try:
         kept = restore_backup(settings.db_path, args.source)
-    except (NotABackup, FileNotFoundError):
+    except (NotABackup, OSError):
         print(text("cli.not_a_backup", path=args.source), file=sys.stderr)
         return 2
     finally:

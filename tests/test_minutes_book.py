@@ -73,3 +73,12 @@ def test_a_decision_is_looked_back_on_without_touching_the_minutes(db, finished)
     book = minutes_book.book(db, project, today=date(2027, 3, 2))
     assert book.checks == [] and book.entries[0].follow_up.result == "worked"
     assert minutes.get_minutes(db, finished)["markdown"] == before
+
+
+def test_the_headline_is_the_first_sentence_whatever_ends_it():
+    from asamblea.engine.minutes_book import headline
+
+    assert headline("¿Se sostiene? No del todo. Faltan pruebas.") == "¿Se sostiene?"
+    assert headline("Se aprueba con cambios. ¿Y después?") == "Se aprueba con cambios."
+    assert headline("Cuesta 2.5 horas. Nada más.") == "Cuesta 2.5 horas."
+    assert headline("Sin punto final") == "Sin punto final"

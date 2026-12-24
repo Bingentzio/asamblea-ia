@@ -166,30 +166,6 @@ def get_project(conn: sqlite3.Connection, project_id: int) -> Project:
     )
 
 
-def set_project_packs(conn: sqlite3.Connection, project_id: int, packs: Iterable[str]) -> Project:
-    packs = _check_packs(packs)
-    with transaction(conn):
-        conn.execute("DELETE FROM project_pack WHERE project_id = ?", (project_id,))
-        conn.executemany(
-            "INSERT INTO project_pack (project_id, pack) VALUES (?, ?)",
-            [(project_id, p) for p in packs],
-        )
-    return get_project(conn, project_id)
-
-
-def set_project_folders(
-    conn: sqlite3.Connection, project_id: int, folders: Iterable[str | Path]
-) -> Project:
-    folders = _check_folders(folders)
-    with transaction(conn):
-        conn.execute("DELETE FROM project_folder WHERE project_id = ?", (project_id,))
-        conn.executemany(
-            "INSERT INTO project_folder (project_id, path) VALUES (?, ?)",
-            [(project_id, f) for f in folders],
-        )
-    return get_project(conn, project_id)
-
-
 def list_projects(conn: sqlite3.Connection, workspace_id: int) -> list[Project]:
     """Every project of the workspace, archived ones included (they say so)."""
     ids = [

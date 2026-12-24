@@ -170,3 +170,30 @@ def test_the_shortcut_command(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("XDG_DESKTOP_DIR", raising=False)
     assert main(["shortcut"]) == 0
     assert "Acceso directo creado" in capsys.readouterr().out
+
+
+def test_a_backup_works_from_a_folder_with_a_question_mark_and_leaves_no_half_copy(tmp_path):
+    import sqlite3
+
+    import pytest
+
+    from asamblea.engine.backup import make_backup
+
+    folder = tmp_path / "datos ¿de quién? #1"
+    folder.mkdir()
+    source = folder / "asamblea.db"
+    sqlite3.connect(source).execute("CREATE TABLE t (x)").connection.close()
+    copy = make_backup(source, tmp_path / "copia.db")
+    assert sqlite3.connect(copy).execute("SELECT name FROM sqlite_master").fetchone()[0] == "t"
+    broken = folder / "broken.db"
+    broken.write_text("this is not a database, however long it is" * 40)
+    with pytest.raises(sqlite3.DatabaseError):
+        make_backup(broken, tmp_path / "otra.db")
+    assert not (tmp_path / "otra.db").exists()
+
+
+def test_the_demo_command_says_what_is_wrong_instead_of_failing(capsys):
+    from asamblea.cli import main
+
+    assert main(["demo", "--speakers", "40"]) == 2
+    assert capsys.readouterr().err.strip()

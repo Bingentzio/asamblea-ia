@@ -93,3 +93,24 @@ def test_folders_with_the_same_name_do_not_collide(tmp_path):
         (tmp_path / parent / "app" / "main.py").write_text("pass\n")
     files = scan_folders([tmp_path / "front" / "app", tmp_path / "back" / "app"])
     assert paths(files) == ["app/main.py", "app-2/main.py"]
+
+
+@pytest.mark.parametrize(
+    "name", [".env.local", "prod.env", "key.p8", "putty.ppk", "my-service-account.json", ".mcp.json"]
+)
+def test_more_secret_names(name):
+    assert is_secret_file(name)
+
+
+def test_a_private_key_is_left_out_whatever_its_name(tmp_path):
+    (tmp_path / "notes.txt").write_text("-----BEGIN OPENSSH " + "PRIVATE KEY-----\nabc\n")
+    (tmp_path / "app.py").write_text("x = 1\n")
+    assert paths(scan_folder(tmp_path)) == ["app.py"]
+
+
+def test_folders_of_credentials_and_of_the_assistant_are_never_read(tmp_path):
+    for folder in (".ssh", ".aws", ".claude"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "config").write_text("x\n")
+    (tmp_path / "app.py").write_text("x = 1\n")
+    assert paths(scan_folder(tmp_path)) == ["app.py"]

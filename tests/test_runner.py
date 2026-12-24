@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from asamblea.engine import minutes, moderator, reviews
+from asamblea.engine import minutes_markdown, moderator, reviews
 from asamblea.engine.export import call_log_lines
 from asamblea.engine.reviews import AgendaItemInput, estimate_calls
 from asamblea.engine.runner import ReviewRunner
@@ -278,9 +278,10 @@ def test_unusable_answer_interrupts_but_the_call_still_counts(db, convene, scrip
     review_id = convene()
     state = ReviewRunner(db, provider).run(review_id)
     assert state.status == "interrupted" and "ModelOutputError" in state.stop_reason
-    # The third call was made (and paid for) even though its answer was useless.
-    assert load_review(db, review_id).calls_made == 3
-    assert len(list(call_log_lines(db, review_id))) == 3
+    # The third call was made (and paid for) even though its answer was useless, and so
+    # was the one that asked for it again: an answer about no agenda item gets one retry.
+    assert load_review(db, review_id).calls_made == 4
+    assert len(list(call_log_lines(db, review_id))) == 4
 
 
 def test_unusable_answers_cannot_get_past_the_call_cap(db, convene, scripted):
@@ -548,12 +549,12 @@ def test_two_speakers_who_look_at_the_same_and_judge_alike_are_pointed_out(db, c
 
 def test_the_minutes_only_point_at_what_does_not_add_up():
     quiet = {"speakers": {}, "findings": [], "effort": {"over_by": 0}, "uncited_files": []}
-    assert minutes.attention_lines(quiet) == []
-    assert "Conviene que lo mires" not in "\n".join(minutes._attention(quiet))
+    assert minutes_markdown.attention_lines(quiet) == []
+    assert "Conviene que lo mires" not in "\n".join(minutes_markdown._attention(quiet))
     finding = {"number": 3, "seen_by_one": False, "rebutted_by": [], "citations": {"not_found": 1}}
     loud = {**quiet, "findings": [finding], "effort": {"over_by": 1.5, "available": 15},
             "uncited_files": ["a.py", "b.py"]}
-    lines = minutes.attention_lines(loud)
+    lines = minutes_markdown.attention_lines(loud)
     assert len(lines) == 3
     assert "Se pasa 1,5 h de las 15 h" in lines[0] and "3" in lines[1] and "2" in lines[2]
 

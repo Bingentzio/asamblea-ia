@@ -1007,8 +1007,6 @@ a.book-task-text:hover { text-decoration: underline; }
 
 /* --- Teams, under the speakers when convening ------------------------------------------- */
 .teams-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
-.team-chip { display: inline-flex; align-items: center; gap: 2px; }
-.team-chip .link { padding: 0 4px; color: var(--muted); }
 
 /* --- Saved questions, above the type of review ------------------------------------------- */
 .templates-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: -4px 0 12px; }

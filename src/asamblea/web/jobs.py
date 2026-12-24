@@ -164,8 +164,6 @@ class ReviewJobs:
             with self._lock:
                 self._questions.pop(question_id, None)
                 self._asked_about.pop(question_id, None)
-            if review_id is not None:
-                self.broker.publish({"type": "question_answered", "review_id": review_id})
 
     def wait_question(self, question_id: int, timeout: float | None = None) -> None:
         """Block until the question is answered (used by tests)."""

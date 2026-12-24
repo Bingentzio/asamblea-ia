@@ -88,3 +88,24 @@ def test_a_quote_written_in_one_line_is_found_when_the_file_wraps_it():
     evidence = Evidence(basis="document", path="notes.md", quote=quote)
     result = check_evidence(evidence, wrapped)
     assert result.status == "verified" and result.found_line == 3
+
+
+def test_a_short_quote_at_its_line_counts_in_a_file_of_a_few_lines():
+    files = {"tiny.py": "import os\nLIMIT = 5\n"}
+    found = check_evidence(Evidence(basis="code", path="tiny.py", line=2, quote="LIMIT = 5"), files)
+    assert found.status == "verified"
+
+
+def test_a_line_that_cannot_be_is_no_place_at_all():
+    # A negative line must not turn a short quote into one that counts anywhere.
+    assert check(basis="code", path="app.py", line=-40, quote="RETRIES = 5").status == "not_found"
+
+
+def test_a_section_cited_by_its_path_or_a_piece_of_its_title():
+    quote = "Solo se guarda el correo."
+    for section in ("Decisiones > Datos", "## Datos", "Dato"):
+        result = check(basis="document", path="DECISIONS.md", section=section, quote=quote)
+        assert result.status == "verified", section
+    # A section that is not there, with the right line: the line still places it.
+    result = check(basis="document", path="DECISIONS.md", section="Privacidad", line=9, quote=quote)
+    assert result.status == "verified"

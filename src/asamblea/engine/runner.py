@@ -47,6 +47,7 @@ from asamblea.engine.schemas import (
     ModelOutputError,
     ProposalDraft,
     ProposalText,
+    ReadingItem,
     ReportItem,
     StatementAnswer,
     StatementItem,
@@ -54,7 +55,7 @@ from asamblea.engine.schemas import (
 )
 from asamblea.engine.state import ReviewState, load_review
 
-Answered = TypeVar("Answered", ReportItem, StatementItem, ProposalText)
+Answered = TypeVar("Answered", ReportItem, StatementItem, ProposalText, ReadingItem)
 Event = dict
 EventHandler = Callable[[Event], None]
 
@@ -128,7 +129,8 @@ class ReviewRunner:
             for seat, profile in enumerate(state.speakers, start=1):
                 if not state.statement_of(profile.id, 0):
                     call_id, answer = self._ask(
-                        state, prompts.initial_report(state, profile), InitialReport
+                        state, prompts.initial_report(state, profile), InitialReport,
+                        _about_the_agenda(state),
                     )
                     self._save_report(state, profile.id, seat, call_id, answer)
 
@@ -178,16 +180,15 @@ class ReviewRunner:
             "plan": [step.model_dump() for step in answer.plan],
             "assumptions": answer.assumptions,
         }
+        proposed = {item_id: read.proposal for item_id, read in known.items()}
         with transaction(self.conn):
             version = 1
             if state.review_type == "validate_decision":
-                self._save_proposals({item.id: item.description for item in state.items}, "decision")
-                version = 2
-            proposed = {item_id: read.proposal for item_id, read in known.items()}
-            if state.review_type == "validate_decision":
+                decided = {item.id: item.description for item in state.items}
+                self._save_proposals(decided, "decision")
                 # A decision the reading leaves as it was stays the text on the table:
                 # only a real change is a second version.
-                decided = {item.id: item.description for item in state.items}
+                version = 2
                 proposed = {
                     item_id: text for item_id, text in proposed.items()
                     if not moderator.same_text(text, decided[item_id])
@@ -286,7 +287,7 @@ class ReviewRunner:
                 seen = self._load(review_id, before_round=round_number)
             call_id, answer = self._ask(
                 state, prompts.statement(seen, profile, round_number), StatementAnswer,
-                _every_vote(state) if round_number == state.final_round else None,
+                _every_vote(state) if round_number == state.final_round else _about_the_agenda(state),
                 lenient=True,
             )
             self._save_statement(state, profile_id, round_number, turn, call_id, answer)
@@ -645,6 +646,14 @@ class ReviewRunner:
 
     def _emit(self, kind: str, review_id: int, **data: object) -> None:
         self._on_event({"type": kind, "review_id": review_id, **data})
+
+
+def _about_the_agenda(state: ReviewState):
+    """An answer about no agenda item is asked for once more instead of stopping the
+    assembly when it is saved."""
+    def check(answer: InitialReport | StatementAnswer) -> None:
+        _known_items(state, answer.items)
+    return check
 
 
 def _every_vote(state: ReviewState):

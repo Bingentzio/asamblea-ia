@@ -25,7 +25,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from asamblea.engine.context import SKIPPED_DIRS, is_secret_file
+from asamblea.engine.context import SKIPPED_DIRS, walk_files
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.errors import NotFound, UserError
 
@@ -269,21 +269,12 @@ def _is_document(path: Path) -> bool:
         path.suffix.lower() in DOCUMENT_SUFFIXES
         and not name.startswith(".")
         and not _TEMPORARY.search(name)
-        and not is_secret_file(name)
     )
 
 
 def _walk(root: Path) -> Iterator[Path]:
-    """Documents under ``root``: no tool folders, no links, nothing outside it."""
-    for current, dirs, files in os.walk(root, followlinks=False):
-        here = Path(current)
-        dirs[:] = sorted(d for d in dirs if d not in LIBRARY_SKIPPED_DIRS and not (here / d).is_symlink())
-        for name in sorted(files):
-            path = here / name
-            if path.is_symlink() or not _is_document(path):
-                continue
-            if path.resolve().is_relative_to(root):
-                yield path
+    """Documents under ``root``: no tool folders, no links, no secrets, nothing outside it."""
+    return (path for path in walk_files(root, LIBRARY_SKIPPED_DIRS) if _is_document(path))
 
 
 def _read(path: Path) -> str | None:
@@ -426,7 +417,9 @@ def _scan(conn: sqlite3.Connection, folder_id: int, root: Path) -> list[_Found]:
             found.append(_Found(relative, stat, None))
             continue
         text = _read(path)
-        if text is not None:
+        # A known document that cannot be read right now (being saved, locked, too big for
+        # a moment) is still there: it keeps its index and its marks, and is read next time.
+        if text is not None or relative in known:
             found.append(_Found(relative, stat, text))
     return found
 
@@ -436,19 +429,36 @@ def _sync_folder(
 ) -> None:
     """Bring the index up to date with a scan. Reads no files: it holds the write lock."""
     known = _known(conn, folder_id)  # Again: another request may have indexed meanwhile.
-    seen: set[str] = set()
-    fresh: list[tuple[str, os.stat_result, str]] = []  # new paths, to match with vanished ones
+    fresh = _update_known(conn, known, found, report)
+    seen = {document.path for document in found}
+    # Documents gone from their place, by text: several may share it (two empty notes).
+    vanished: dict[str, list[sqlite3.Row]] = {}
+    for path, row in known.items():
+        if path not in seen:
+            vanished.setdefault(row["sha256"], []).append(row)
+    _add_or_move(conn, folder_id, fresh, vanished, report)
+    for row in (r for rows in vanished.values() for r in rows):
+        _forget_fragments(conn, "SELECT ?", (row["id"],))
+        conn.execute("DELETE FROM library_document WHERE id = ?", (row["id"],))
+        report.removed += 1
+
+
+def _update_known(
+    conn: sqlite3.Connection, known: dict[str, sqlite3.Row], found: list[_Found], report: SyncReport
+) -> list[_Found]:
+    """Reindex the documents already known whose text changed. Returns the ones at a path
+    not seen before, which are new or were moved."""
+    fresh: list[_Found] = []
     for document in found:
         relative, stat, text = document.path, document.stat, document.text
         row = known.get(relative)
-        seen.add(relative)
         if text is None or _same_stat(row, stat):
             report.unchanged += 1
             continue
-        checksum = _sha(text)
         if row is None:
-            fresh.append((relative, stat, text))
+            fresh.append(document)
             continue
+        checksum = _sha(text)
         if row["sha256"] == checksum:
             conn.execute(
                 "UPDATE library_document SET mtime = ?, size = ? WHERE id = ?",
@@ -464,17 +474,26 @@ def _sync_folder(
         )
         _index(conn, row["id"], text)
         report.updated += 1
-    # Documents gone from their place, by text: several may share it (two empty notes).
-    vanished: dict[str, list[sqlite3.Row]] = {}
-    for p, r in known.items():
-        if p not in seen:
-            vanished.setdefault(r["sha256"], []).append(r)
-    for relative, stat, text in fresh:
+    return fresh
+
+
+def _add_or_move(
+    conn: sqlite3.Connection,
+    folder_id: int,
+    fresh: list[_Found],
+    vanished: dict[str, list[sqlite3.Row]],
+    report: SyncReport,
+) -> None:
+    """Documents at a new path: one whose text vanished from another path was moved or
+    renamed, and keeps its row; the rest are indexed as new. A matched row leaves
+    ``vanished``, so what stays there is really gone."""
+    for document in fresh:
+        relative, stat, text = document.path, document.stat, document.text
         checksum = _sha(text)
         same_text = vanished.get(checksum)
         moved = same_text.pop() if same_text else None
         if moved is not None:
-            # Moved or renamed: same text, so its index and its marks still hold.
+            # Same text, so its index and its marks still hold.
             conn.execute(
                 "UPDATE library_document SET path = ?, mtime = ?, size = ? WHERE id = ?",
                 (relative, stat.st_mtime, stat.st_size, moved["id"]),
@@ -488,10 +507,6 @@ def _sync_folder(
         ).lastrowid
         _index(conn, document_id, text)
         report.added += 1
-    for row in (r for rows in vanished.values() for r in rows):
-        _forget_fragments(conn, "SELECT ?", (row["id"],))
-        conn.execute("DELETE FROM library_document WHERE id = ?", (row["id"],))
-        report.removed += 1
 
 
 def sync_folders(conn: sqlite3.Connection, folder_rows: Iterable[sqlite3.Row]) -> SyncReport:
@@ -723,16 +738,19 @@ def _fresh_lines(conn: sqlite3.Connection, row: sqlite3.Row) -> list[str] | None
     return text.splitlines() if text is not None else None
 
 
-def as_review_files(fragments: list[Fragment]) -> list[tuple[str, str, list[list[int]]]]:
+def as_review_files(
+    fragments: list[Fragment], taken: Iterable[str] = ()
+) -> list[tuple[str, str, list[list[int]]]]:
     """Fragments grouped by document as (path, content, line ranges). The content
     keeps each fragment on its own lines and leaves the rest blank, so citations
-    point to the same lines as in the file that day."""
+    point to the same lines as in the file that day. ``taken`` are paths already in
+    use in the review: a document never takes the path of another file."""
     # By document, not by path: two folders of a library may both have a README.md.
     by_document: dict[int, list[Fragment]] = {}
     for fragment in fragments:
         by_document.setdefault(fragment.document_id, []).append(fragment)
     out = []
-    taken: set[str] = set()
+    taken = set(taken)
     for document_id, pieces in by_document.items():
         path = pieces[0].path
         if path in taken:

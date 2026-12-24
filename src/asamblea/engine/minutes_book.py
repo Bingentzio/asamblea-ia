@@ -8,6 +8,7 @@ worked) is kept in its own tables, so the book can follow it without touching th
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import unicodedata
 from datetime import date
@@ -17,7 +18,7 @@ from pydantic import BaseModel
 
 from asamblea.engine.db import transaction, utc_now
 from asamblea.engine.errors import NotFound
-from asamblea.engine.minutes import owner_name
+from asamblea.engine.minutes_markdown import owner_name
 
 Result = Literal["pending", "worked", "mixed", "failed"]
 
@@ -76,11 +77,8 @@ def _plain(value: str) -> str:
 
 def headline(summary: str) -> str:
     """The first sentence of the secretary's summary: the minutes in one line."""
-    summary = summary.strip()
-    for end in (". ", "! ", "? "):
-        if end in summary:
-            return summary.split(end, 1)[0] + end.strip()
-    return summary
+    first = re.match(r".*?[.!?](?=\s)", summary.strip(), re.DOTALL)
+    return first.group(0) if first else summary.strip()
 
 
 def book(conn: sqlite3.Connection, project_id: int, query: str = "", today: date | None = None) -> Book:
@@ -153,6 +151,7 @@ def _checks(rows: list[sqlite3.Row], today: date) -> list[CheckEntry]:
         CheckEntry(review_id=r["id"], number=r["number"], question=r["question"], check_on=r["check_on"])
         for r in rows
         if r["check_on"] and r["check_on"] <= today.isoformat() and r["result"] == "pending"
+        and not r["archived"]
     ]
     return sorted(due, key=lambda c: c.check_on)
 

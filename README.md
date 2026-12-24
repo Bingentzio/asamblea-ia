@@ -154,7 +154,7 @@ Plantea una decisión, un código o una idea y deja que varios participantes con
   - Un acta aprobada solo se borra con su proyecto entero, que pide escribir su nombre.
   - Tus carpetas no se tocan en ningún caso.
 - **Conexiones:** la demo, con respuestas de ejemplo marcadas como `[Demo]`, sin cuenta ni gasto, y Claude Code con tu propia sesión. Ver [Conectar la IA](#conectar-la-ia).
-- **Solo lectura:** la app solo lee las carpetas del proyecto. No sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos (`.env`, claves, certificados).
+- **Solo lectura:** la app solo lee las carpetas del proyecto. No sale de ellas, no sigue enlaces simbólicos y no lee ficheros con secretos: `.env` y sus variantes, claves, certificados, ficheros de credenciales, cualquier fichero que contenga una clave privada y las carpetas `.ssh/`, `.aws/`, `.gnupg/`, `.kube/`, `.docker/`, `.azure/` y `.claude/`.
 - **Caras de estilo cómic,** dibujadas en el navegador a partir de una semilla, sin IA. Su expresión cambia según apoyen, maticen o rebatan. Cada ficha dice si sus rasgos son femeninos, masculinos o cualquiera, para que la cara cuadre con el nombre; el resto sale al azar. La cara no se envía al modelo.
 - **Modo claro y oscuro,** que se elige al pie del menú (Auto, Claro u Oscuro). La app también funciona en el móvil: en pantallas estrechas, la tabla de opciones del acta pasa a ser una ficha por opción.
 - **Base de datos local,** que se crea y se actualiza sola al arrancar.
@@ -240,7 +240,8 @@ El motor (`src/asamblea/engine/`) no depende de la web: se puede usar desde la t
 | `effort.py` | Suma, sin IA, las horas del plan y de las enmiendas |
 | `citations.py` | Comprobación de citas sin IA |
 | `prompts.py` y `schemas.py` | Qué se pide al modelo y qué forma tiene la respuesta |
-| `minutes.py` | Acta: borrador, decisión y aprobación |
+| `minutes.py` | Acta: sus datos, el borrador, la decisión y la aprobación |
+| `minutes_markdown.py` | El texto del acta en Markdown, a partir de esos datos |
 | `spending.py` | Lo que gastó una revisión, leído del registro de llamadas |
 | `context.py` | Lectura segura de las carpetas del proyecto |
 | `state.py` | Todo lo que se sabe de una revisión, leído de la base de datos |

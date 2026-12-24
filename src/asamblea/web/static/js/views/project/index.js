@@ -289,7 +289,6 @@ export function showProject(main, projectId) {
 
   /** Only who the form shows: someone chosen from a pack the project no longer has is not convened unseen. */
   function shownSpeakers() {
-    if (!state.profiles) return form.speaker_ids;
     return form.speaker_ids.filter((id) => state.profiles.some((p) => p.id === id));
   }
 
@@ -361,7 +360,7 @@ export function showProject(main, projectId) {
       screen.drawWaiting(state.error, load);
       return;
     }
-    screen.draw(
+    const drawn = screen.draw(
       h(
         "header",
         { class: "page-header project-header" },
@@ -393,7 +392,7 @@ export function showProject(main, projectId) {
         h("aside", { class: "side" }, filesBlock(ctx), libraryBlock(ctx), recentReviews(ctx)),
       ),
     );
-    keepFilesPlace();
+    if (drawn) keepFilesPlace();
   }
 
   /** A redraw replaces the file list: keep its scroll. (The focus is kept by screen.js.) */
@@ -404,10 +403,9 @@ export function showProject(main, projectId) {
 }
 
 /**
- * On narrow screens the menu has no room for the projects: this list takes its
- * place, with a way to create one. Hidden on wide screens.
+ * Another project, on a narrow screen where the menu has no room for the list, with a
+ * way to create one. Hidden on wide screens. `to` is where choosing one leads.
  */
-/** Another project, on a narrow screen where the menu hides the list. `to` is where it leads. */
 export function projectSwitcher(current, to = (id) => `#/proyecto/${id}`) {
   const NEW = "new";
   const shown = app.projects.filter((p) => !p.archived || p.id === current.id);

@@ -61,8 +61,15 @@ function voteOnItem({ state, vote }, item, approved) {
         state.voteReasons[item.id] = event.target.value;
       },
       // A reason written after voting is saved on leaving the field: it goes with the vote.
-      onChange: () => {
-        if (mine && state.voteReasons[item.id] !== (mine.reason ?? "")) vote(item.id, mine.vote);
+      onBlur: (event) => {
+        if (!mine || state.voteReasons[item.id] === (mine.reason ?? "")) return;
+        const save = () => vote(item.id, mine.vote);
+        // Saving redraws the screen. If the field is left by pressing a button, a redraw
+        // between pressing and releasing would lose that click: save as the click starts,
+        // so both go one after the other.
+        const pressed = event.relatedTarget?.closest?.("button");
+        if (pressed) pressed.addEventListener("click", save, { once: true, capture: true });
+        else save();
       },
     }),
   );

@@ -55,8 +55,11 @@ function route() {
           ? "minutes_book"
           : "project";
   if (project || book) app.projectId = Number((project ?? book)[1]);
-  if (app.projectId) app.lastProjectId = app.projectId;
+  // A review sets its project once loaded; with no screen at all there is none.
   else if (!room && !minutes && !map && !elsewhere) app.projectId = null;
+  if (app.projectId) app.lastProjectId = app.projectId;
+  // The project the menu leads back to may have been deleted meanwhile.
+  if (!app.projects.some((p) => p.id === app.lastProjectId)) app.lastProjectId = null;
   renderMenu();
   if (connections) app.cleanup = showConnections(main);
   else if (participants) app.cleanup = showParticipants(main);
