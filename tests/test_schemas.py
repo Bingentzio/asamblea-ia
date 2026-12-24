@@ -71,3 +71,24 @@ def test_a_well_formed_amendment_is_kept():
     )
     item = parse_answer(raw, StatementAnswer).items[0]
     assert item.amendment.new_text == "One more." and not item.amendment_left_out
+
+
+def test_a_citation_that_cannot_be_read_is_dropped_and_the_answer_kept():
+    import json
+
+    from asamblea.engine.schemas import InitialReport, parse_answer
+
+    answer = parse_answer(
+        json.dumps({"items": [{
+            "item": 1, "stance": "rebut", "reason": "Falla con la eñe.",
+            "evidence": [
+                "app.py:12",  # a bare string, not a citation
+                {"basis": "code", "path": ["app.py"], "quote": "x"},  # a list where the path goes
+                {"basis": "code", "path": "app.py", "line": 12, "quote": "MAX_RETRIES = 5"},
+            ],
+        }]}),
+        InitialReport,
+    )
+    [item] = answer.items
+    assert item.reason == "Falla con la eñe."
+    assert [(e.path, e.line) for e in item.evidence] == [("app.py", 12)]

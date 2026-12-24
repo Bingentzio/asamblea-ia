@@ -204,10 +204,10 @@ export function showProject(main, projectId) {
 
   async function loadFiles() {
     try {
-      const { files, withheld, budget, min_budget, max_budget } = await api.get(`/api/projects/${projectId}/files`);
+      const { files, withheld, unread, budget, min_budget, max_budget } = await api.get(`/api/projects/${projectId}/files`);
       const firstTime = !state.filesLoaded;
       const filesBefore = state.files;
-      Object.assign(state, { files, withheld: withheld || [], defaultBudget: budget, tree: buildTree(files), filesError: null, filesLoaded: true });
+      Object.assign(state, { files, withheld: withheld || [], unread: unread || [], defaultBudget: budget, tree: buildTree(files), filesError: null, filesLoaded: true });
       state.budgetBounds = { min: min_budget, max: max_budget };
       if (!form.budget) form.budget = budget;
       // The first time, a sensible choice; after editing the project, the person's ticks stay.

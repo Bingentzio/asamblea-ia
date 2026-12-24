@@ -329,16 +329,21 @@ class ReviewStore:
     def check_citations(self, state: ReviewState) -> None:
         """Check, without AI, every citation of the review not checked yet."""
         person_text = state.person_text()
+        # Looking for each quote can take a while with much material: it is done before
+        # the write lock is taken, which is then held only to store the results.
+        results = []
+        for statement in state.statements:
+            for stance in statement.all_stances:
+                for record in stance.evidence:
+                    if record.check_status is not None:
+                        continue
+                    evidence = Evidence(**record.model_dump(include=_EVIDENCE_FIELDS))
+                    result = check_evidence(evidence, state.files, person_text)
+                    results.append((result.status, result.found_path, result.found_line, record.id))
+        if not results:
+            return
         with transaction(self.conn):
-            for statement in state.statements:
-                for stance in statement.all_stances:
-                    for record in stance.evidence:
-                        if record.check_status is not None:
-                            continue
-                        evidence = Evidence(**record.model_dump(include=_EVIDENCE_FIELDS))
-                        result = check_evidence(evidence, state.files, person_text)
-                        self.conn.execute(
-                            "UPDATE evidence SET check_status = ?, found_path = ?, found_line = ?"
-                            " WHERE id = ?",
-                            (result.status, result.found_path, result.found_line, record.id),
-                        )
+            self.conn.executemany(
+                "UPDATE evidence SET check_status = ?, found_path = ?, found_line = ? WHERE id = ?",
+                results,
+            )

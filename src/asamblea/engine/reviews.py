@@ -10,6 +10,7 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Iterable
+from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 from pathlib import Path
@@ -102,14 +103,18 @@ class ConveneRequest(BaseModel):
 
 
 def context_files(
-    conn: sqlite3.Connection, project_id: int, withheld: list[str] | None = None
+    conn: sqlite3.Connection,
+    project_id: int,
+    withheld: list[str] | None = None,
+    unread: list[str] | None = None,
 ) -> list[SourceFile]:
     """Files that would be sent for this project, so the person can untick some.
-    ``withheld`` receives those never sent because they hold secrets."""
+    ``withheld`` receives those never sent because they hold secrets, and ``unread``
+    those that cannot be read (too big, not UTF-8)."""
     project = get_project(conn, project_id)
     if not project.folders:
         return []
-    return scan_folders(project.folders, project.ignore_patterns, withheld)
+    return scan_folders(project.folders, project.ignore_patterns, withheld, unread)
 
 
 def context_preview(
@@ -293,6 +298,26 @@ def _validate(request: ConveneRequest) -> None:
 
 def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
     """Create the review and freeze its context. Returns the review id."""
+    return store_convocation(conn, prepare_convocation(conn, request))
+
+
+@dataclass(frozen=True)
+class Convocation:
+    """A convocation checked and with its material read, ready to be stored."""
+
+    request: ConveneRequest
+    project_id: int
+    speakers: list
+    context: object
+    commits: dict[str, str]
+    max_calls: int | None
+    fragments: list
+
+
+def prepare_convocation(conn: sqlite3.Connection, request: ConveneRequest) -> Convocation:
+    """The slow half of convening: check the request and read the folders and the
+    libraries. It writes nothing about the review, so it needs no lock: other reviews
+    start and end meanwhile, however slow the disk."""
     project, connection, speakers = _who_and_where(conn, request)
     try:
         # Only what is sent is stored: prompts and citation checks use exactly this.
@@ -309,8 +334,19 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
         estimate_calls(len(speakers), request.rounds, request.review_type, request.deep_reading),
     )
     fragments = _library_fragments(conn, project.id, request, speakers)
+    return Convocation(request, project.id, speakers, context, commits, max_calls, fragments)
+
+
+def store_convocation(conn: sqlite3.Connection, prepared: Convocation) -> int:
+    """The quick half: create the review with what was read. Returns the review id."""
+    request, context, commits = prepared.request, prepared.context, prepared.commits
+    speakers, fragments, max_calls = prepared.speakers, prepared.fragments, prepared.max_calls
     now = utc_now()
     with transaction(conn):
+        # The project may have been deleted while its folders were being read.
+        project = conn.execute("SELECT id FROM project WHERE id = ?", (prepared.project_id,)).fetchone()
+        if project is None:
+            raise ProjectNotFound(prepared.project_id)
         review_id = conn.execute(
             "INSERT INTO review (project_id, question, review_type, connection_id, language,"
             " rounds_planned, pause_between_rounds, close_early, max_calls, code_commits,"
@@ -318,7 +354,7 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
             " hours_available)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                project.id,
+                prepared.project_id,
                 request.question,
                 request.review_type,
                 request.connection_id,
@@ -340,7 +376,7 @@ def convene(conn: sqlite3.Connection, request: ConveneRequest) -> int:
         # The project remembers the connection it last convened with.
         conn.execute(
             "UPDATE project SET default_connection_id = ? WHERE id = ?",
-            (request.connection_id, project.id),
+            (request.connection_id, prepared.project_id),
         )
         _store_agenda_and_speakers(conn, review_id, request, speakers)
         _store_files(conn, review_id, context, fragments)

@@ -149,7 +149,10 @@ def preview(db: Db, data: PreviewInput) -> Preview:
 @router.post("/reviews", status_code=201)
 def convene(db: Db, jobs: Jobs, data: reviews.ConveneRequest) -> ReviewView:
     """Convene and start the review straight away."""
-    review_id = jobs.create_and_start(lambda: reviews.convene(db, data))
+    # Reading the folders can be slow: it happens before taking the lock that starts
+    # reviews, so nobody else waits for this project's disk.
+    prepared = reviews.prepare_convocation(db, data)
+    review_id = jobs.create_and_start(lambda: reviews.store_convocation(db, prepared))
     return _view(db, jobs, review_id)
 
 

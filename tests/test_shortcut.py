@@ -17,8 +17,9 @@ def test_linux_gets_a_launcher_in_the_menu_and_on_the_desktop(tmp_path, monkeypa
         tmp_path / "Desktop/asamblea.desktop",
     ]
     text = written[0].read_text(encoding="utf-8")
-    # A path with a space is quoted.
-    assert "Exec='/opt/asamblea env/bin/asamblea'" in text and "Terminal=false" in text
+    # A path with a space is quoted; in a terminal, which stays open if the app cannot start.
+    assert "Exec=sh -c \"'/opt/asamblea env/bin/asamblea' || { echo " in text
+    assert "read -r _; }\"" in text and "Terminal=true" in text
     if os.name != "nt":  # Windows files have no "can run" bit
         assert written[1].stat().st_mode & stat.S_IXUSR
     # Again: the shortcut is replaced, not duplicated.
@@ -30,6 +31,7 @@ def test_macos_and_windows_get_a_file_on_the_desktop(tmp_path):
     assert mac.name == "Asamblea.command" and mac.read_text().startswith("#!/bin/sh")
     [win] = create_shortcut(tmp_path, "win32", COMMAND)
     assert win.name == "Asamblea.bat" and '"/opt/asamblea env/bin/asamblea"' in win.read_text()
+    assert "if errorlevel 1 pause" in win.read_text() and "read -r _" in mac.read_text()
 
 
 def test_a_file_that_is_not_ours_is_never_overwritten(tmp_path):

@@ -241,3 +241,17 @@ def test_restore_says_the_real_cause_when_it_is_not_the_backup(tmp_path, capsys,
     assert main(["--data-dir", str(folder), "restore", str(copy)]) == 2
     err = capsys.readouterr().err
     assert "No space left" in err and "no es una copia" not in err
+
+
+def test_a_taken_port_is_said_in_words(tmp_path, capsys):
+    import socket
+
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        port = other.getsockname()[1]
+        code = main(
+            ["--data-dir", str(tmp_path / "data"), "--port", str(port), "--no-browser", "serve"]
+        )
+    assert code == 2
+    assert f"El puerto {port} ya lo usa otro programa" in capsys.readouterr().err

@@ -12,6 +12,9 @@ cli:
   data_dir_in_use: >-
     Ya hay una Asamblea abierta con los datos de {path}. Usa esa, o arranca
     esta con otra carpeta: asamblea --data-dir otra/carpeta serve
+  port_in_use: >-
+    El puerto {port} ya lo usa otro programa. Ciérralo, o arranca Asamblea en otro:
+    asamblea --port 8001
   migrations_applied: "Base de datos actualizada: {names}"
   serve_help: Arranca la app en este equipo (opción por defecto).
   demo_help: Lanza una revisión completa con la conexión demo y muestra el acta. No guarda nada.
@@ -585,6 +588,7 @@ ui:
     read_only: Solo se leen. Tus ficheros no se tocan.
     no_folders: El proyecto no tiene carpetas. Añádelas en «Editar proyecto».
     left_out: "No caben y no se envían {count}: {files}. Desmarca alguno o sube el límite en las opciones avanzadas."
+    unread: "No se pueden leer {count}, por ser demasiado grandes o no estar en UTF-8: {files}. Nadie los verá."
     withheld: "Nunca se envían {count} porque llevan claves o suelen llevarlas: {files}."
     on_request: "No caben enteros {count}: {files}. Irán a la carpeta de trabajo de cada ponente, que los abrirá si los necesita."
     budget_option: "Código enviado entero (KB)"

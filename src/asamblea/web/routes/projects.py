@@ -83,6 +83,8 @@ class ProjectFiles(BaseModel):
     files: list[ContextFile]
     # Files never sent because they hold secrets, by their name or by what is in them.
     withheld: list[str] = []
+    # Text files that cannot be read: too big, or not UTF-8.
+    unread: list[str] = []
     # Characters sent whole by default, and the bounds the person can choose between.
     budget: int = MAX_CONTEXT_CHARS
     min_budget: int = MIN_CONTEXT_BUDGET
@@ -94,12 +96,14 @@ def project_files(db: Db, project_id: int) -> ProjectFiles:
     """What could be sent. The page ticks and unticks; the convocation says which."""
     get_project(db, project_id)
     withheld: list[str] = []
+    unread: list[str] = []
     try:
-        files = reviews.context_files(db, project_id, withheld)
+        files = reviews.context_files(db, project_id, withheld, unread)
     except NotADirectoryError as error:
         raise _invalid(error) from None
     return ProjectFiles(
         withheld=sorted(withheld),
+        unread=sorted(unread),
         files=[ContextFile(path=f.path, size=len(f.content), kind=file_kind(f.path)) for f in files]
     )
 

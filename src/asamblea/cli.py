@@ -82,6 +82,12 @@ def serve(settings: Settings, open_browser: bool = True) -> int:
         print(text("cli.data_dir_in_use", path=settings.data_dir), file=sys.stderr)
         return 2
 
+    if _port_taken(settings.host, settings.port):
+        # Said here, in words: from a shortcut there may be nobody reading a traceback.
+        lock.close()
+        print(text("cli.port_in_use", port=settings.port), file=sys.stderr)
+        return 2
+
     import uvicorn
 
     from asamblea.web.app import SHUTDOWN_GRACE_SECONDS, create_app
@@ -104,6 +110,20 @@ def serve(settings: Settings, open_browser: bool = True) -> int:
     finally:
         lock.close()
     return 0
+
+
+def _port_taken(host: str, port: int) -> bool:
+    """Whether another program already listens where the app would."""
+    import socket
+
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    with socket.socket(family, socket.SOCK_STREAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((host, port))
+        except OSError:
+            return True
+    return False
 
 
 def _answers(url: str) -> bool:

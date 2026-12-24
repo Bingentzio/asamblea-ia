@@ -92,6 +92,23 @@ def _basis(value: object) -> object:
     return value
 
 
+def _lenient(model: type[BaseModel]):
+    """Drop the entries of a list that are badly formed, instead of the whole paid answer."""
+
+    def keep_valid(value: object) -> object:
+        if not isinstance(value, list):
+            return []
+        kept = []
+        for entry in value:
+            try:
+                kept.append(model.model_validate(entry))
+            except ValidationError:
+                continue
+        return kept
+
+    return BeforeValidator(keep_valid)
+
+
 class Evidence(_Answer):
     """What backs an argument. ``path``/``line``/``section``/``quote`` are checked without AI.
 
@@ -105,11 +122,16 @@ class Evidence(_Answer):
     quote: str | None = None
 
 
+# The citations of an answer: one that cannot be read (a bare string, a list where a
+# path goes) is dropped, and the rest of the answer, which was paid for, is kept.
+Citations = Annotated[list[Evidence], _lenient(Evidence)]
+
+
 class ReportItem(_Answer):
     item: int
     stance: Stance
     reason: str
-    evidence: list[Evidence] = []
+    evidence: Citations = []
     risks: list[str] = []
 
 
@@ -127,23 +149,6 @@ def _number(value: object) -> object:
     if isinstance(value, str) and (number := re.search(r"\d+", value)):
         return int(number.group())
     return value
-
-
-def _lenient(model: type[BaseModel]):
-    """Drop the entries of a list that are badly formed, instead of the whole paid answer."""
-
-    def keep_valid(value: object) -> object:
-        if not isinstance(value, list):
-            return []
-        kept = []
-        for entry in value:
-            try:
-                kept.append(model.model_validate(entry))
-            except ValidationError:
-                continue
-        return kept
-
-    return BeforeValidator(keep_valid)
 
 
 class FindingInput(_Answer):
@@ -200,7 +205,7 @@ class StatementItem(_Answer):
     # Profile id answered, or null when speaking about the proposal itself.
     target: str | None = None
     reason: str
-    evidence: list[Evidence] = []
+    evidence: Citations = []
     amendment: Annotated[AmendmentInput | None, BeforeValidator(_amendment_or_none)] = None
     objects_to_amendments: AmendmentNumbers = []
     supports_amendments: AmendmentNumbers = []
@@ -225,7 +230,7 @@ class FindingStance(_Answer):
     number: Annotated[int, BeforeValidator(_number)]
     stance: Stance
     reason: str = ""
-    evidence: list[Evidence] = []
+    evidence: Citations = []
 
 
 class NewFinding(_Answer):
@@ -233,7 +238,7 @@ class NewFinding(_Answer):
 
     item: int
     text: str = Field(min_length=1)
-    evidence: list[Evidence] = []
+    evidence: Citations = []
 
 
 class StatementAnswer(_Answer):
@@ -253,7 +258,7 @@ class ReadingFinding(_Answer):
     item: int
     text: str = Field(min_length=1)
     # Where it was seen: checked without AI, like any other citation.
-    evidence: list[Evidence] = []
+    evidence: Citations = []
 
 
 class PlanStep(_Answer):

@@ -146,6 +146,9 @@ export function filesBlock(ctx) {
     state.withheld?.length
       ? h("p", { class: "small notice" }, t("ui.project.withheld", { count: state.withheld.length, files: someNames(state.withheld.map((path) => ({ path }))) }))
       : null,
+    state.unread?.length
+      ? h("p", { class: "small notice warning" }, t("ui.project.unread", { count: state.unread.length, files: someNames(state.unread.map((path) => ({ path }))) }))
+      : null,
     h("p", { class: "small muted" }, t("ui.project.read_only")),
   );
 }

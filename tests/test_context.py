@@ -145,3 +145,18 @@ def test_text_that_only_talks_about_tokens_is_still_read(tmp_path):
     withheld: list[str] = []
     assert [f.path for f in scan_folder(tmp_path, withheld=withheld)] == ["README.md"]
     assert withheld == []
+
+
+def test_text_files_that_cannot_be_read_are_named_but_binaries_are_not(tmp_path):
+    from asamblea.engine import context
+    from asamblea.engine.context import scan_folder
+
+    (tmp_path / "app.py").write_text("LIMIT = 5\n")
+    (tmp_path / "viejo.py").write_bytes("# código en latin-1: año\n".encode("latin-1"))
+    (tmp_path / "volcado.sql").write_text("INSERT INTO t VALUES (1);\n" * (context.MAX_FILE_BYTES // 20))
+    (tmp_path / "foto.png").write_bytes(b"\x89PNG\x00\x00" * 10)
+    (tmp_path / "video.bin").write_bytes(b"\x00" * (context.MAX_FILE_BYTES + 10))
+
+    unread: list[str] = []
+    assert [f.path for f in scan_folder(tmp_path, unread=unread)] == ["app.py"]
+    assert sorted(unread) == ["viejo.py", "volcado.sql"]

@@ -102,15 +102,26 @@ def is_document_path(path: str) -> bool:
     return path.lower().endswith((".md", ".markdown", ".txt"))
 
 
-def _read_text(path: Path, withheld: list[str] | None = None, name: str = "") -> str | None:
+def _read_text(
+    path: Path, withheld: list[str] | None = None, name: str = "", unread: list[str] | None = None
+) -> str | None:
+    """The text of a file, or None if it is not one to send. A text file left out
+    because it is too big or not UTF-8 goes to ``unread``: unlike an image, the person
+    would expect it to have been read."""
     try:
         # Only regular files: reading a named pipe or a device would never end.
-        if not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
+        if not path.is_file():
             return None
-        data = path.read_bytes()
+        too_big = path.stat().st_size > MAX_FILE_BYTES
+        with open(path, "rb") as handle:
+            data = handle.read(8192) if too_big else handle.read()
     except OSError:
         return None
     if b"\x00" in data[:8192]:
+        return None  # a binary file: nobody expects it to be read
+    if too_big:
+        if unread is not None:
+            unread.append(name)
         return None
     if holds_secret(data):
         if withheld is not None:
@@ -119,6 +130,8 @@ def _read_text(path: Path, withheld: list[str] | None = None, name: str = "") ->
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError:
+        if unread is not None:
+            unread.append(name)
         return None
 
 
@@ -150,12 +163,14 @@ def scan_folder(
     ignore_patterns: Sequence[str] = (),
     prefix: str = "",
     withheld: list[str] | None = None,
+    unread: list[str] | None = None,
 ) -> list[SourceFile]:
     """All readable text files under ``folder``, sorted by path.
 
     ``prefix`` is put in front of every path, to tell apart files of several folders.
     ``withheld`` receives the paths left out because they hold secrets, by their name
-    or by what is in them: the person is told, so they do not think it was all read.
+    or by what is in them, and ``unread`` those that look like text and cannot be
+    read (too big, not UTF-8): the person is told, so they do not think it was all read.
     """
     root = Path(folder).resolve()
     if not root.is_dir():
@@ -166,7 +181,7 @@ def scan_folder(
         relative = path.relative_to(root).as_posix()
         if is_ignored(relative, ignore_patterns):
             continue
-        content = _read_text(path, withheld, f"{prefix}{relative}")
+        content = _read_text(path, withheld, f"{prefix}{relative}", unread)
         if content is not None:
             found.append(SourceFile(f"{prefix}{relative}", content))
     if withheld is not None:
@@ -179,7 +194,10 @@ def scan_folder(
 
 
 def scan_folders(
-    folders: list[Path | str], ignore_patterns: Sequence[str] = (), withheld: list[str] | None = None
+    folders: list[Path | str],
+    ignore_patterns: Sequence[str] = (),
+    withheld: list[str] | None = None,
+    unread: list[str] | None = None,
 ) -> list[SourceFile]:
     """Like ``scan_folder``; with several folders each path starts with the folder name.
 
@@ -187,7 +205,7 @@ def scan_folders(
     and ``app-2/``, so paths never collide.
     """
     if len(folders) == 1:
-        return scan_folder(folders[0], ignore_patterns, withheld=withheld)
+        return scan_folder(folders[0], ignore_patterns, withheld=withheld, unread=unread)
     files: list[SourceFile] = []
     used: set[str] = set()
     for folder in folders:
@@ -198,7 +216,9 @@ def scan_folders(
             number += 1
             label = f"{name}-{number}"
         used.add(label)
-        files.extend(scan_folder(folder, ignore_patterns, prefix=f"{label}/", withheld=withheld))
+        files.extend(
+            scan_folder(folder, ignore_patterns, prefix=f"{label}/", withheld=withheld, unread=unread)
+        )
     return files
 
 

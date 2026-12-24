@@ -3,6 +3,9 @@
 Written as plain files, without extra packages: a ``.desktop`` launcher on Linux, a
 ``.command`` script on macOS and a ``.bat`` file on Windows. Starting it again while the
 app is open only opens the browser (see ``cli.serve``).
+
+On the three systems the app runs in a terminal window: closing it stops the app, and
+if it cannot start (the port is taken, say) the window stays open with the reason.
 """
 
 from __future__ import annotations
@@ -19,6 +22,19 @@ def launch_command() -> list[str]:
     """How to start the app from outside a terminal: the installed command if there is one."""
     found = shutil.which("asamblea")
     return [found] if found else [sys.executable, "-m", "asamblea"]
+
+
+FAILED = "Asamblea no ha podido arrancar. Pulsa Intro para cerrar."
+
+
+def _desktop_exec(command: list[str]) -> str:
+    """The Exec line of a .desktop launcher: the app, and if it fails, the window kept
+    open until Enter. One double-quoted argument for ``sh -c``, escaped as the
+    desktop entry specification asks."""
+    script = f"{shlex.join(command)} || {{ echo '{FAILED}'; read -r _; }}"
+    for special in ("\\", '"', "`", "$"):
+        script = script.replace(special, "\\" + special)
+    return 'sh -c "' + script.replace("%", "%%") + '"'
 
 
 def _desktop(home: Path) -> Path:
@@ -53,9 +69,11 @@ def create_shortcut(
                 "Type=Application",
                 "Name=Asamblea",
                 "Comment=Prepara una decisión con una asamblea de participantes",
-                f"Exec={shlex.join(command)}",
+                f"Exec={_desktop_exec(command)}",
                 "Icon=applications-office",
-                "Terminal=false",
+                # In a terminal: there is a window to close to stop the app, and a
+                # failure to start is seen instead of happening in silence.
+                "Terminal=true",
                 "Categories=Office;Development;",
                 "",
             ]
@@ -66,11 +84,17 @@ def create_shortcut(
         for target in targets:
             written.append(_write(target, content, executable=True))
     elif platform == "darwin":
-        content = f"#!/bin/sh\n# Asamblea: abre la app en el navegador.\nexec {shlex.join(command)}\n"
+        content = (
+            "#!/bin/sh\n# Asamblea: abre la app en el navegador.\n"
+            f"{shlex.join(command)} || {{ echo '{FAILED}'; read -r _; }}\n"
+        )
         written.append(_write(home / "Desktop" / "Asamblea.command", content, executable=True))
     elif platform.startswith("win"):
         quoted = " ".join(f'"{part}"' for part in command)
-        content = f"@echo off\r\nrem Asamblea: abre la app en el navegador.\r\n{quoted}\r\n"
+        content = (
+            "@echo off\r\nrem Asamblea: abre la app en el navegador.\r\n"
+            f"{quoted}\r\nif errorlevel 1 pause\r\n"
+        )
         written.append(_write(home / "Desktop" / "Asamblea.bat", content, executable=False))
     else:
         raise OSError(f"Unknown system: {platform}")
